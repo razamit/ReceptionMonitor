@@ -84,6 +84,7 @@ export const en = {
     title: 'Networks compared',
     intro: 'Per route and network: the median over rides of each measure, the share of the ride with working data, and how many rides count.',
     route: 'Route',
+    allRoutes: 'All routes',
     platform: 'Phones',
     platformAll: 'All phones',
     platformAndroid: 'Android',
