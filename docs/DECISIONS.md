@@ -14,3 +14,7 @@ Append-only. Each row says why, so it can be revisited only if those reasons cha
 | 8 | 2026-12-21 | Public repo from day one, code under Apache-2.0 | Open source and open data project | Private until launch | owner choice |
 | 9 | 2026-12-21 | Website accent color blue (#2563EB), otherwise neutral shadcn style | Owner choice | Teal, indigo | owner choice |
 | 10 | 2026-12-21 | Mobile builds, device runs and store work happen on the Mac; the Linux server has no JDK, Android SDK or Xcode | iOS builds need macOS; other app projects live on the Mac | Installing Android SDK on the server | owner choice |
+| 11 | 2026-12-21 | First field ride uses the owner's own Android phone on Cellcom | Full radio data on the line that triggered the project | iPhone first, a separate test phone | owner choice |
+| 12 | 2026-12-21 | Latency and throughput test endpoint on a Cloudflare Worker, free plan (static download files, ping, upload sink) | 0 USD at 1,000 rides a month; static asset requests are free and unlimited | Small VPS in Europe (a server to secure), Supabase Pro (measures the path to Frankfurt) | plan section 7; owner choice |
+| 13 | 2026-12-21 | Dataset license CC BY 4.0; OSM-derived rail geometry stays ODbL | Widely understood reuse with attribution | CC0, ODbL for everything | plan section 11; owner choice |
+| 14 | 2026-12-21 | Site and API on a subdomain of rzailabs.com | No cost, a domain we control, hostnames compiled into the apps stay movable | New project domain, provider default hostnames | owner choice |
