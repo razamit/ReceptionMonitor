@@ -92,3 +92,24 @@ def stage2(s1: Stage1) -> Stage2:
                   segments=segs, stations_on_lines=on_lines, junctions=junctions(refs),
                   routes=routes, underground=underground, warnings=warnings,
                   zone_notes=zone_notes)
+
+
+def default_version(s1: Stage1) -> str:
+    ts = s1.osm["source"].get("replication_timestamp") or ""
+    if len(ts) < 10:
+        raise ValueError("extract has no replication timestamp; pass --version")
+    return f"{ts[:10]}.1"
+
+
+def stage3(s1: Stage1, s2: Stage2, version: str | None = None, out_root=None):
+    from .preview import write_preview
+    from .writers import attribution_text, write_version
+
+    version = version or default_version(s1)
+    root = out_root or paths.OUTPUT_ROOT
+    out_dir = root / version
+    manifest = write_version(s1, s2, out_dir, version)
+    manifest["preview_bytes"] = write_preview(s1, s2, out_dir / "preview.html", version)
+    (root / "ATTRIBUTION.md").write_text(attribution_text(s1.osm["source"]))
+    (root / "LATEST").write_text(version + "\n")
+    return out_dir
