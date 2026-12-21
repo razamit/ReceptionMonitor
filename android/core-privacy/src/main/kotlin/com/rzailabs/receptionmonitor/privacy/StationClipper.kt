@@ -1,0 +1,55 @@
+package com.rzailabs.receptionmonitor.privacy
+
+/** The kept stretch of a leg after F6: placed ticks strictly between the two station cuts. */
+class Clip(val fromStation: Int, val toStation: Int, val kept: List<Placed>)
+
+/** F6: keep a leg only from leaving its first station zone to entering its last. */
+internal class StationClipper(
+    private val zones: StationZones,
+    private val p: FilterParams,
+) {
+    /** Null when the leg touches fewer than two stations (`one_station`). */
+    fun clip(placed: List<Placed>, start: Extension?, end: Extension?): Clip? {
+        val station = placed.map { zones.stationAt(it.pos) }
+        val n = placed.size
+
+        // Start: a is the index of the last tick in S1.
+        var s1: Int
+        var a: Int
+        if (start != null && station.none { it == start.station }) {
+            s1 = start.station
+            a = -1
+        } else {
+            s1 = station.firstOrNull { it != null } ?: return null
+            a = station.lastIndexOf(s1)
+        }
+        while (true) {
+            if (a + 1 >= n) return null
+            if (zones.distanceToZone(placed[a + 1].pos, s1) <= p.f6MaxOvershootM) break
+            val next = (a + 1 until n).firstOrNull { station[it] != null } ?: return null
+            s1 = station[next]!!
+            a = (0 until n).last { station[it] == s1 }
+        }
+
+        // End: b is the index of the first tick after a in Sn.
+        var sn: Int
+        var b: Int
+        if (end != null && station.none { it == end.station }) {
+            sn = end.station
+            b = n
+        } else {
+            val last = (n - 1 downTo a + 1).firstOrNull { station[it] != null } ?: return null
+            sn = station[last]!!
+            b = (a + 1 until n).first { station[it] == sn }
+        }
+        while (true) {
+            if (b - 1 <= a) return null
+            if (zones.distanceToZone(placed[b - 1].pos, sn) <= p.f6MaxOvershootM) break
+            val prev = (b - 1 downTo a + 1).firstOrNull { station[it] != null } ?: return null
+            sn = station[prev]!!
+            b = (a + 1 until n).first { station[it] == sn }
+        }
+        if (s1 == sn) return null
+        return Clip(s1, sn, placed.subList(a + 1, b))
+    }
+}

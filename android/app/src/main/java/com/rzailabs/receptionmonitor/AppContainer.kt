@@ -3,6 +3,7 @@ package com.rzailabs.receptionmonitor
 import android.content.Context
 import com.rzailabs.receptionmonitor.model.RecordingParams
 import com.rzailabs.receptionmonitor.nettest.NetTestFactory
+import com.rzailabs.receptionmonitor.privacy.PhonePrivacy
 import com.rzailabs.receptionmonitor.recorder.clock.RecorderClock
 import com.rzailabs.receptionmonitor.recorder.clock.SystemRecorderClock
 import com.rzailabs.receptionmonitor.recorder.location.GpsLocationSource
@@ -11,6 +12,8 @@ import com.rzailabs.receptionmonitor.recorder.radio.TelephonyRadioSampler
 import com.rzailabs.receptionmonitor.recorder.readings.AndroidDeviceStateSource
 import com.rzailabs.receptionmonitor.recorder.session.RecordingManager
 import com.rzailabs.receptionmonitor.recorder.session.TickSources
+import com.rzailabs.receptionmonitor.recorder.session.TrackJudge
+import com.rzailabs.receptionmonitor.recorder.session.UsableFixJudge
 import com.rzailabs.receptionmonitor.recorder.store.RideStore
 import com.rzailabs.receptionmonitor.recorder.store.RoomRideStore
 import kotlinx.coroutines.CoroutineScope
@@ -40,12 +43,26 @@ class AppContainer(context: Context) {
         )
     }
 
+    /** Privacy filter, corridor judge and geometry from the bundled files (W11). */
+    val privacy: PhonePrivacy? by lazy { PhonePrivacy.load() }
+
+    /**
+     * The end rules count a fix as on track when F1 and F2 accept it (plan section 3).
+     * Without the bundled geometry they fall back to every usable fix; the filter then
+     * fails closed on its own (F11), so nothing is uploaded either way.
+     */
+    private fun trackJudge(): TrackJudge {
+        val judge = privacy?.corridorJudge ?: return UsableFixJudge(params)
+        return TrackJudge { fix -> judge.isOnTrack(fix.lat, fix.lon, fix.accuracyM?.toDouble(), fix.isMock) }
+    }
+
     val recordingManager: RecordingManager by lazy {
         RecordingManager(
             store = store,
             clock = clock,
             scope = scope,
             params = params,
+            judgeFactory = ::trackJudge,
             sourcesFactory = {
                 TickSources(
                     location = GpsLocationSource(appContext, params.tickMs),
