@@ -25,6 +25,8 @@ jobs:
       - run: npm ci
       - name: Every schema field is mapped in disclosure.json
         run: npm run check:disclosure
+      - name: Consent text and privacy policy cover disclosure.json
+        run: npm run check:consent
       - name: Fixtures are up to date
         run: |
           npm run fixtures

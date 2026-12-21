@@ -1,0 +1,35 @@
+{
+  "$comment": "For every consent line of schema/disclosure.json, words that must appear in the consent text and in the privacy policy, per language (case-insensitive substring match). For every not_collected entry, words that must appear in the policy. Checked by schema/scripts/check-consent-coverage.mjs.",
+  "consent_lines": {
+    "tick.position": { "en": ["position along the rail line", "accuracy", "speed"], "he": ["לאורך", "דיוק", "מהירות"] },
+    "tick.time": { "en": ["seconds since", "clock time"], "he": ["מספר השניות", "שעון"] },
+    "tick.network": { "en": ["network type", "connection state"], "he": ["סוג הרשת", "מצב החיבור"] },
+    "tick.signal": { "en": ["signal strength", "quality"], "he": ["עוצמת האות", "איכות"] },
+    "tick.cell": { "en": ["serving cell", "band", "channel"], "he": ["תא המשרת", "תדר", "ערוץ"] },
+    "tick.tests": { "en": ["latency", "speed test", "cloudflare"], "he": ["שהיה", "מהירות", "cloudflare"] },
+    "tick.battery": { "en": ["battery", "charging", "screen"], "he": ["סוללה", "הטענה", "מסך"] },
+    "ride.device": { "en": ["maker", "model", "os major version", "app version"], "he": ["יצרן", "דגם", "גרסת מערכת ההפעלה", "גרסת האפליקציה"] },
+    "ride.operator": { "en": ["operator", "roaming", "second sim", "iphone"], "he": ["מפעיל", "נדידה", "sim שני", "באייפון"] },
+    "ride.start_hour": { "en": ["start hour|hour the ride started"], "he": ["שעת התחלה|שעת ההתחלה|השעה שבה הנסיעה התחילה"] },
+    "ride.length": { "en": ["length"], "he": ["משך"] },
+    "ride.budget": { "en": ["measurement budget|budget"], "he": ["תקציב"] },
+    "ride.id": { "en": ["ride id"], "he": ["מזהה נסיעה"] },
+    "ride.secret": { "en": ["deletion code"], "he": ["קוד מחיקה"] },
+    "ride.technical": { "en": ["version numbers"], "he": ["מספרי גרסה"] },
+    "ride.track_fit": { "en": ["beside the track|to the side of the track"], "he": ["מצד המסילה"] },
+    "ride.attestation": { "en": ["google play or apple"], "he": ["google play או מ-apple|google play או apple|מ-google play"] },
+    "upload.structure": { "en": ["part numbers", "counts"], "he": ["מספרי חלקים", "ספירות"] }
+  },
+  "not_collected": {
+    "name": { "en": ["name"], "he": ["שם"] },
+    "phone number": { "en": ["phone number"], "he": ["מספר טלפון"] },
+    "email": { "en": ["email"], "he": ["אימייל"] },
+    "account": { "en": ["account"], "he": ["חשבון"] },
+    "device ID (IMEI, Android ID, IDFV)": { "en": ["device id"], "he": ["מזהה מכשיר"] },
+    "advertising ID": { "en": ["advertising id"], "he": ["מזהה פרסום"] },
+    "contacts": { "en": ["contacts"], "he": ["אנשי קשר"] },
+    "IP address (seen by Supabase and Cloudflare, not stored by us)": { "en": ["ip address"], "he": ["כתובת ה-ip", "כתובות ip"] },
+    "raw GPS trace": { "en": ["raw gps trace"], "he": ["מסלול ה-gps הגולמי|מסלול gps גולמי"] },
+    "clock time of the ride beyond the starting hour": { "en": ["clock time"], "he": ["שעת השעון"] }
+  }
+}
