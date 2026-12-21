@@ -44,14 +44,18 @@ class WorkerIntegrationTest {
     @Test
     fun probesAnswerWithGroupAndReuseTheConnection() = runBlocking {
         val prober = HttpProber(DefaultNetworkBinding(), HttpClients(), endpoint)
-        val first = prober.probe(3_000).reading
+        val firstOut = prober.probe(3_000)
+        val first = firstOut.reading
+        println("W13-IT probe 0: $first wire=${firstOut.wireBytes}")
         assertTrue("first probe: $first", first.probeOk)
         assertEquals(false, first.connReused)
         assertNotNull(first.connectMs)
         assertTrue(first.asnGroup in ProbeHeaders.NETWORK_GROUPS)
         first.colo?.let { assertTrue(Regex("^[A-Z]{3}$").matches(it)) }
         repeat(3) {
-            val next = prober.probe(3_000).reading
+            val nextOut = prober.probe(3_000)
+            val next = nextOut.reading
+            println("W13-IT probe ${it + 1}: $next wire=${nextOut.wireBytes}")
             assertTrue(next.probeOk)
             assertEquals(true, next.connReused)
             assertNull(next.connectMs)
@@ -63,7 +67,9 @@ class WorkerIntegrationTest {
     fun bothBudgetsMoveTheirFullSizes() = runBlocking {
         val tester = HttpThroughputTester(DefaultNetworkBinding(), HttpClients(), endpoint)
         for (p in listOf(BudgetParams.LIGHT, BudgetParams.DETAILED)) {
-            val r = tester.run(p).reading
+            val out = tester.run(p)
+            val r = out.reading
+            println("W13-IT ${p.profile}: $r wire=${out.wireBytes} planned=${BudgetManager.plannedThroughputBytes(p)}")
             assertNull("${p.profile}: $r", r.testErr)
             assertEquals(p.downBytes, r.downBytes)
             assertEquals(p.upBytes, r.upBytes)
@@ -107,6 +113,7 @@ class WorkerIntegrationTest {
         assertTrue("probes: $probes", probes.size >= 3 && probes.all { it.probeOk })
         assertTrue("tests: $tests", tests.isNotEmpty() && tests.all { it.testErr == null })
         val stats = coordinator.stats()
+        println("W13-IT coordinator: ${probes.size} probes, ${tests.size} tests, $stats")
         assertTrue(stats.bytesUsed >= tests.size * (fast.downBytes.toLong() + fast.upBytes))
     }
 }
