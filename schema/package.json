@@ -12,6 +12,7 @@
     "test": "node --test test/*.test.mjs",
     "validate": "node scripts/validate.mjs",
     "check:disclosure": "node scripts/check-disclosure.mjs",
+    "check:consent": "node scripts/check-consent-coverage.mjs",
     "fixtures": "node scripts/make-fixtures.mjs"
   },
   "dependencies": {
