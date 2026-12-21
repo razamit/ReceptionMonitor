@@ -1,0 +1,35 @@
+// ReceptionMonitor test endpoint. Plan section 7, decision 12.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "receptionmonitor-test-endpoint",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+
+  // Static download files. Requests that match a file are served by Cloudflare's
+  // asset layer without running the Worker, so they do not count against the
+  // 100,000 Worker requests a day. Anything else falls through to the Worker,
+  // which answers only its own routes and 404 for the rest (fail closed).
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "none",
+    "html_handling": "none"
+  },
+
+  // Generates public/down-1m.bin and public/down-4m.bin before dev and deploy,
+  // so megabytes of random bytes never go into git.
+  "build": {
+    "command": "node scripts/gen-assets.mjs"
+  },
+
+  // No logging: no Workers Logs, no Logpush, no traces.
+  "observability": { "enabled": false },
+  "logpush": false,
+
+  // Only the custom domain answers. The workers.dev address and preview URLs stay off.
+  "workers_dev": false,
+  "preview_urls": false
+
+  // Custom domain, added by the owner at deploy time (README, step 3). The zone
+  // must be on Cloudflare for this to work.
+  // "routes": [{ "pattern": "rm-test.rzailabs.com", "custom_domain": true }]
+}
