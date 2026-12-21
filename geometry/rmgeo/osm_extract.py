@@ -92,6 +92,9 @@ def collect(pbf: Path) -> dict:
     return {"ways": ways, "stations": stations, "platforms": platforms}
 
 
+from .paths import EXTRACT_DATE, EXTRACT_SHA256, PBF_URL
+
+
 def read_header_timestamp(pbf: Path) -> str | None:
     reader = osmium.io.Reader(str(pbf), osmium.osm.osm_entity_bits.NOTHING)
     try:
@@ -105,8 +108,10 @@ def extract(pbf: Path, out: Path) -> dict:
     found = collect(pbf)
     result = {
         "source": {
-            "url": "https://download.geofabrik.de/asia/israel-and-palestine/israel-and-palestine-latest.osm.pbf",
+            "url": PBF_URL,
             "replication_timestamp": read_header_timestamp(pbf),
+            "extract_date": EXTRACT_DATE,
+            "pbf_sha256": EXTRACT_SHA256,
             "license": "ODbL 1.0, (c) OpenStreetMap contributors",
         },
         **found,

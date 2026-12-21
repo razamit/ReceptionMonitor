@@ -11,6 +11,7 @@ from pathlib import Path
 from shapely.geometry import LineString
 
 from .chainage import LineRef
+from .features import JUNCTION_MAX_M
 from .projection import coords_to_wgs, to_wgs
 
 PHONE_TOLERANCE_M = 3.0
@@ -74,6 +75,8 @@ def station_records(s1, s2) -> list[dict]:
             "zone_km": [_km(v) for v in rec["zone_m"]],
             "zone_clipped": rec["zone_clipped"],
             "osm_tunnel_at_station": any(a <= rec["km"] <= b for a, b in tunnels),
+            # Set when the zone was carried over a junction from this line (or widened).
+            "carried_from": rec.get("carried_from"),
         })
     return sorted(out.values(), key=lambda s: s["station_id"])
 
@@ -151,7 +154,8 @@ def phone_bundle(s1, s2, version: str) -> dict:
             "en": st["name_en"],
             "underground": st["underground"],
             "on": [{"line": r["line_id"], "m": round(r["km"] * 1000, 1),
-                    "zone_m": [round(r["zone_km"][0] * 1000, 1), round(r["zone_km"][1] * 1000, 1)]}
+                    "zone_m": [round(r["zone_km"][0] * 1000, 1), round(r["zone_km"][1] * 1000, 1)],
+                    **({"carried": True} if r["platform_source"] == "carried" else {})}
                    for r in st["lines"]],
         })
     return {
@@ -194,8 +198,22 @@ The pipeline that made these files is in `geometry/` of the ReceptionMonitor rep
 """
 
 
-def write_version(s1, s2, out_dir: Path, version: str) -> dict:
-    out_dir.mkdir(parents=True, exist_ok=True)
+class VersionExists(RuntimeError):
+    """A geometry version is published once. New content needs a new version id."""
+
+
+def _existing_sums(out_dir: Path) -> dict[str, str] | None:
+    sums_file = out_dir / "SHA256SUMS"
+    if not sums_file.exists():
+        return None
+    out = {}
+    for line in sums_file.read_text().splitlines():
+        h, name = line.split(None, 1)
+        out[name.strip()] = h
+    return out
+
+
+def write_version(s1, s2, out_dir: Path, version: str, inputs: dict | None = None) -> dict:
     files: dict[str, bytes] = {}
     for name, obj in server_files(s1, s2).items():
         files[name] = _dump(obj)
@@ -203,12 +221,19 @@ def write_version(s1, s2, out_dir: Path, version: str) -> dict:
     files["phone_bundle.json"] = bundle
     files["phone_bundle.json.gz"] = gzip.compress(bundle, mtime=0)
     files["ATTRIBUTION.md"] = attribution_text(s1.osm["source"]).encode()
+    sums = {name: hashlib.sha256(data).hexdigest() for name, data in sorted(files.items())}
+    existing = _existing_sums(out_dir)
+    if existing is not None and existing != sums:
+        raise VersionExists(f"{out_dir} exists with other content; build a new version "
+                            f"(for example --version {version.rsplit('.', 1)[0]}."
+                            f"{int(version.rsplit('.', 1)[1]) + 1})")
+    out_dir.mkdir(parents=True, exist_ok=True)
     for name, data in files.items():
         (out_dir / name).write_bytes(data)
-    sums = {name: hashlib.sha256(data).hexdigest() for name, data in sorted(files.items())}
     manifest = {
         "geom_version": version,
         "source": s1.osm["source"],
+        "inputs_sha256": inputs or {},
         "license": "ODbL-1.0",
         "attribution": ATTRIBUTION,
         "counts": {
@@ -220,7 +245,8 @@ def write_version(s1, s2, out_dir: Path, version: str) -> dict:
         },
         "line_length_km": {ln["id"]: _km(s2.refs[ln["id"]].length_m) for ln in s2.lines},
         "params": {"segment_m": 1000, "zone_margin_m": 300, "no_platform_half_m": 150,
-                   "phone_tolerance_m": PHONE_TOLERANCE_M},
+                   "phone_tolerance_m": PHONE_TOLERANCE_M,
+                   "junction_max_m": JUNCTION_MAX_M},
         "notes": s2.zone_notes + s2.warnings,
         "sha256": sums,
         "bytes": {name: len(data) for name, data in sorted(files.items())},

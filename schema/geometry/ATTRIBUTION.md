@@ -9,7 +9,7 @@ These files are a Derivative Database of OpenStreetMap and are published under t
 same license, ODbL 1.0. Any public use must credit "© OpenStreetMap contributors" and keep the
 derived geometry under the ODbL.
 
-Source: Geofabrik extract https://download.geofabrik.de/asia/israel-and-palestine/israel-and-palestine-latest.osm.pbf
+Source: Geofabrik extract https://download.geofabrik.de/asia/israel-and-palestine/israel-and-palestine-261220.osm.pbf
 OSM data as of 2026-12-20T21:21:20Z (replication timestamp in the file).
 
 The pipeline that made these files is in `geometry/` of the ReceptionMonitor repository

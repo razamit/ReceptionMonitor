@@ -56,6 +56,8 @@ def test_each_stretch_of_track_belongs_to_one_line(s2):
 
 def test_every_station_within_150m_of_its_line(s2):
     for rec in s2.stations_on_lines:
+        if rec["platform_source"] == "carried":
+            continue  # a zone carried over a junction sits at the line end
         assert rec["offset_m"] <= 150, rec
 
 
@@ -93,7 +95,7 @@ def test_station_zones_do_not_overlap(s2):
 
 def test_zone_is_platform_plus_300m_unless_clipped(s2):
     for rec in s2.stations_on_lines:
-        if rec["zone_clipped"]:
+        if rec["zone_clipped"] or rec.get("carried_from"):
             continue
         length = s2.refs[rec["line_id"]].length_m
         assert rec["zone_m"][0] == pytest.approx(max(0, rec["platform_m"][0] - 300))
