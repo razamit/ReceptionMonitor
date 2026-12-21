@@ -1,4 +1,4 @@
-# 0006: W02 route parts come from sticky snapping, not from the track path
+# 0009: W02 route parts come from sticky snapping, not from the track path
 
 Status: open. From docs/reviews/W02-review.md finding 4 (should-fix, too large for the
 fix round).
