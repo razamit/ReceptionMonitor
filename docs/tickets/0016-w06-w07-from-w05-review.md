@@ -35,3 +35,9 @@ up to the hour; clear the token at finish; keep every RPC that writes VOLATILE. 
 the HMAC key in the function environment, drop `app.limiter_keys` in a migration and
 remove it from test 01's table list. Record the row count visibility as accepted or
 close it, in docs/DECISIONS.md.
+
+## Added from W27 (2026-12-22)
+The website's ride deletion form posts a gzip body to `PUBLIC_INGEST_BASE/ingest/v1/delete`
+from the browser. W07 must answer the CORS preflight (allow the site origin,
+`Content-Type`, `Content-Encoding`) and accept gzip bodies on that route, or the form
+fails in production.
