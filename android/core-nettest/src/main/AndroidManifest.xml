@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Plan section 3: the active tests run on the cellular network even when the
+         phone is on Wi-Fi. requestNetwork needs CHANGE_NETWORK_STATE; the network
+         callbacks and capabilities need ACCESS_NETWORK_STATE. All three are normal
+         (install time) permissions. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+</manifest>

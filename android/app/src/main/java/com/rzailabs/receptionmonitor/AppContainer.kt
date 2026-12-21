@@ -2,6 +2,7 @@ package com.rzailabs.receptionmonitor
 
 import android.content.Context
 import com.rzailabs.receptionmonitor.model.RecordingParams
+import com.rzailabs.receptionmonitor.nettest.NetTestFactory
 import com.rzailabs.receptionmonitor.recorder.clock.RecorderClock
 import com.rzailabs.receptionmonitor.recorder.clock.SystemRecorderClock
 import com.rzailabs.receptionmonitor.recorder.location.GpsLocationSource
@@ -28,6 +29,17 @@ class AppContainer(context: Context) {
 
     private val telephonyPort by lazy { AndroidTelephonyPort(appContext, clock) }
 
+    /** Active tests (W13): one coordinator per recording, on the cellular network. */
+    val netTests: NetTestFactory by lazy {
+        NetTestFactory(
+            context = appContext,
+            scope = scope,
+            elapsedMs = clock::elapsedMs,
+            device = AndroidDeviceStateSource(appContext)::read,
+            recordingParams = params,
+        )
+    }
+
     val recordingManager: RecordingManager by lazy {
         RecordingManager(
             store = store,
@@ -35,11 +47,11 @@ class AppContainer(context: Context) {
             scope = scope,
             params = params,
             sourcesFactory = {
-                // W13 adds the active tests here.
                 TickSources(
                     location = GpsLocationSource(appContext, params.tickMs),
                     device = AndroidDeviceStateSource(appContext),
                     radio = TelephonyRadioSampler(telephonyPort, clock),
+                    netTests = netTests.newSession(),
                 )
             },
         )
