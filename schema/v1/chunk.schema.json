@@ -20,5 +20,44 @@
   },
   "if": { "properties": { "seq": { "const": 0 } }, "required": ["seq"] },
   "then": { "required": ["ride"] },
-  "else": { "not": { "required": ["ride"] } }
+  "else": { "not": { "required": ["ride"] } },
+  "allOf": [
+    {
+      "$comment": "An iOS ride carries no Android-only sample field. The list equals the sample fields that disclosure.json marks platforms [android]; test/data-files.test.mjs keeps them equal. Only chunk 0 carries the header, so chunks with seq above 0 are checked on the server (W06).",
+      "if": {
+        "required": ["ride"],
+        "properties": { "ride": { "required": ["platform"], "properties": { "platform": { "const": "ios" } } } }
+      },
+      "then": {
+        "properties": {
+          "samples": {
+            "items": {
+              "not": {
+                "anyOf": [
+                  { "required": ["display_override"] },
+                  { "required": ["rsrp"] },
+                  { "required": ["rsrq"] },
+                  { "required": ["rssi"] },
+                  { "required": ["sinr"] },
+                  { "required": ["cqi"] },
+                  { "required": ["timing_advance"] },
+                  { "required": ["nr_ss_rsrp"] },
+                  { "required": ["nr_ss_rsrq"] },
+                  { "required": ["nr_ss_sinr"] },
+                  { "required": ["pci"] },
+                  { "required": ["arfcn"] },
+                  { "required": ["band"] },
+                  { "required": ["bandwidth_khz"] },
+                  { "required": ["neighbour_count"] },
+                  { "required": ["cell_info_age_ms"] },
+                  { "required": ["tac"] },
+                  { "required": ["cell_id"] }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

@@ -31,13 +31,13 @@
     "filter_version": { "type": "integer", "minimum": 1, "maximum": 1000 },
     "budget_profile": { "enum": ["light", "detailed"] },
     "consent_version": { "type": "integer", "minimum": 1, "maximum": 1000 },
-    "device_maker": { "$ref": "urn:receptionmonitor:v1:common#/$defs/short_text" },
-    "device_model": { "$ref": "urn:receptionmonitor:v1:common#/$defs/short_text" },
+    "device_maker": { "$ref": "urn:receptionmonitor:v1:common#/$defs/device_text" },
+    "device_model": { "$ref": "urn:receptionmonitor:v1:common#/$defs/device_text" },
     "operator_mccmnc": {
       "description": "Network the phone is registered on. Android: from the API. iOS: the network that operators.json maps the rider's pick to.",
       "$ref": "urn:receptionmonitor:v1:common#/$defs/mccmnc"
     },
-    "operator_name": { "$ref": "urn:receptionmonitor:v1:common#/$defs/short_text" },
+    "operator_name": { "$ref": "urn:receptionmonitor:v1:common#/$defs/operator_text" },
     "operator_source": { "enum": ["api", "user"] },
     "sim_mccmnc": {
       "description": "Android only. Operator of the data SIM, shows virtual operators.",

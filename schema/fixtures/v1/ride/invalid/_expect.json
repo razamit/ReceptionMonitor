@@ -79,6 +79,38 @@
     "keyword": "pattern",
     "instancePath": "/device_model"
   },
+  "device-model-bidi.json": {
+    "keyword": "pattern",
+    "instancePath": "/device_model"
+  },
+  "device-model-zero-width.json": {
+    "keyword": "pattern",
+    "instancePath": "/device_model"
+  },
+  "device-model-c1-control.json": {
+    "keyword": "pattern",
+    "instancePath": "/device_model"
+  },
+  "device-model-email.json": {
+    "keyword": "pattern",
+    "instancePath": "/device_model"
+  },
+  "device-model-phone.json": {
+    "keyword": "not",
+    "instancePath": "/device_model"
+  },
+  "device-maker-intl-phone.json": {
+    "keyword": "not",
+    "instancePath": "/device_maker"
+  },
+  "operator-name-email.json": {
+    "keyword": "pattern",
+    "instancePath": "/operator_name"
+  },
+  "operator-name-rlo.json": {
+    "keyword": "pattern",
+    "instancePath": "/operator_name"
+  },
   "mccmnc-short.json": {
     "keyword": "pattern",
     "instancePath": "/operator_mccmnc"

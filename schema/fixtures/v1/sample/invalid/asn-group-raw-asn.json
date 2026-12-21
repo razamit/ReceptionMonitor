@@ -31,7 +31,7 @@
   "probe_ok": true,
   "conn_reused": true,
   "colo": "TLV",
-  "asn_group": "AS12400",
+  "asn_group": "as12400",
   "down_kbps": 18432.5,
   "down_bytes": 1048576,
   "down_ms": 455,

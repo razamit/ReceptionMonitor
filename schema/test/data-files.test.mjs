@@ -57,3 +57,18 @@ test('operators: the plan names Palestinian operators as their own groups', () =
   assert.equal(ops.plmns.find((p) => p.mccmnc === '42505').network_group, 'jawwal');
   assert.equal(ops.plmns.find((p) => p.mccmnc === '42506').network_group, 'ooredoo_ps');
 });
+
+test('operators: the asn_group enum equals the network groups in operators.json', () => {
+  assert.deepEqual([...s.common.$defs.network_group.enum].sort(), Object.keys(ops.network_groups).sort());
+  assert.equal(s.sample.properties.asn_group.$ref, 'urn:receptionmonitor:v1:common#/$defs/network_group');
+});
+
+test('chunk: the iOS ban list equals the Android-only sample fields in disclosure.json', () => {
+  const disclosure = readJson(join(SCHEMA_DIR, 'disclosure.json'));
+  const androidOnly = disclosure.fields
+    .filter((f) => f.schemas.includes('sample') && f.platforms.length === 1 && f.platforms[0] === 'android')
+    .map((f) => f.field);
+  const rule = s.chunk.allOf.find((r) => r.if?.properties?.ride);
+  const banned = rule.then.properties.samples.items.not.anyOf.map((a) => a.required[0]);
+  assert.deepEqual(banned.sort(), androidOnly.sort());
+});

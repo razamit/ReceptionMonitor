@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "geom_version": "2026-12-28.1",
+  "platform": "android",
+  "app_version": "1.0.0",
+  "os_version": "16",
+  "filter_version": 1,
+  "budget_profile": "light",
+  "consent_version": 1,
+  "device_maker": "call +972501234567",
+  "device_model": "SM-S921B",
+  "operator_mccmnc": "42502",
+  "operator_name": "Cellcom",
+  "operator_source": "api",
+  "sim_mccmnc": "42502",
+  "roaming": false,
+  "multi_sim": false,
+  "started_hour": "2027-01-05T07:00:00+02:00",
+  "duration_s": 6120,
+  "sample_count": 1210,
+  "test_bytes_down": 21495808,
+  "test_bytes_up": 5373952
+}

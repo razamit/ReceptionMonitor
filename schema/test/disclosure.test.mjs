@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { SCHEMA_DIR, V1_DIR, loadSchemas, readJson } from '../scripts/lib.mjs';
-import { checkDisclosure, schemaFields } from '../scripts/check-disclosure.mjs';
+import { checkDisclosure, closedObjectProblems, schemaFields } from '../scripts/check-disclosure.mjs';
 
 const schemas = () => structuredClone(loadSchemas());
 const disclosure = () => readJson(join(SCHEMA_DIR, 'disclosure.json'));
@@ -85,4 +85,44 @@ test('the CLI exits 1 on an unmapped field and 0 on the real files', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('every sent schema is closed', () => {
+  const s = schemas();
+  for (const name of ['ride', 'sample', 'chunk', 'finish', 'delete']) assert.deepEqual(closedObjectProblems(s, name), [], name);
+});
+
+test('removing additionalProperties: false from a sent object fails', () => {
+  const s = schemas();
+  delete s.sample.additionalProperties;
+  assert.ok(checkDisclosure(s, disclosure(), shape).some((p) => p.includes('sample/: object schema without additionalProperties: false')));
+  const s2 = schemas();
+  delete s2.ride.properties.attestation.additionalProperties;
+  assert.ok(checkDisclosure(s2, disclosure(), shape).some((p) => p.includes('ride/attestation: object schema without')));
+  const s3 = schemas();
+  s3.finish.additionalProperties = { type: 'string' };
+  assert.ok(checkDisclosure(s3, disclosure(), shape).some((p) => p.includes('additionalProperties must be false')));
+});
+
+test('keywords that admit unlisted fields fail', () => {
+  for (const [kw, value] of [
+    ['patternProperties', { '^x_': { type: 'string' } }],
+    ['dependentSchemas', { rat: { properties: { extra: { type: 'string' } } } }],
+    ['unevaluatedProperties', true],
+  ]) {
+    const s = schemas();
+    s.sample.allOf.push({ [kw]: value });
+    assert.ok(checkDisclosure(s, disclosure(), shape).some((p) => p.includes(`${kw} is not allowed`)), kw);
+  }
+});
+
+test('a field named only inside an if does not count as a field', () => {
+  const s = schemas();
+  assert.ok(!schemaFields(s, 'chunk').has('ride.platform'));
+});
+
+test('a never-published destination with public yes fails', () => {
+  const d = disclosure();
+  d.fields.find((e) => e.field === 'ride_id').destination = 'server';
+  assert.ok(checkDisclosure(schemas(), d, shape).includes('ride_id: destination server is never published, but public is yes'));
 });

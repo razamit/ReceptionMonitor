@@ -2,6 +2,8 @@ import { SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { route } from "../src/index";
 import { UPLOAD_LIMIT_BYTES } from "../src/upload";
+import { ASN_TO_GROUP, OTHER_GROUP } from "../src/asn-groups";
+import operators from "../../schema/operators.json";
 
 const BASE = "https://example.com";
 
@@ -41,11 +43,11 @@ describe("GET /ping", () => {
 
   it.each([
     [1680, "cellcom"],
-    [12400, "partner"],
-    [9116, "partner"],
+    [12400, "partner_hot"],
+    [9116, "partner_hot"],
     [16116, "pelephone"],
-    [21450, "hot_mobile"],
-    [47956, "xfone"],
+    [21450, "partner_hot"],
+    [47956, "other"],
     [29310, "jawwal"],
     [13335, "other"],
   ])("maps ASN %i to %s", async (asn, group) => {
@@ -116,8 +118,8 @@ describe("POST /up", () => {
     expect(res.headers.get("X-Received-Bytes")).toBe("0");
   });
 
-  it("refuses a malformed Content-Length with 400", async () => {
-    const req = new Request(`${BASE}/up`, { method: "POST", headers: { "Content-Length": "abc" } });
+  it.each(["abc", "1e3", "", "0x10", "-1"])("refuses a malformed Content-Length %j with 400", async (value) => {
+    const req = new Request(`${BASE}/up`, { method: "POST", headers: { "Content-Length": value } });
     const res = await route(req);
     expect(res.status).toBe(400);
   });
@@ -139,4 +141,12 @@ describe("fail closed", () => {
     },
   );
 
+});
+
+describe("ASN groups and the data contract", () => {
+  it("uses only network groups that schema/operators.json defines", () => {
+    const groups = new Set(Object.keys(operators.network_groups));
+    expect(groups.has(OTHER_GROUP)).toBe(true);
+    for (const [asn, group] of ASN_TO_GROUP) expect(groups.has(group), `ASN ${asn} -> ${group}`).toBe(true);
+  });
 });

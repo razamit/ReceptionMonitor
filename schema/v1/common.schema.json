@@ -19,16 +19,35 @@
       "pattern": "^[0-9]{5,6}$"
     },
     "network_group": {
-      "description": "Key of a network group in operators.json, or other.",
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9_]{0,31}$"
+      "description": "Key of a network group in operators.json (network_groups). test/data-files.test.mjs keeps this list equal to that file.",
+      "enum": [
+        "partner_hot",
+        "cellcom",
+        "pelephone",
+        "jawwal",
+        "ooredoo_ps",
+        "other"
+      ]
     },
-    "short_text": {
-      "description": "Printable text without control characters.",
+    "device_text": {
+      "description": "Device maker or model name. ASCII letters, digits, space and . _ , ( ) + / - only, so no control, bidi or zero-width characters and no email address. A run that looks like a phone number (a + before a digit, or 0 followed by 7 or more digits with optional space or dash separators) is refused. The apps replace other characters before sending.",
       "type": "string",
       "minLength": 1,
       "maxLength": 64,
-      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._,()+/-]{0,63}$",
+      "not": {
+        "pattern": "\\+[0-9]|(^|[^0-9])0[0-9]{1,3}[ -]?[0-9]{3}[ -]?[0-9]{3,4}($|[^0-9])"
+      }
+    },
+    "operator_text": {
+      "description": "Operator display name as the phone shows it. Same rules as device_text, plus Hebrew and Arabic letters, since Israeli phones may show the name in either script.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9\\u05D0-\\u05EA\\u0621-\\u064A][A-Za-z0-9\\u05D0-\\u05EA\\u0621-\\u064A ._,()+/-]{0,63}$",
+      "not": {
+        "pattern": "\\+[0-9]|(^|[^0-9])0[0-9]{1,3}[ -]?[0-9]{3}[ -]?[0-9]{3,4}($|[^0-9])"
+      }
     }
   }
 }
