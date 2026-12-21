@@ -90,7 +90,7 @@ class NetTestCoordinator(
 
     override fun takeFinished(): NetTestResults {
         lastPollMs.set(elapsedMs())
-        if (!stopped.get() && started.compareAndSet(false, true)) start()
+        if (!stopped.get() && started.compareAndSet(false, true)) launchTests()
         return NetTestResults(probe = probeSlot.getAndSet(null), throughput = throughputSlot.getAndSet(null))
     }
 
@@ -103,7 +103,7 @@ class NetTestCoordinator(
         }
     }
 
-    private fun start() = synchronized(this) {
+    private fun launchTests() = synchronized(this) {
         if (stopped.get()) return@synchronized
         val startMs = elapsedMs()
         val scheduler = TestScheduler(params, startMs, firstThroughputDelayMs)

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import com.rzailabs.receptionmonitor.model.DeviceReading
 import com.rzailabs.receptionmonitor.recorder.session.EndReason
 import com.rzailabs.receptionmonitor.recorder.session.RecorderStatus
 import com.rzailabs.receptionmonitor.recorder.store.RecordingState
@@ -120,5 +121,29 @@ class RecorderServiceTest {
         waitFor("closed") { app.store.recs.values.single().state == RecordingState.RECORDED }
         assertEquals(EndReason.SERVICE_DESTROYED, app.store.recs.values.single().endReason)
         assertFalse(ShadowPowerManager.getLatestWakeLock()!!.isHeld)
+    }
+
+    /** Review W09 should-fix 1: tick 0 ends the recording before the collector saw it. */
+    @Test
+    fun recordingThatEndsAtTickZeroLeavesTheForeground() {
+        grantLocation()
+        app.device.reading = DeviceReading(batteryPct = 5, charging = false, screenOn = true)
+        val controller = Robolectric.buildService(
+            RecorderService::class.java, RecorderLauncher.intent(app, RecorderService.ACTION_START),
+        ).create().startCommand(0, 1)
+        val shadow = shadowOf(controller.get())
+        waitFor("stopped by itself") { shadow.isStoppedBySelf }
+        assertTrue(shadow.isForegroundStopped)
+        assertFalse(ShadowPowerManager.getLatestWakeLock()!!.isHeld)
+        assertEquals(EndReason.LOW_BATTERY, app.store.recs.values.single().endReason)
+        assertEquals(RecorderStatus.Idle(EndReason.LOW_BATTERY), app.recordingManager.status.value)
+    }
+
+    @Test
+    fun startWithoutPermissionRecordsAnError() {
+        Robolectric.buildService(
+            RecorderService::class.java, RecorderLauncher.intent(app, RecorderService.ACTION_START),
+        ).create().startCommand(0, 1)
+        assertEquals(RecorderStatus.Idle(EndReason.ERROR), app.recordingManager.status.value)
     }
 }

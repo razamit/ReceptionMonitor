@@ -11,9 +11,11 @@ import com.rzailabs.receptionmonitor.recorder.readings.NetTestFeed
 import com.rzailabs.receptionmonitor.recorder.readings.RadioSampler
 import com.rzailabs.receptionmonitor.recorder.store.RideStore
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** The producers a session reads at every tick. */
@@ -58,9 +60,15 @@ class RecordingSession(
         val fixJob = launch { sources.location.fixes().collect { latestFix.set(it) } }
         try {
             sources.radio.start()
+            sources.netTests.start()
             loop()
         } finally {
             fixJob.cancel()
+            // Runs also after a cancel (a Stop), so the stop hooks may suspend. Each is
+            // bounded, so a stuck one cannot hold the end of the recording.
+            withContext(NonCancellable) {
+                withTimeoutOrNull(STOP_HOOK_TIMEOUT_MS) { sources.netTests.close() }
+            }
             sources.radio.stop()
         }
     }
@@ -135,5 +143,10 @@ class RecordingSession(
                 else -> GpsState.WAITING
             },
         )
+    }
+
+    private companion object {
+        /** How long the end of a recording waits for the active tests to stop. */
+        const val STOP_HOOK_TIMEOUT_MS = 3_000L
     }
 }

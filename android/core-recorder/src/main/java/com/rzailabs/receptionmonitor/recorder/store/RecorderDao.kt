@@ -56,22 +56,31 @@ interface RecorderDao {
     @Query("SELECT * FROM ticks WHERE recording_id = :id ORDER BY idx")
     suspend fun ticks(id: String): List<TickEntity>
 
+    /**
+     * Purge rule: finished, started and ended before the cutoff, and an end time no
+     * earlier than [floorWallMs], so a ride stamped with a wrong date is never taken
+     * for an old one.
+     */
     @Query(
         """DELETE FROM ticks WHERE recording_id IN
-           (SELECT id FROM recordings WHERE state != 'recording' AND started_wall_ms < :cutoffWallMs)""",
+           (SELECT id FROM recordings WHERE state != 'recording' AND ended_wall_ms IS NOT NULL
+            AND ended_wall_ms >= :floorWallMs AND ended_wall_ms < :cutoffWallMs
+            AND started_wall_ms < :cutoffWallMs)""",
     )
-    suspend fun deleteTicksBefore(cutoffWallMs: Long): Int
+    suspend fun deleteTicksBefore(cutoffWallMs: Long, floorWallMs: Long): Int
 
     @Query(
         """UPDATE recordings SET ticks_purged = 1
-           WHERE state != 'recording' AND started_wall_ms < :cutoffWallMs AND ticks_purged = 0""",
+           WHERE state != 'recording' AND ended_wall_ms IS NOT NULL
+           AND ended_wall_ms >= :floorWallMs AND ended_wall_ms < :cutoffWallMs
+           AND started_wall_ms < :cutoffWallMs AND ticks_purged = 0""",
     )
-    suspend fun markPurgedBefore(cutoffWallMs: Long): Int
+    suspend fun markPurgedBefore(cutoffWallMs: Long, floorWallMs: Long): Int
 
     @Transaction
-    suspend fun purgeBefore(cutoffWallMs: Long): Int {
-        deleteTicksBefore(cutoffWallMs)
-        return markPurgedBefore(cutoffWallMs)
+    suspend fun purgeBefore(cutoffWallMs: Long, floorWallMs: Long): Int {
+        deleteTicksBefore(cutoffWallMs, floorWallMs)
+        return markPurgedBefore(cutoffWallMs, floorWallMs)
     }
 
     @Query("DELETE FROM recordings WHERE id = :id")
