@@ -1,0 +1,168 @@
+# Infrastructure lines of Israel Railways, written by hand (plan section 6).
+#
+# stations: our stable station id -> OSM station object. The pipeline reads names
+# (name:he, name:en, name:ar) and position from OSM. `underground: true` is set by hand
+# (plan section 6, F7).
+#
+# lines: in priority order. Each line is a sequence of stops (station ids). The pipeline
+# routes it along the track graph. Where a line runs over track that an earlier line
+# already owns, that part is cut off, so every stretch of track belongs to exactly one
+# line and shared corridors are never counted twice. The cut line then starts or ends at
+# a junction on the earlier line.
+#
+# published_km: optional route length from a public source, checked within 2 percent.
+#
+# Lines not built, and why:
+# - Bet Shemesh to Jerusalem Malha and Biblical Zoo: tagged railway=disused in OSM on
+#   2026-12-20, so it is not in the track graph.
+# - Ashkelon to Kiryat Gat (Heletz branch): no passenger stations on it.
+# - Separate curves Akko to Ahihud and Beit Yehoshua to Raanana West: routing them gave
+#   no track that the karmiel and sharon lines do not already own.
+
+stations:
+  nahariya: {osm: n5202426525}
+  akko: {osm: n2930618415}
+  kiryat-motzkin: {osm: n2930618414}
+  kiryat-haim: {osm: n2930618413}
+  hutzot-hamifratz: {osm: n2930618412}
+  hamifratz-central: {osm: n2930618411}
+  hamifratz-central-emek: {osm: n4612295142}
+  haifa-center: {osm: n429882321}
+  haifa-bat-galim: {osm: n2930618410}
+  haifa-hof-hacarmel: {osm: n2923878193}
+  atlit: {osm: n3988544984}
+  binyamina: {osm: n4590837775}
+  caesarea-pardes-hana: {osm: n3703588164}
+  hadera-west: {osm: n2906198781}
+  netanya: {osm: n3703591031}
+  netanya-sapir: {osm: n4482054540}
+  beit-yehoshua: {osm: n2930618406}
+  herzliya: {osm: n2914229359}
+  tel-aviv-university: {osm: n2930618401}
+  tel-aviv-savidor: {osm: n2930618402}
+  tel-aviv-hashalom: {osm: n2930618403}
+  tel-aviv-hahagana: {osm: n3978658308}
+  holon-junction: {osm: n3978658307}
+  holon-wolfson: {osm: n3978658306}
+  bat-yam-yoseftal: {osm: n2930618418}
+  bat-yam-komemiyut: {osm: n2930618419}
+  rishon-moshe-dayan: {osm: n2930618420}
+  yavne-west: {osm: n2930618421}
+  ashdod: {osm: n2930618422}
+  ashkelon: {osm: n2930618423}
+  ben-gurion-airport: {osm: n3982712778, underground: true}
+  jerusalem-navon: {osm: n7144868421, underground: true}
+  kfar-chabad: {osm: n461613375}
+  lod-gane-aviv: {osm: n3982698630}
+  lod: {osm: n4590837774}
+  paatei-modiin: {osm: n2931455068}
+  modiin-center: {osm: n2931455067, underground: true}
+  ramla: {osm: n4060304995}
+  mazkeret-batya: {osm: n4127965810}
+  kiryat-malakhi-yoav: {osm: n4127965809}
+  kiryat-gat: {osm: n2930618427}
+  lehavim-rahat: {osm: n5188605493}
+  beer-sheva-north: {osm: n621348196}
+  beer-sheva-center: {osm: n2930618425}
+  dimona: {osm: n3130051677}
+  bet-shemesh: {osm: n3090784765}
+  beer-yaakov: {osm: n4903319585}
+  rehovot: {osm: n3566973254}
+  yavne-east: {osm: n3086081414}
+  rishon-harishonim: {osm: n609582810, underground: true}
+  sderot: {osm: n4482230311}
+  netivot: {osm: n3982823163}
+  ofakim: {osm: n3988591607}
+  yokneam: {osm: n4440447731}
+  migdal-haemek: {osm: n4440447730}
+  afula: {osm: n4440444255}
+  beit-shean: {osm: n4440444254}
+  ahihud: {osm: n5082642028}
+  karmiel: {osm: n2942466195}
+  hadera-east: {osm: n4528124569}
+  shomron-tayibe: {osm: n13626956323}
+  tira-kokhav-yair: {osm: n13964778722}
+  rosh-haayin-north: {osm: n2930682115}
+  raanana-west: {osm: n11264520000}
+  raanana-south: {osm: n5705790741}
+  hod-hasharon: {osm: n3982765958}
+  kfar-sava: {osm: n3982780858}
+  petah-tikva-segula: {osm: n2930682113}
+  petah-tikva-kiryat-arye: {osm: n2930682112}
+  bnei-brak-ramat-hahayal: {osm: n3712563183}
+
+lines:
+  - id: coast
+    name_en: Coastal line
+    name_he: מסילת החוף
+    stops: [nahariya, akko, kiryat-motzkin, kiryat-haim, hutzot-hamifratz,
+            hamifratz-central, haifa-center, haifa-bat-galim, haifa-hof-hacarmel, atlit,
+            binyamina, caesarea-pardes-hana, hadera-west, netanya, netanya-sapir,
+            beit-yehoshua, herzliya, tel-aviv-university]
+  - id: ayalon
+    name_en: Ayalon and southern coastal line
+    name_he: מסילת איילון ומסילת החוף הדרומית
+    stops: [tel-aviv-university, tel-aviv-savidor, tel-aviv-hashalom, tel-aviv-hahagana,
+            holon-junction, holon-wolfson, bat-yam-yoseftal, bat-yam-komemiyut,
+            rishon-moshe-dayan, yavne-west, ashdod, ashkelon]
+  - id: a1
+    name_en: Tel Aviv to Jerusalem fast line (A1)
+    name_he: מסילת תל אביב ירושלים (A1)
+    stops: [tel-aviv-hahagana, ben-gurion-airport, jerusalem-navon]
+  - id: lod
+    name_en: Tel Aviv to Lod line
+    name_he: מסילת תל אביב לוד
+    stops: [tel-aviv-hahagana, kfar-chabad, lod-gane-aviv, lod]
+  - id: modiin
+    name_en: Modiin branch
+    name_he: שלוחת מודיעין
+    stops: [ben-gurion-airport, paatei-modiin, modiin-center]
+  - id: south
+    name_en: Lod to Beer Sheva and Dimona
+    name_he: מסילת לוד באר שבע דימונה
+    stops: [lod, ramla, mazkeret-batya, kiryat-malakhi-yoav, kiryat-gat, lehavim-rahat,
+            beer-sheva-north, beer-sheva-center]
+  - id: dimona
+    name_en: Beer Sheva to Dimona
+    name_he: מסילת באר שבע דימונה
+    stops: [beer-sheva-north, dimona]
+  - id: jerusalem-old
+    name_en: Old Jerusalem line to Bet Shemesh
+    name_he: המסילה הישנה לבית שמש
+    stops: [ramla, bet-shemesh]
+  - id: rehovot
+    name_en: Lod to Rehovot and Ashdod
+    name_he: מסילת לוד רחובות אשדוד
+    stops: [lod, beer-yaakov, rehovot, yavne-east, ashdod]
+  - id: harishonim
+    name_en: Rishon LeZion HaRishonim branch
+    name_he: שלוחת ראשון לציון הראשונים
+    stops: [rishon-harishonim, beer-yaakov]
+  - id: negev-west
+    name_en: Ashkelon to Beer Sheva via Sderot
+    name_he: מסילת אשקלון באר שבע
+    stops: [ashkelon, sderot, netivot, ofakim, beer-sheva-north]
+  - id: emek
+    name_en: Jezreel Valley line
+    name_he: מסילת העמק
+    stops: [haifa-center, hamifratz-central-emek, yokneam, migdal-haemek, afula,
+            beit-shean]
+  - id: karmiel
+    name_en: Akko to Karmiel line
+    name_he: מסילת עכו כרמיאל
+    stops: [kiryat-motzkin, ahihud, karmiel]
+  - id: east
+    name_en: Eastern line
+    name_he: המסילה המזרחית
+    stops: [caesarea-pardes-hana, hadera-east, shomron-tayibe, tira-kokhav-yair,
+            rosh-haayin-north]
+  - id: sharon
+    name_en: Sharon line
+    name_he: מסילת השרון
+    stops: [herzliya, raanana-west, raanana-south, hod-hasharon, kfar-sava,
+            rosh-haayin-north]
+  - id: petah-tikva
+    name_en: Petah Tikva line
+    name_he: מסילת פתח תקווה
+    stops: [rosh-haayin-north, petah-tikva-segula, petah-tikva-kiryat-arye,
+            bnei-brak-ramat-hahayal, tel-aviv-university]
