@@ -145,7 +145,7 @@ class RadioReadingBuilderTest {
         assertEquals(10, r.sinr)
         assertNull(r.pci)
         assertNull(r.neighbourCount)
-        assertNull(r.cellInfoAgeMs)
+        assertEquals("age of the listener values sent", 0, r.cellInfoAgeMs)
     }
 
     @Test
@@ -160,7 +160,8 @@ class RadioReadingBuilderTest {
         assertEquals(DataState.DISCONNECTED, r.dataState)
         assertNull(r.rsrp)
         assertNull(r.pci)
-        assertEquals(1, r.neighbourCount)
+        assertNull("no cell set out of service", r.neighbourCount)
+        assertNull(r.cellInfoAgeMs)
     }
 
     @Test
@@ -206,26 +207,130 @@ class RadioReadingBuilderTest {
     }
 
     @Test
-    fun cellSetOlderThanAnHourIsNotUsed() {
-        val r = build(listOf(Cells.lte(now - 3_600_001), Cells.neighbour(now - 3_600_001)))!!
+    fun cellSetOlderThanTheLimitIsNotUsed() {
+        val r = build(listOf(Cells.lte(now - 30_001), Cells.neighbour(now - 30_001)))!!
         assertNull(r.pci)
         assertNull(r.rsrp)
         assertNull(r.cellInfoAgeMs)
         assertNull(r.neighbourCount)
-        val edge = build(listOf(Cells.lte(now - 3_600_000)))!!
-        assertEquals(3_600_000, edge.cellInfoAgeMs)
+        val edge = build(listOf(Cells.lte(now - 30_000)))!!
+        assertEquals(30_000, edge.cellInfoAgeMs)
+        val longer = RadioReadingBuilder.build(
+            CellSet(listOf(Cells.lte(now - 50_000)), now - 100),
+            ListenerState(service = inService, data = connectedLte), Transport.CELLULAR, now,
+            RadioSamplerConfig(maxCellSetAgeMs = 60_000),
+        )!!
+        assertEquals("the limit is a config value", 50_000, longer.cellInfoAgeMs)
     }
 
     @Test
-    fun cellTimestampInTheFutureCountsAsAgeZero() {
-        assertEquals(0, build(listOf(Cells.lte(now + 50)))!!.cellInfoAgeMs)
+    fun cellTimestampLaterThanItsArrivalIsOnAnotherClockSoTheArrivalCounts() {
+        assertEquals(100, build(listOf(Cells.lte(now + 50)))!!.cellInfoAgeMs)
+        val vendorClock = RadioReadingBuilder.build(
+            CellSet(listOf(Cells.lte(now + 5_000_000)), now - 40_000),
+            ListenerState(service = inService, data = connectedLte), Transport.CELLULAR, now,
+        )!!
+        assertNull("old set, not fresh", vendorClock.pci)
     }
 
     @Test
-    fun missingCellTimestampGivesNoAge() {
+    fun missingCellTimestampUsesTheArrivalForAgeAndLimit() {
         val r = build(listOf(Cells.lte(null)))!!
-        assertNull(r.cellInfoAgeMs)
+        assertEquals(100, r.cellInfoAgeMs)
         assertEquals(211, r.pci)
+        val old = RadioReadingBuilder.build(
+            CellSet(listOf(Cells.lte(null), Cells.neighbour(null)), now - 30_001),
+            ListenerState(service = inService, data = connectedLte), Transport.CELLULAR, now,
+        )!!
+        assertNull("a set without timestamps expires too", old.pci)
+        assertNull(old.neighbourCount)
+    }
+
+    /** Review W10 blocker, case 1: NSA phone that lists no NR cell, screen off. */
+    @Test
+    fun staleListenerNrValuesAreNotSentBesideAFreshLteCell() {
+        val stale = ListenerState(
+            service = inService, data = connectedLte,
+            display = DisplaySnapshot(DisplayOverride.NR_NSA, now - 200_000),
+            signal = SignalSnapshot(nrSsRsrp = -90, nrSsRsrq = -10, nrSsSinr = 12, measuredAtMs = now - 180_000),
+        )
+        val r = build(listOf(Cells.lte(now - 500)), stale)!!
+        assertEquals(Rat.NR, r.rat)
+        assertNull(r.nrSsRsrp)
+        assertNull(r.nrSsRsrq)
+        assertNull(r.nrSsSinr)
+        assertEquals(-104, r.rsrp)
+        assertEquals(500, r.cellInfoAgeMs)
+
+        val recent = stale.copy(signal = stale.signal!!.copy(measuredAtMs = now - 6_000))
+        val fresh = build(listOf(Cells.lte(now - 500)), recent)!!
+        assertEquals(-90, fresh.nrSsRsrp)
+        assertEquals("age of the oldest value sent, the NR one", 6_000, fresh.cellInfoAgeMs)
+        val edge = build(listOf(Cells.lte(now - 500)), stale.copy(signal = stale.signal!!.copy(measuredAtMs = now - 10_000)))!!
+        assertEquals(-90, edge.nrSsRsrp)
+        assertNull(build(listOf(Cells.lte(now - 500)), stale.copy(signal = stale.signal!!.copy(measuredAtMs = now - 10_001)))!!.nrSsRsrp)
+    }
+
+    /** Review W10 blocker, case 2: empty cell list (location off, modem reset). */
+    @Test
+    fun staleListenerLteValuesAreNotSentWithoutCells() {
+        val stale = ListenerState(
+            service = inService, data = connectedLte,
+            signal = SignalSnapshot(lteRsrp = -95, lteRsrq = -9, lteSinr = 10, measuredAtMs = now - 60_000),
+        )
+        val r = build(emptyList(), stale)!!
+        assertEquals(Rat.LTE, r.rat)
+        assertNull(r.rsrp)
+        assertNull(r.rsrq)
+        assertNull(r.sinr)
+        assertNull(r.cellInfoAgeMs)
+        assertNull("empty list: neighbours unknown, not zero", r.neighbourCount)
+
+        val recent = build(emptyList(), stale.copy(signal = stale.signal!!.copy(measuredAtMs = now - 2_000)))!!
+        assertEquals(-95, recent.rsrp)
+        assertEquals(2_000, recent.cellInfoAgeMs)
+        val looser = RadioReadingBuilder.build(
+            CellSet(emptyList(), now - 100), stale, Transport.CELLULAR, now, RadioSamplerConfig(maxSignalAgeMs = 60_000),
+        )!!
+        assertEquals("the limit is a config value", -95, looser.rsrp)
+    }
+
+    @Test
+    fun outOfServiceSendsNoCellOrSignalValuesEvenWhenFresh() {
+        val listeners = ListenerState(
+            service = ServiceSnapshot(false, receivedAtMs = now),
+            data = DataConnectionSnapshot(DataState.DISCONNECTED, null, now),
+            display = DisplaySnapshot(DisplayOverride.NONE, now),
+            signal = SignalSnapshot(lteRsrp = -120, nrSsRsrp = -130, legacyRssi = -100, measuredAtMs = now),
+        )
+        val r = build(listOf(Cells.lte(now - 200), Cells.nr(now - 200), Cells.neighbour(now - 200)), listeners)!!
+        assertEquals(Rat.NONE, r.rat)
+        assertFalse(r.inService)
+        assertEquals(DisplayOverride.NONE, r.displayOverride)
+        listOf(r.rsrp, r.rsrq, r.rssi, r.sinr, r.cqi, r.timingAdvance, r.nrSsRsrp, r.nrSsRsrq, r.nrSsSinr,
+            r.pci, r.tac, r.arfcn, r.band, r.bandwidthKhz, r.neighbourCount, r.cellInfoAgeMs).forEach { assertNull(it) }
+        assertNull(r.cellId)
+    }
+
+    @Test
+    fun ageIsTheOldestOfTheCellsUsed() {
+        val listeners = ListenerState(service = inService, data = connectedLte)
+        val r = build(listOf(Cells.lte(now - 500), Cells.nr(now - 2_500)), listeners)!!
+        assertEquals(Rat.NR, r.rat)
+        assertEquals(-98, r.nrSsRsrp)
+        assertEquals(2_500, r.cellInfoAgeMs)
+    }
+
+    @Test
+    fun staleLegacyRssiFromTheListenerIsNotSent() {
+        val gsm = CellSnapshot(CellRat.GSM, CellRole.PRIMARY, timestampMs = now - 200)
+        val noRat = ServiceSnapshot(true, null, receivedAtMs = now)
+        val stale = ListenerState(service = noRat, signal = SignalSnapshot(legacyRssi = -70, measuredAtMs = now - 20_000))
+        assertNull(build(listOf(gsm), stale)!!.rssi)
+        val fresh = stale.copy(signal = stale.signal!!.copy(measuredAtMs = now - 1_000))
+        val r = build(listOf(gsm), fresh)!!
+        assertEquals(-70, r.rssi)
+        assertEquals(1_000, r.cellInfoAgeMs)
     }
 
     @Test

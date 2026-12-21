@@ -36,6 +36,7 @@ data class CellSnapshot(
     val rsrp: Int? = null,
     val rsrq: Int? = null,
     val rssi: Int? = null,
+    /** LTE SINR in whole dB, as NetMonster gives it (same rule as [LteSinrUnit]). */
     val sinr: Int? = null,
     val cqi: Int? = null,
     val timingAdvance: Int? = null,
@@ -63,13 +64,14 @@ data class SignalSnapshot(
     val lteRsrp: Int? = null,
     val lteRsrq: Int? = null,
     val lteRssi: Int? = null,
+    /** In whole dB after [LteSinrUnit]. */
     val lteSinr: Int? = null,
     val lteCqi: Int? = null,
     val lteTimingAdvance: Int? = null,
     val nrSsRsrp: Int? = null,
     val nrSsRsrq: Int? = null,
     val nrSsSinr: Int? = null,
-    /** RSSI of a GSM or WCDMA connection, the only value the schema has for them. */
+    /** RSSI of a GSM connection, the only value the schema has for it (WCDMA is not read). */
     val legacyRssi: Int? = null,
     /** When the modem measured it (Android 11 and up), else when it was received. */
     val measuredAtMs: Long,

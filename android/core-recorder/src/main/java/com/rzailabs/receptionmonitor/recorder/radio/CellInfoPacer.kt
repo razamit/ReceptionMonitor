@@ -4,16 +4,6 @@ import com.rzailabs.receptionmonitor.recorder.clock.RecorderClock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Timing of the radio sampler. */
-data class RadioSamplerConfig(
-    /** How long a tick waits for a fresh cell info answer before it uses the newest one. */
-    val cellWaitMs: Long = 1_500,
-    /** No new request sooner than this after the last one, so ticks never stack requests. */
-    val minRequestIntervalMs: Long = 4_000,
-    /** An unanswered request older than this counts as lost and a new one may go out. */
-    val lostAfterMs: Long = 10_000,
-)
-
 /**
  * Paces requestCellInfoUpdate. The platform rate-limits refreshes and gives no
  * interval (routes report section 1), so the pacer keeps at most one request in flight,

@@ -104,7 +104,7 @@ object PlatformTelephonyMapper {
             lteRsrp = lte?.rsrp?.available(),
             lteRsrq = lte?.rsrq?.available(),
             lteRssi = lte?.rssi?.available(),
-            lteSinr = lte?.rssnr?.available(),
+            lteSinr = lte?.rssnr?.available()?.let(LteSinrUnit::toDb),
             lteCqi = lte?.cqi?.available(),
             lteTimingAdvance = lte?.timingAdvance?.available(),
             nrSsRsrp = nr?.ssRsrp?.available(),
