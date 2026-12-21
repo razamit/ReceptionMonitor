@@ -14,7 +14,10 @@ struct RidesView: View {
                         .foregroundStyle(.secondary)
                 }
                 .swipeActions {
-                    Button("Delete", role: .destructive) { Task { await model.delete(meta.id) } }
+                    // The ride being recorded has no delete; the store refuses it too.
+                    if meta.state != .recording {
+                        Button("Delete", role: .destructive) { Task { await model.delete(meta.id) } }
+                    }
                 }
             }
             .navigationTitle("My rides")

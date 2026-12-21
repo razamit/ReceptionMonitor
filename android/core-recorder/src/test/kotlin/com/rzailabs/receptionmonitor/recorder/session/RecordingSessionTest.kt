@@ -143,7 +143,9 @@ class RecordingSessionTest {
             advanceTimeBy(60_000); runCurrent()
         }
         assertEquals(EndReason.MAX_DURATION, run.await())
-        assertEquals(3_601, rig.ticks.size)
+        // Ticks 0 to 3,599: the tick due at 18,000 s is not stored (server limit 3,600).
+        assertEquals(3_600, rig.ticks.size)
+        assertEquals(3_599, rig.ticks.last().index)
     }
 
     @Test

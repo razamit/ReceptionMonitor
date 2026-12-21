@@ -45,9 +45,16 @@ public actor FileRideStore: RideStore {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
         try protection.protect(directory: dir)
         try writeMeta(meta)
-        guard FileManager.default.createFile(atPath: ticksURL(meta.id).path, contents: nil) else {
+        let ticksPath = ticksURL(meta.id).path
+        guard FileManager.default.createFile(atPath: ticksPath, contents: nil,
+                                             attributes: protection.fileAttributes) else {
             throw CocoaError(.fileWriteUnknown)
         }
+        try protection.protect(file: ticksURL(meta.id))
+        // Open the handle now, not at tick 0: an open handle marks the recording as
+        // live, so launch housekeeping that runs between create and the first tick
+        // does not close it as interrupted.
+        _ = try openHandle(meta.id)
     }
 
     public func append(_ tick: RawTick, to id: RecordingID) throws {
@@ -71,7 +78,10 @@ public actor FileRideStore: RideStore {
         try writeMeta(meta)
     }
 
-    public func discard(_ id: RecordingID) throws {
+    public func discard(_ id: RecordingID, force: Bool) throws {
+        if !force, handles[id] != nil || (try? readMeta(id))?.state == .recording {
+            throw RideStoreError.stillRecording(id)
+        }
         closeHandle(id)
         let dir = folder(id)
         if FileManager.default.fileExists(atPath: dir.path) {
@@ -126,14 +136,29 @@ public actor FileRideStore: RideStore {
         return recovered
     }
 
+    /// Also removes folders whose meta.json is missing or unreadable (damaged, or a
+    /// future format) once nothing in them changed for `days` days, so raw locations
+    /// never outlive the 7 day promise. A folder that fails to delete is skipped.
     public func purge(olderThanDays days: Int, now: Date) throws -> [RecordingID] {
         let cutoff = now.addingTimeInterval(-Double(days) * 86_400)
+        guard FileManager.default.fileExists(atPath: root.path) else { return [] }
         var removed: [RecordingID] = []
-        for meta in try list() where meta.state != .recording {
-            let ended = meta.endedWall ?? meta.startedWall
-            if ended < cutoff {
-                try discard(meta.id)
-                removed.append(meta.id)
+        for name in try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() {
+            let id = RecordingID(name)
+            guard handles[id] == nil, isDirectory(folder(id)) else { continue }
+            let expired: Bool
+            switch Result(catching: { try readMeta(id) }) {
+            case .success(let meta?):
+                expired = meta.state != .recording && (meta.endedWall ?? meta.startedWall) < cutoff
+            case .success(nil), .failure:
+                expired = newestModification(in: folder(id)).map { $0 < cutoff } ?? false
+            }
+            guard expired else { continue }
+            do {
+                try discard(id, force: true)
+                removed.append(id)
+            } catch {
+                continue
             }
         }
         return removed
@@ -164,6 +189,21 @@ public actor FileRideStore: RideStore {
     }
 
     private func writeMeta(_ meta: RecordingMeta) throws {
-        try encoder.encode(meta).write(to: metaURL(meta.id), options: .atomic)
+        let url = metaURL(meta.id)
+        try encoder.encode(meta).write(to: url, options: protection.writeOptions.union(.atomic))
+        try protection.protect(file: url)
+    }
+
+    private func isDirectory(_ url: URL) -> Bool {
+        var isDir: ObjCBool = false
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) && isDir.boolValue
+    }
+
+    /// The newest modification date of the folder and the files directly in it.
+    private func newestModification(in dir: URL) -> Date? {
+        let fm = FileManager.default
+        let names = (try? fm.contentsOfDirectory(atPath: dir.path)) ?? []
+        let paths = [dir.path] + names.map { dir.appendingPathComponent($0).path }
+        return paths.compactMap { (try? fm.attributesOfItem(atPath: $0))?[.modificationDate] as? Date }.max()
     }
 }

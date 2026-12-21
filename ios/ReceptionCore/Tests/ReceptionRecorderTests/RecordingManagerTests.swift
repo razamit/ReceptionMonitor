@@ -81,7 +81,35 @@ import ReceptionModel
         let rig = Rig()
         _ = try await rig.startAndTakeFirstTick()
         rig.clock.advance(by: 18000)
-        #expect(try #require(await rig.manager.waitUntilFinished()).reason == .maxDuration)
+        let summary = try #require(await rig.manager.waitUntilFinished())
+        #expect(summary.reason == .maxDuration)
+        // The tick due at 18,000 s is not taken; slots 1 to 3,599 count as missed.
+        #expect(summary.tickCount == 1 && summary.missedTicks == 3599)
+    }
+
+    @Test func aFullFiveHourRecordingStoresAtMost3600Ticks() async throws {
+        let rig = Rig()
+        let id = try await rig.startAndTakeFirstTick()
+        // A fresh fix before every tick keeps the GPS rules quiet; ticks 1 to 3,599.
+        for _ in 1..<3600 {
+            rig.location.push(rig.reading())
+            await rig.clock.step(by: 5)
+        }
+        #expect(await rig.manager.isRecording)
+        rig.clock.advance(by: 5)  // the 18,000 s slot
+        let summary = try #require(await rig.manager.waitUntilFinished())
+        #expect(summary.reason == .maxDuration && summary.tickCount == 3600 && summary.missedTicks == 0)
+        let ticks = try await rig.store.ticks(id)
+        #expect(ticks.count == 3600 && ticks.last?.index == 3599)
+    }
+
+    @Test func theRunningRecordingCannotBeDiscardedFromOutside() async throws {
+        let rig = Rig()
+        let id = try await rig.startAndTakeFirstTick()
+        await #expect(throws: RideStoreError.stillRecording(id)) { try await rig.store.discard(id) }
+        await rig.clock.step(by: 5)
+        let summary = try #require(await rig.manager.stop())
+        #expect(summary.saved && summary.reason == .user && summary.tickCount == 2)
     }
 
     @Test func lowBatteryEndsUnlessCharging() async throws {

@@ -59,7 +59,8 @@ public actor InMemoryRideStore: RideStore {
         metas[id] = meta
     }
 
-    public func discard(_ id: RecordingID) {
+    public func discard(_ id: RecordingID, force: Bool) throws {
+        if !force, metas[id]?.state == .recording { throw RideStoreError.stillRecording(id) }
         metas[id] = nil
         stored[id] = nil
     }
@@ -89,7 +90,7 @@ public actor InMemoryRideStore: RideStore {
     public func purge(olderThanDays days: Int, now: Date) -> [RecordingID] {
         let cutoff = now.addingTimeInterval(-Double(days) * 86_400)
         let old = metas.values.filter { $0.state != .recording && ($0.endedWall ?? $0.startedWall) < cutoff }.map(\.id)
-        old.forEach { discard($0) }
+        old.forEach { try? discard($0, force: false) }
         return old
     }
 }
