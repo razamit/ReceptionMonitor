@@ -14,5 +14,6 @@ dist/
 .netlify/
 supabase/.temp/
 tools/privacy_ref/.venv/
+tools/ingest_ref/.venv/
 __pycache__/
 .pytest_cache/
