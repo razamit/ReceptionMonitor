@@ -111,12 +111,16 @@ public final class NetTestManager: ActiveTestRunner, @unchecked Sendable {
                     return
                 }
             case .probe:
+                let startedAt = startMono + now
                 schedule.didStartProbe(atS: now)
                 let result = await client.probe(timeoutS: budget.probeTimeoutS)
                 if Task.isCancelled { return }
-                record(bytes: result.wireBytes)
+                record(bytes: result.wireBytes, atS: startedAt)
                 deliver(probe: result.record, wireBytes: result.wireBytes)
             case .throughputSlot:
+                // Dated by its grid slot, so the slot-0 test has left the rolling hour
+                // when the slot at 3,600 s is judged, whatever the test lengths.
+                let slotAt = startMono + ActiveTestSchedule.gridPoint(atOrBefore: now, every: schedule.throughputEveryS)
                 schedule.didUseThroughputSlot(atS: now)
                 let decision = ThroughputGate.decide(
                     device: await device.snapshot(), roaming: await roaming?.isRoaming(),
@@ -132,17 +136,16 @@ public final class NetTestManager: ActiveTestRunner, @unchecked Sendable {
                 let up = await client.upload(bytes: budget.upBytes, cutS: budget.upCutS)
                 if Task.isCancelled { return }
                 let moved = down.wireBytes + up.wireBytes
-                record(bytes: moved)
+                record(bytes: moved, atS: slotAt)
                 deliver(throughput: ThroughputRecord(down: down.direction, up: up.direction,
                                                      error: down.error ?? up.error), wireBytes: moved)
             }
         }
     }
 
-    /// Bytes of a test that just ended, on absolute monotonic time.
-    private func record(bytes: Int) {
-        let at = clock.monotonicNow()
-        ledger.update { $0.record(bytes: bytes, atS: at) }
+    /// Bytes of a test that just ended, dated by its start on absolute monotonic time.
+    private func record(bytes: Int, atS: Double) {
+        ledger.update { $0.record(bytes: bytes, atS: atS) }
     }
 
     private func deliver(probe: ProbeRecord, wireBytes: Int) {

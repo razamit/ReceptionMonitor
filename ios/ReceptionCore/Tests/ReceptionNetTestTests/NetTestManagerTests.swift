@@ -160,6 +160,22 @@ final class FakeNetTestClient: NetTestClient, @unchecked Sendable {
         await manager.stop()
     }
 
+    /// Bytes are dated by the test's slot, not its end: a 16 s test at slot 0 has left the
+    /// rolling hour when the slot at 3,600 s is judged (W13 report, detailed profile case).
+    @Test func theSlotAnHourLaterRunsWhateverTheTestLength() async {
+        var script = FakeNetTestClient.Script()
+        script.throughputTakesS = 16
+        script.down = TransferResult(bytes: 1_048_576, ms: 900, error: nil, wireBytes: 17_000_000)
+        let (manager, _) = make(script)
+        await manager.start(startMono: clock.monotonicNow(), profile: .light)
+        await clock.waitForSleepCalls(1)  // at 16 s, after the first test and the late probe
+        await clock.step(by: 14)
+        for _ in 0..<238 { await clock.step(by: 15) }  // to 3600 s
+        #expect(manager.stats.skipped[.budgetCap] == 11)
+        #expect(manager.stats.throughputTests == 2)
+        await manager.stop()
+    }
+
     @Test func aLongThroughputTestDelaysTheProbe() async {
         var script = FakeNetTestClient.Script()
         script.throughputTakesS = 16

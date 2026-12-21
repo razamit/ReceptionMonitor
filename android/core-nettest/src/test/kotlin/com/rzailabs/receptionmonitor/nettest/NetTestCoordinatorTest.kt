@@ -1,5 +1,25 @@
 package com.rzailabs.receptionmonitor.nettest
 
+import kotlinx.coroutines.runBlocking
+
+import kotlinx.coroutines.delay
+
+import com.rzailabs.receptionmonitor.model.ProbeReading
+
+import com.rzailabs.receptionmonitor.model.ThroughputReading
+
+import com.rzailabs.receptionmonitor.model.TestErr
+
+import com.rzailabs.receptionmonitor.nettest.http.ThroughputTester
+
+import com.rzailabs.receptionmonitor.nettest.http.ThroughputOutcome
+
+import com.rzailabs.receptionmonitor.nettest.http.ProbeOutcome
+
+import com.rzailabs.receptionmonitor.nettest.net.NetworkBinding
+
+import com.rzailabs.receptionmonitor.nettest.net.BoundNetwork
+
 import com.rzailabs.receptionmonitor.model.ProbeErr
 import com.rzailabs.receptionmonitor.nettest.budget.BudgetParams
 import com.rzailabs.receptionmonitor.model.DeviceReading
@@ -64,8 +84,9 @@ class NetTestCoordinatorTest {
         throughputMs: Long = 6_000,
     ) = Rig(backgroundScope, { testScheduler.currentTime }, params, battery, allowRoaming, roaming, throughputMs)
 
-    /** Calls takeFinished every 5 s, like the tick loop, for [ticks] ticks. */
-    private fun TestScope.tick(rig: Rig, ticks: Int): List<NetTestResults> = (0 until ticks).map {
+    /** Starts the tests (once) and calls takeFinished every 5 s, like the tick loop. */
+    private suspend fun TestScope.tick(rig: Rig, ticks: Int): List<NetTestResults> = (0 until ticks).map {
+        rig.coordinator.start()
         val r = rig.coordinator.takeFinished()
         runCurrent()
         advanceTimeBy(5_000)
@@ -73,9 +94,9 @@ class NetTestCoordinatorTest {
     }
 
     @Test
-    fun nothingRunsBeforeTheFirstTick() = runTest {
+    fun nothingRunsBeforeStart() = runTest {
         val r = rig()
-        advanceTimeBy(60_000)
+        repeat(12) { r.coordinator.takeFinished(); advanceTimeBy(5_000) }
         assertEquals(0, r.binding.acquired.get())
         assertTrue(r.prober.starts.isEmpty())
     }
@@ -129,24 +150,134 @@ class NetTestCoordinatorTest {
     }
 
     @Test
-    fun theWatchdogStopsTheTestsWhenTicksStop() = runTest {
-        val r = rig()
+    fun closeEndsTheTestsBeforeItReturns() = runTest {
+        val r = rig(throughputMs = 60_000)
         tick(r, 4)
-        val probes = r.prober.starts.size
-        // No more ticks: the recording ended without telling us.
-        advanceTimeBy(NetTestCoordinator.DEFAULT_IDLE_STOP_MS + 5_000)
-        runCurrent()
-        assertEquals(1, r.binding.released.get())
+        r.coordinator.close()
+        assertEquals("released when close returns", 1, r.binding.released.get())
         assertEquals(1, r.stops)
-        val after = r.prober.starts.size
-        assertTrue("probes ran after the watchdog: $probes then $after", after <= probes + 1)
+        val probes = r.prober.starts.size
         advanceTimeBy(120_000)
-        assertEquals(after, r.prober.starts.size)
-        assertEquals(listOf(100L), r.tp.starts.toList())
-        // A late tick does not start the tests again.
+        assertEquals(probes, r.prober.starts.size)
+        assertEquals(0, r.tp.finished.get())
+        // A late start or tick does not start the tests again.
+        r.coordinator.start()
         r.coordinator.takeFinished()
         runCurrent()
         assertEquals(1, r.binding.acquired.get())
+    }
+
+    @Test
+    fun closeBeforeStartReleasesWithoutAcquiring() = runTest {
+        val r = rig()
+        r.coordinator.close()
+        r.coordinator.start()
+        advanceTimeBy(60_000)
+        assertEquals(0, r.binding.acquired.get())
+        assertEquals(1, r.stops)
+    }
+
+    /** Review W13 should-fix 5: the schedule waits for the cellular network to come up. */
+    @Test
+    fun theScheduleStartsWhenTheNetworkIsUp() = runTest {
+        val binding = SlowBinding({ testScheduler.currentTime }, upAtMs = 4_000)
+        val now = { testScheduler.currentTime }
+        val prober = FakeProber(now)
+        val c = NetTestCoordinator(
+            scope = backgroundScope, elapsedMs = now, params = BudgetParams.LIGHT, binding = binding,
+            prober = prober, throughput = FakeThroughput(now), policy = ThroughputPolicy(20, false),
+            device = { DeviceReading(batteryPct = 80) },
+        )
+        c.start()
+        advanceTimeBy(20_000); runCurrent()
+        assertEquals(listOf(4_000L, 19_000L), prober.starts.toList())
+        c.close()
+
+        // No network at all: the schedule starts after the grace, and no_network is real.
+        val never = SlowBinding(now, upAtMs = Long.MAX_VALUE)
+        val p2 = FakeProber(now)
+        val c2 = NetTestCoordinator(
+            scope = backgroundScope, elapsedMs = now, params = BudgetParams.LIGHT, binding = never,
+            prober = p2, throughput = FakeThroughput(now), policy = ThroughputPolicy(20, false),
+            device = { DeviceReading(batteryPct = 80) },
+        )
+        val t0 = testScheduler.currentTime
+        c2.start()
+        advanceTimeBy(NetTestCoordinator.DEFAULT_NETWORK_GRACE_MS + 1); runCurrent()
+        assertEquals(listOf(t0 + NetTestCoordinator.DEFAULT_NETWORK_GRACE_MS), p2.starts.toList())
+        c2.close()
+    }
+
+    /** Review W13 should-fix 1: the hourly cap holds across recordings (same test as iOS). */
+    @Test
+    fun theCapHoldsAcrossStartsAndStops() = runTest {
+        val now = { testScheduler.currentTime }
+        val planned = BudgetManager.plannedThroughputBytes(BudgetParams.LIGHT)
+        val budget = BudgetManager(BudgetParams.LIGHT.hardCapBytesPerHour)
+        var tests = 0
+        suspend fun cycle() {
+            val tp = FakeThroughput(now, durationMs = 6_000, wireBytes = planned)
+            val c = NetTestCoordinator(
+                scope = backgroundScope, elapsedMs = now, params = BudgetParams.LIGHT, binding = FakeBinding(),
+                prober = FakeProber(now), throughput = tp, policy = ThroughputPolicy(20, false),
+                device = { DeviceReading(batteryPct = 80) }, budget = budget,
+            )
+            c.start()
+            advanceTimeBy(60_000); runCurrent()
+            c.close()
+            tests += tp.finished.get()
+        }
+        repeat(20) { cycle() }
+        assertEquals(13, tests)
+        advanceTimeBy(3_600_000)
+        cycle()
+        assertEquals(14, tests)
+    }
+
+    /** Review W13 should-fix 4: before any probe passed, dns and no_network carry no kbps. */
+    @Test
+    fun unreachedEndpointGivesNoKbpsUntilAProbePasses() = runTest {
+        val now = { testScheduler.currentTime }
+        val failing = object : com.rzailabs.receptionmonitor.nettest.http.Prober {
+            var ok = false
+            override suspend fun probe(timeoutMs: Long) = ProbeOutcome(
+                if (ok) ProbeReading(probeOk = true, latencyMs = 30.0) else ProbeReading(probeOk = false, probeErr = ProbeErr.DNS), 0,
+            )
+        }
+        val dns = ThroughputTester {
+            ThroughputOutcome(ThroughputReading(downKbps = 0.0, downBytes = 0, upKbps = 0.0, upBytes = 0, testErr = TestErr.DNS), 0)
+        }
+        val c = NetTestCoordinator(
+            scope = backgroundScope, elapsedMs = now, params = BudgetParams.LIGHT, binding = FakeBinding(),
+            prober = failing, throughput = dns, policy = ThroughputPolicy(20, false),
+            device = { DeviceReading(batteryPct = 80) },
+        )
+        c.start()
+        runCurrent()
+        val first = c.takeFinished().throughput!!
+        assertEquals(TestErr.DNS, first.testErr)
+        assertNull(first.downKbps)
+        assertNull(first.upKbps)
+        failing.ok = true
+        advanceTimeBy(300_001); runCurrent()
+        val later = c.takeFinished().throughput!!
+        assertEquals("after a passed probe the failure is coverage", 0.0, later.downKbps!!, 0.0)
+        c.close()
+    }
+
+    @Test
+    fun aDeviceReaderThatThrowsDoesNotEndTheTests() = runTest {
+        val now = { testScheduler.currentTime }
+        val tp = FakeThroughput(now)
+        val c = NetTestCoordinator(
+            scope = backgroundScope, elapsedMs = now, params = BudgetParams.LIGHT, binding = FakeBinding(),
+            prober = FakeProber(now), throughput = tp, policy = ThroughputPolicy(20, false),
+            device = { throw IllegalStateException("no battery service") },
+        )
+        c.start()
+        advanceTimeBy(301_000); runCurrent()
+        assertEquals(2, tp.starts.size)
+        c.close()
     }
 
     @Test
@@ -193,6 +324,7 @@ class NetTestCoordinatorTest {
             policy = ThroughputPolicy(20, false),
             device = { DeviceReading(batteryPct = 80) },
         )
+        heavy.start()
         fun ticks(n: Int) = repeat(n) {
             heavy.takeFinished()
             runCurrent()
@@ -203,11 +335,12 @@ class NetTestCoordinatorTest {
         assertEquals(2, stats.throughputTests)
         assertEquals(10, stats.skippedBudget)
         assertEquals(240, stats.probes)
-        // The first test ended at 6.1 s, so the slot at 3,600.1 s still sees it in the
-        // rolling hour and skips; the slot at 3,900.1 s has room again.
+        // Bytes are dated by the test's slot, so the test of slot 0 has left the rolling
+        // hour when the slot at 3,600 s is judged (W13 report: the detailed profile used
+        // to skip that slot). The slot at 3,900 s has room too: the 300 s test left.
         ticks(70)
-        assertEquals(11, heavy.stats().skippedBudget)
-        assertEquals(3, heavy.stats().throughputTests)
+        assertEquals(10, heavy.stats().skippedBudget)
+        assertEquals(4, heavy.stats().throughputTests)
         heavy.stop()
     }
 
@@ -259,7 +392,7 @@ class NetTestCoordinatorTest {
             val threads = (0 until 6).map { i ->
                 thread {
                     gate.await()
-                    if (i == round % 6) c.stop() else repeat(20) { c.takeFinished() }
+                    if (i == round % 6) c.stop() else repeat(20) { runBlocking { c.start() }; c.takeFinished() }
                 }
             }
             gate.countDown()
@@ -272,6 +405,24 @@ class NetTestCoordinatorTest {
             assertEquals("round $round release", 1, binding.released.get())
             assertTrue("round $round acquire", binding.acquired.get() <= 1)
             scope.cancel()
+        }
+    }
+
+    /** A binding whose network comes up at [upAtMs] of virtual time. */
+    private class SlowBinding(private val now: () -> Long, private val upAtMs: Long) : NetworkBinding {
+        val network = FakeNetwork()
+        override fun acquire() = Unit
+        override fun release() = Unit
+        override fun current(): BoundNetwork? = if (now() >= upAtMs) network else null
+        override suspend fun await(timeoutMs: Long): BoundNetwork? {
+            val wait = upAtMs - now()
+            if (wait <= 0) return network
+            if (wait > timeoutMs) {
+                delay(timeoutMs)
+                return null
+            }
+            delay(wait)
+            return network
         }
     }
 }

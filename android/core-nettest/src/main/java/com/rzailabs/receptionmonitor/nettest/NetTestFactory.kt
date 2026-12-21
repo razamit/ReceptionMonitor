@@ -3,6 +3,7 @@ package com.rzailabs.receptionmonitor.nettest
 import android.content.Context
 import com.rzailabs.receptionmonitor.model.DeviceReading
 import com.rzailabs.receptionmonitor.model.RecordingParams
+import com.rzailabs.receptionmonitor.nettest.budget.BudgetManager
 import com.rzailabs.receptionmonitor.nettest.budget.BudgetParams
 import com.rzailabs.receptionmonitor.nettest.http.Endpoint
 import com.rzailabs.receptionmonitor.nettest.http.HttpClients
@@ -36,13 +37,18 @@ class NetTestFactory(
     private val appContext = context.applicationContext
     private val baseClient by lazy { HttpClients.defaultBase() }
 
+    /** One ledger for the process, so the hourly cap holds across recordings (review W13 should-fix 1). */
+    private val budget = BudgetManager(BudgetParams.LIGHT.hardCapBytesPerHour)
+
     fun newSession(): NetTestCoordinator {
         val binding = bindingFactory(appContext)
         val clients = HttpClients(baseClient)
+        val params = profile()
         return NetTestCoordinator(
             scope = scope,
             elapsedMs = elapsedMs,
-            params = profile(),
+            params = params,
+            budget = budget,
             binding = binding,
             prober = HttpProber(binding, clients, endpoint),
             throughput = HttpThroughputTester(binding, clients, endpoint),

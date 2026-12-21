@@ -101,6 +101,7 @@ class WorkerIntegrationTest {
         )
         val probes = mutableListOf<ProbeReading>()
         val tests = mutableListOf<ThroughputReading>()
+        coordinator.start()
         val end = now() + 6_500
         while (now() < end) {
             val r = coordinator.takeFinished()

@@ -1,8 +1,8 @@
 import Foundation
 
 /// Counts the bytes the active tests move and enforces the profile's hard cap (plan
-/// section 3). The cap is checked over a rolling window: the bytes of tests that ended in
-/// the last 3,600 s of monotonic time. A throughput test starts only when the bytes in the
+/// section 3). The cap is checked over a rolling window: the bytes of tests that started in
+/// the last 3,600 s of monotonic time (a throughput test is dated by its grid slot). A throughput test starts only when the bytes in the
 /// window plus the test's planned bytes stay within the cap. Probes are never stopped by
 /// the cap, but their bytes count.
 ///

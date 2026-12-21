@@ -12,13 +12,22 @@ package com.rzailabs.receptionmonitor.nettest.budget
  * - Bytes are wire bytes: request and response heads plus bodies. TLS records and TCP
  *   or IP overhead are not counted.
  *
- * One test runs at a time, so a test's bytes are recorded when it ends. Thread safe: the
- * tests run on IO threads, the tick loop reads the total.
+ * The app keeps one manager for its life (in `NetTestFactory`), on absolute monotonic
+ * time, so stopping and starting a recording does not reset the cap; each recording sets
+ * [capBytesPerHour] to its profile's cap. A test's bytes are recorded once it ends, dated
+ * by its start. Thread safe: the tests run on IO threads, the tick loop reads the total.
  */
-class BudgetManager(private val capBytesPerHour: Long) {
+class BudgetManager(capBytesPerHour: Long) {
     init {
         require(capBytesPerHour > 0) { "cap must be positive" }
     }
+
+    @Volatile
+    var capBytesPerHour: Long = capBytesPerHour
+        set(value) {
+            require(value > 0) { "cap must be positive" }
+            field = value
+        }
 
     private class Entry(val atMs: Long, val bytes: Long)
 
@@ -26,15 +35,16 @@ class BudgetManager(private val capBytesPerHour: Long) {
     private val entries = ArrayDeque<Entry>()
     private var totalBytes = 0L
 
-    /** Records the bytes of a test that ended at [atMs] (monotonic). */
+    /** Records the bytes of a test that started at [atMs] (monotonic). */
     fun record(atMs: Long, bytes: Long) = synchronized(lock) {
         if (bytes <= 0) return@synchronized
         entries.addLast(Entry(atMs, bytes))
         totalBytes += bytes
-        while (entries.isNotEmpty() && entries.first().atMs <= atMs - WINDOW_MS) entries.removeFirst()
+        // Entries dated by start may come slightly out of order, so sweep them all.
+        entries.removeAll { it.atMs <= atMs - WINDOW_MS }
     }
 
-    /** Bytes of tests that ended in the window (atMs - 3,600 s, atMs]. */
+    /** Bytes of tests dated in the window (atMs - 3,600 s, atMs]. */
     fun usedInWindow(atMs: Long): Long = synchronized(lock) {
         entries.sumOf { if (it.atMs > atMs - WINDOW_MS && it.atMs <= atMs) it.bytes else 0L }
     }
