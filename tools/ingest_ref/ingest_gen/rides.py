@@ -38,14 +38,16 @@ def station_pairs(g, min_m, max_m):
     return out
 
 
-def sample_fields(rng, platform, group):
+def sample_fields(rng, platform, group, lean=False):
     s = {"rat": rng.choice(["LTE", "LTE", "NR", "3G"]), "in_service": True,
          "data_state": "connected", "transport": "cellular"}
     if rng.random() < 0.1:
         s.update(rat="NONE", in_service=False, data_state="disconnected")
     if platform == "android" and s["rat"] != "NONE":
-        s.update(rsrp=rng.randint(-120, -70), sinr=rng.randint(-5, 25),
-                 pci=rng.randint(0, 503), band=rng.choice([1, 3, 7, 20, 28, 78]))
+        s["rsrp"] = rng.randint(-120, -70)
+        if not lean:
+            s.update(sinr=rng.randint(-5, 25), pci=rng.randint(0, 503),
+                     band=rng.choice([1, 3, 7, 20, 28, 78]))
     r = rng.random()
     if r < 0.3:
         s.update(probe_ok=True, latency_ms=rng.randint(30, 400), conn_reused=rng.random() < 0.8,
@@ -56,10 +58,12 @@ def sample_fields(rng, platform, group):
 
 
 def make_ride(rng, g, *, start_epoch, platform=None, attest=False, min_m=6000,
-              max_m=25000, mccmnc=None):
-    """A valid ride: {"ride_id", "ride_secret", "header", "samples"}."""
+              max_m=25000, mccmnc=None, step_s=5, lean=False, pairs=None):
+    """A valid ride: {"ride_id", "ride_secret", "header", "samples", "stations"}.
+    step_s above 5 and lean=True give small rides for the sequence fixtures: the server
+    checks rising offsets, not the 5 s tick. pairs limits the station pairs drawn from."""
     platform = platform or rng.choice(["android", "android", "ios"])
-    line_id, a_end, b_end, a_id, b_id = rng.choice(station_pairs(g, min_m, max_m))
+    line_id, a_end, b_end, a_id, b_id = rng.choice(pairs or station_pairs(g, min_m, max_m))
     m0, m1 = a_end + rng.uniform(20, 150), b_end - rng.uniform(20, 150)
     if rng.random() < 0.5:
         m0, m1 = m1, m0
@@ -68,7 +72,7 @@ def make_ride(rng, g, *, start_epoch, platform=None, attest=False, min_m=6000,
     group = checks.network_group(mccmnc)
     v = rng.uniform(20, 45)
     total = abs(m1 - m0)
-    step = 5
+    step = step_s
     n = max(2, int(total / (v * step)) + 1)
     samples = []
     for i in range(n):
@@ -80,7 +84,7 @@ def make_ride(rng, g, *, start_epoch, platform=None, attest=False, min_m=6000,
             s.update(loc_source="gps", accuracy_m=rng.randint(3, 30), speed_mps=round(v, 1))
         else:
             s["loc_source"] = "interpolated"
-        s.update(sample_fields(rng, platform, group))
+        s.update(sample_fields(rng, platform, group, lean))
         samples.append(s)
     maker, model = rng.choice(MAKERS[:4] if platform == "android" else MAKERS[4:])
     header = {"schema_version": 1, "geom_version": g.geom_version, "platform": platform,

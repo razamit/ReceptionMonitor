@@ -50,6 +50,7 @@ class Gate:
         self.requests = {}   # (address key, hour start) -> admitted requests
         self.rides_day = {}  # (address key, Israel date) -> rides opened
         self.measured = {"db_bytes": 0, "storage_bytes": 0}
+        self.last = None     # why the last refusal happened; diagnostics, not state
 
     # ---- every call -------------------------------------------------------------------
     def before_call(self, server, ctx):
@@ -58,11 +59,13 @@ class Gate:
         slot = (address_key(ctx["addr"]), clock.hour_start(now))
         if self.requests.get(slot, 0) >= pa["requests_per_hour"]:
             server.count("limit_refused", cls)
+            self.last = "hour_limit"
             return limited("rate_limited", slot[1] + clock.HOUR_S - now)
         self.requests[slot] = self.requests.get(slot, 0) + 1
         cap = server.cfg["payload"]
         if ctx.get("json_bytes", 0) > cap["max_chunk_json_bytes"] or \
                 ctx.get("gzip_bytes", 0) > cap["max_chunk_gzip_bytes"]:
+            self.last = "too_large"
             return resp("too_large")
         return None
 
@@ -105,15 +108,18 @@ class Gate:
         lvl = self.level(cfg)
         if lvl == "closed" or (lvl == "attested_only" and cls == "unattested"):
             server.count("breaker_refused", cls)
+            self.last = f"breaker_{lvl}"
             return limited("unavailable", to_midnight)
         pa = cfg["per_address"]
-        if self.pressure(server, cls):
+        pressure = self.pressure(server, cls)
+        if pressure:
             limit = pa["rides_per_day_pressure"]
         else:
             limit = pa["rides_per_day_attested" if cls == "attested" else "rides_per_day_unattested"]
         slot = (address_key(ctx["addr"]), clock.date_str(now))
         if self.rides_day.get(slot, 0) >= limit:
             server.count("limit_refused", cls)
+            self.last = "address_rides_pressure" if pressure else "address_rides"
             return limited("rate_limited", to_midnight)
         need = {"rides": 1, "sample_rows": header["sample_count"],
                 "archive_bytes": self.gzip_bytes(ctx)}
@@ -123,6 +129,7 @@ class Gate:
             total = mine + self.used(server, res, "attested" if cls == "unattested" else "unattested")
             if total + need[res] > whole or (cls == "unattested" and mine + need[res] > share):
                 server.count("budget_refused", cls)
+                self.last = f"budget_{res}_{cls}"
                 return limited("rate_limited", to_midnight)
         server.count("rides", cls)
         server.count("sample_rows", cls, header["sample_count"])
