@@ -143,7 +143,17 @@ class Bundle:
 
     # ---- nearest track -------------------------------------------------------
     def nearest(self, lat, lon):
-        """(d, line_id, m) of the nearest track; earlier line wins ties."""
+        """(d, line_id, m) of the nearest track; earlier line wins ties. Results are
+        cached by coordinates; the cache only saves time."""
+        key = (lat, lon)
+        cache = self.__dict__.setdefault("_near_cache", {})
+        if key not in cache:
+            if len(cache) > 500000:
+                cache.clear()
+            cache[key] = self._nearest(lat, lon)
+        return cache[key]
+
+    def _nearest(self, lat, lon):
         best = None
         for line in self.lines:
             if best is not None and line.lower_bound(lat, lon) > best[0]:

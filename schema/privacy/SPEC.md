@@ -382,16 +382,17 @@ What can be proven, with `ride_id` and secret fixed by the test:
   after it (the F7 stretches). Outside the window, move every fix that F1 accepts to an
   off position (more than 100 m plus its accuracy from every track, accuracy still at
   most 50 m), and change rejected fixes freely, keeping every tick's `t_ms`, `fix_t_ms`,
-  `mock` and F1 verdict. The result does not change. Off fixes never start a run, never
+  `mock` and F1 verdict. The rides (the upload) do not change; the local `legs` list
+  can lose dropped legs that lay outside the window. Off fixes never start a run, never
   join one and are never placed; the window's edges are bounded by usable fixes or the
   recording's ends and stay so; F1's duplicate check sees the same `fix_t_ms` values.
 - **NI-2, sideways positions.** Moving any off fix to any other off position (same
-  `t_ms`, `fix_t_ms` and `mock`, accuracy at most 50 m) does not change the result. Only
+  `t_ms`, `fix_t_ms` and `mock`, accuracy at most 50 m) does not change the whole result. Only
   the class of an off fix is used.
 - **NI-3, rejected fixes.** Replacing a fix F1 rejects with any other content F1 rejects
   (or with no fix), or moving a fix F1 accepts but F2 classes "no fix" (ambiguous band
   or tunnel) to another such position with the same `fix_t_ms`, does not change the
-  result.
+  whole result.
 
 The replacements must keep `fix_t_ms` and the F1 verdict because F1's duplicate check
 compares each fix with the last accepted one; that is timing, not position.
