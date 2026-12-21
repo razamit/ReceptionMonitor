@@ -25,8 +25,12 @@ public struct NetTestStats: Sendable, Equatable {
 /// `ActiveTestSchedule`; the Budget Manager and `ThroughputGate` decide whether a
 /// throughput slot runs. Finished results wait in a box until the next tick takes them.
 ///
-/// Concurrency: the loop task is the only writer of the schedule and budget (they live in
-/// the task). `start`, `stop` and `takeResults` may come from any task; the box and the
+/// The byte ledger (`BudgetManager`) lives as long as the manager and counts on absolute
+/// monotonic time, so the hourly cap holds across stops and starts. The schedule lives in
+/// the loop task and starts fresh with each recording.
+///
+/// Concurrency: the loop task is the only writer of the schedule and the only writer of
+/// the ledger while it runs (one loop at a time). `start`, `stop` and `takeResults` may come from any task; the box and the
 /// task handle are behind locks. `stop` cancels the loop, which cancels the running test's
 /// connections, and waits for it, so no result arrives after `stop` returns.
 public final class NetTestManager: ActiveTestRunner, @unchecked Sendable {
@@ -40,6 +44,7 @@ public final class NetTestManager: ActiveTestRunner, @unchecked Sendable {
     private let results = LockedBox(ActiveTestResults.none)
     private let loop = LockedBox<Task<Void, Never>?>(nil)
     private let counters = LockedBox(NetTestStats())
+    private let ledger = LockedBox(BudgetManager(capBytesPerHour: 0))
 
     /// - Parameter roamingAllowed: the rider's choice to test while roaming; defaults to
     ///   `throughput_when_roaming` from params.json.
@@ -65,6 +70,7 @@ public final class NetTestManager: ActiveTestRunner, @unchecked Sendable {
         results.update { $0 = .none }
         counters.update { $0 = NetTestStats() }
         let budget = params.budget(profile)
+        ledger.update { $0.capBytesPerHour = budget.hardCapBytesPerHour }
         let task = Task { [self] in await runLoop(startMono: startMono, budget: budget) }
         loop.update { $0 = task }
     }
@@ -94,7 +100,6 @@ public final class NetTestManager: ActiveTestRunner, @unchecked Sendable {
 
     private func runLoop(startMono: Double, budget: BudgetParams) async {
         var schedule = ActiveTestSchedule(budget)
-        var bytes = BudgetManager(budget)
         let planned = BudgetManager.plannedThroughputBytes(budget)
         while !Task.isCancelled {
             let now = clock.monotonicNow() - startMono
@@ -109,13 +114,14 @@ public final class NetTestManager: ActiveTestRunner, @unchecked Sendable {
                 schedule.didStartProbe(atS: now)
                 let result = await client.probe(timeoutS: budget.probeTimeoutS)
                 if Task.isCancelled { return }
-                bytes.record(bytes: result.wireBytes, atS: clock.monotonicNow() - startMono)
+                record(bytes: result.wireBytes)
                 deliver(probe: result.record, wireBytes: result.wireBytes)
             case .throughputSlot:
                 schedule.didUseThroughputSlot(atS: now)
                 let decision = ThroughputGate.decide(
                     device: await device.snapshot(), roaming: await roaming?.isRoaming(),
-                    roamingAllowed: roamingAllowed, budget: bytes, plannedBytes: planned, atS: now,
+                    roamingAllowed: roamingAllowed, budget: ledger.get(), plannedBytes: planned,
+                    atS: clock.monotonicNow(),
                     batteryStopPct: params.batteryStopTestsPct)
                 guard decision == .run else {
                     if case .skip(let reason) = decision { counters.update { $0.skipped[reason, default: 0] += 1 } }
@@ -126,11 +132,17 @@ public final class NetTestManager: ActiveTestRunner, @unchecked Sendable {
                 let up = await client.upload(bytes: budget.upBytes, cutS: budget.upCutS)
                 if Task.isCancelled { return }
                 let moved = down.wireBytes + up.wireBytes
-                bytes.record(bytes: moved, atS: clock.monotonicNow() - startMono)
+                record(bytes: moved)
                 deliver(throughput: ThroughputRecord(down: down.direction, up: up.direction,
                                                      error: down.error ?? up.error), wireBytes: moved)
             }
         }
+    }
+
+    /// Bytes of a test that just ended, on absolute monotonic time.
+    private func record(bytes: Int) {
+        let at = clock.monotonicNow()
+        ledger.update { $0.record(bytes: bytes, atS: at) }
     }
 
     private func deliver(probe: ProbeRecord, wireBytes: Int) {

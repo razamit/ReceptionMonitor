@@ -10,6 +10,8 @@ final class ScriptedConnection: ByteConnection, @unchecked Sendable {
         case bytes(Data)
         /// These bytes, then nothing until cancelled.
         case bytesThenHang(Data)
+        /// These bytes, then the peer closes (EOF).
+        case bytesThenClose(Data)
         /// The peer closes (EOF) without answering.
         case close
     }
@@ -63,6 +65,9 @@ final class ScriptedConnection: ByteConnection, @unchecked Sendable {
             case .bytesThenHang(let bytes):
                 inbound.append(bytes)
                 hangs = true
+            case .bytesThenClose(let bytes):
+                inbound.append(bytes)
+                eof = true
             case .close: eof = true
             }
         }

@@ -201,6 +201,28 @@ final class FakeNetTestClient: NetTestClient, @unchecked Sendable {
         #expect(manager.stats.probes == 1)
         await manager.stop()
     }
+
+    @Test func restartsDoNotResetTheHourlyCap() async {
+        // Review W20 finding 2: a rider who stops and starts 20 times in 20 minutes.
+        let (manager, client) = make()
+        func startAndStop() async {
+            let sleeps = clock.sleepCallCount
+            await manager.start(startMono: clock.monotonicNow(), profile: .light)
+            await clock.waitForSleepCalls(sleeps + 1)
+            await manager.stop()
+        }
+        for _ in 0..<20 {
+            await startAndStop()
+            clock.advance(by: 60)
+        }
+        // 18 MB cap, 1,312,768 planned and about 1,312,000 moved per test: 13 fit.
+        #expect(client.calls.filter { $0.hasPrefix("down") }.count == 13)
+        #expect(client.calls.filter { $0.hasPrefix("probe") }.count == 20)
+        // An hour after the last test the window has room again.
+        clock.advance(by: 3600)
+        await startAndStop()
+        #expect(client.calls.filter { $0.hasPrefix("down") }.count == 14)
+    }
 }
 
 struct FixedRoaming: RoamingReader {

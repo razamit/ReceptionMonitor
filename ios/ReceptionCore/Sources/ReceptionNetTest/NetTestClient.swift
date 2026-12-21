@@ -16,24 +16,33 @@ public struct ProbeResult: Sendable, Equatable {
 /// One direction of a throughput test. A failed or cut test is still a result (plan
 /// section 3): the bytes moved so far and the time spent.
 public struct TransferResult: Sendable, Equatable {
-    /// Body bytes received (download) or sent (upload; the Worker's count when it answered).
+    /// Body bytes received (download) or confirmed sent (upload). An upload counts only
+    /// what the Worker confirmed in its answer: bytes handed to the socket may still sit
+    /// in the phone's send buffer, so a cut or failed upload has 0 here and no kbps.
     public var bytes: Int
     /// Milliseconds from sending the request to the last body byte (download) or to the
     /// response (upload), or to the cut.
     public var ms: Int
     public var error: TestError?
+    /// Bytes handed to the connection and received, heads included, for the Budget
+    /// Manager. Unlike `bytes` this counts unconfirmed upload bytes too.
     public var wireBytes: Int
+    /// False for an upload the Worker never answered: `bytes` is 0 and `kbps` nil, since
+    /// how much left the phone is unknown.
+    public var bytesConfirmed: Bool
 
-    public init(bytes: Int, ms: Int, error: TestError?, wireBytes: Int) {
+    public init(bytes: Int, ms: Int, error: TestError?, wireBytes: Int, bytesConfirmed: Bool = true) {
         self.bytes = bytes
         self.ms = ms
         self.error = error
         self.wireBytes = wireBytes
+        self.bytesConfirmed = bytesConfirmed
     }
 
-    /// kbit/s (1,000 bits per second), one decimal. Nil when no time passed.
+    /// kbit/s (1,000 bits per second), one decimal. Nil when no time passed or the bytes
+    /// are not confirmed.
     public var kbps: Double? {
-        guard ms > 0 else { return nil }
+        guard ms > 0, bytesConfirmed else { return nil }
         return (Double(bytes) * 8 / Double(ms) * 10).rounded() / 10
     }
 

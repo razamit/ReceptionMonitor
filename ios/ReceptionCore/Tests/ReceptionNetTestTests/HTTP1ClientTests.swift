@@ -222,13 +222,17 @@ import ReceptionModel
         #expect(conn.sentText.contains("Content-Length: 1048576\r\n"))
     }
 
-    @Test func uploadCutCountsBytesHandedOver() async {
-        // 16 KiB per send, 50 ms each: about 6 sends fit in 0.3 s.
+    @Test func uploadCutReportsOnlyConfirmedBytes() async {
+        // A slow link: 16 KiB per send, 50 ms each, about 6 sends fit in 0.3 s. The
+        // Worker never answers, so nothing is confirmed.
         let conn = ScriptedConnection(replies: [.bytes(Responses.uploaded(262_144))], sendDelayNs: 50_000_000)
         let client = HTTP1NetTestClient(endpoint: endpoint, factory: ScriptedFactory([conn]))
         let result = await client.upload(bytes: 262_144, cutS: 0.3)
         #expect(result.error == .cut)
-        #expect(result.bytes > 0 && result.bytes < 262_144 && result.bytes % 16_384 == 0)
+        #expect(result.bytes == 0 && result.kbps == nil && !result.bytesConfirmed)
+        #expect(result.ms >= 250 && result.ms < 2000)
+        // The handed over bytes still count for the budget.
+        #expect(result.wireBytes > 16_384 && result.wireBytes < 262_144)
     }
 }
 
