@@ -29,13 +29,127 @@ import org.junit.Test
 class RecordingManagerTest {
 
     private fun manager(scope: CoroutineScope, store: FakeRideStore, clock: com.rzailabs.receptionmonitor.recorder.clock.RecorderClock,
-                        params: RecordingParams = RecordingParams.DEFAULT): RecordingManager {
+                        params: RecordingParams = RecordingParams.DEFAULT,
+                        errors: MutableList<Throwable> = mutableListOf(),
+                        sources: () -> TickSources = { TickSources(FakeLocationSource(), FakeDevice()) }): RecordingManager {
         val ids = AtomicInteger()
         return RecordingManager(
             store = store, clock = clock, scope = scope, params = params,
-            sourcesFactory = { TickSources(FakeLocationSource(), FakeDevice()) },
+            sourcesFactory = sources,
             idFactory = { "rec-${ids.incrementAndGet()}" },
+            onError = { errors += it },
         )
+    }
+
+    /** Review W09 should-fix 2: a start cancelled in a slow store write never sticks at Starting. */
+    @Test
+    fun cancelledStartDoesNotLeaveStarting() = runTest {
+        val store = FakeRideStore(createDelayMs = 5_000)
+        val m = manager(backgroundScope, store, FakeClock(testScheduler))
+        val caller = launch { m.start() }
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals(RecorderStatus.Starting, m.status.value)
+        caller.cancel()
+        advanceTimeBy(5_000); runCurrent()
+        assertTrue("was ${m.status.value}", m.status.value is RecorderStatus.Recording)
+        m.stop(EndReason.SERVICE_DESTROYED)
+        assertEquals(RecorderStatus.Idle(EndReason.SERVICE_DESTROYED), m.status.value)
+        assertEquals(EndReason.SERVICE_DESTROYED, store.recs.values.single().endReason)
+        val next = m.start()
+        assertEquals("rec-2", next)
+        m.stop()
+    }
+
+    /** Review W09 should-fix 3: a store failure while closing is reported, not thrown. */
+    @Test
+    fun storeFailureOnFinishDoesNotThrow() = runTest {
+        val store = FakeRideStore()
+        val errors = mutableListOf<Throwable>()
+        val m = manager(backgroundScope, store, FakeClock(testScheduler), errors = errors)
+        m.start()
+        advanceTimeBy(6_000); runCurrent()
+        store.finishError = IllegalStateException("disk full")
+        m.stop()
+        assertEquals(RecorderStatus.Idle(EndReason.USER), m.status.value)
+        assertEquals(1, errors.size)
+        // The row stays open; the next start closes it as interrupted.
+        store.finishError = null
+        m.start()
+        assertEquals(EndReason.INTERRUPTED, store.recs["rec-1"]!!.endReason)
+        m.stop()
+    }
+
+    @Test
+    fun storeFailureWhenTheSessionEndsByItselfDoesNotThrow() = runTest {
+        val store = FakeRideStore()
+        val errors = mutableListOf<Throwable>()
+        val m = manager(backgroundScope, store, FakeClock(testScheduler), errors = errors)
+        m.start()
+        store.finishError = IllegalStateException("disk full")
+        advanceTimeBy(30 * 60_000L); runCurrent()
+        assertEquals(RecorderStatus.Idle(EndReason.NO_FIX_FROM_START), m.status.value)
+        assertEquals(1, errors.size)
+    }
+
+    /** Review W09 should-fix 5: raw ticks are purged at the end of every recording. */
+    @Test
+    fun everyRecordingEndPurgesOldTicks() = runTest {
+        val store = FakeRideStore()
+        val clock = FakeClock(testScheduler)
+        val m = manager(backgroundScope, store, clock)
+        m.start()
+        advanceTimeBy(10_000); runCurrent()
+        m.stop()
+        assertEquals(listOf(clock.wallMs() - 7 * 86_400_000L), store.purgeCutoffs)
+    }
+
+    /** Review W09 should-fix 6: no purge when the phone's date is wrong. */
+    @Test
+    fun noPurgeWithAnImplausibleOrJumpingWallClock() = runTest {
+        val store = FakeRideStore()
+        val epoch = ManualClock(elapsed = 1_000, wall = 60_000)
+        val m = manager(backgroundScope, store, epoch)
+        m.housekeeping()
+        assertTrue("1970 clock", store.purgeCutoffs.isEmpty())
+
+        val jumping = ManualClock(elapsed = 1_000, wall = 1_800_000_000_000L)
+        val m2 = manager(backgroundScope, store, jumping)
+        m2.start()
+        jumping.elapsed += 10_000
+        jumping.wall += 30L * 86_400_000L  // date set a month ahead during the ride
+        m2.stop()
+        assertTrue("clock jumped in the ride", store.purgeCutoffs.isEmpty())
+        m2.housekeeping()
+        assertEquals("housekeeping still trusts a plausible clock", 1, store.purgeCutoffs.size)
+    }
+
+    /** W13 start/close hooks: the feed of a recording that ran is started once and closed once. */
+    @Test
+    fun netTestFeedIsStartedAndClosedWithTheRecording() = runTest {
+        val feed = CountingFeed()
+        val m = manager(backgroundScope, FakeRideStore(), FakeClock(testScheduler),
+            sources = { TickSources(FakeLocationSource(), FakeDevice(), netTests = feed) })
+        m.start()
+        runCurrent()
+        assertEquals(1, feed.starts.get())
+        assertEquals(0, feed.closes.get())
+        advanceTimeBy(12_000); runCurrent()
+        m.stop()
+        assertEquals(1, feed.starts.get())
+        assertEquals(1, feed.closes.get())
+        assertTrue("no poll after close", feed.pollsAfterClose.get() == 0)
+    }
+
+    private class CountingFeed : com.rzailabs.receptionmonitor.recorder.readings.NetTestFeed {
+        val starts = AtomicInteger()
+        val closes = AtomicInteger()
+        val pollsAfterClose = AtomicInteger()
+        override suspend fun start() { starts.incrementAndGet() }
+        override fun takeFinished(): com.rzailabs.receptionmonitor.recorder.readings.NetTestResults {
+            if (closes.get() > 0) pollsAfterClose.incrementAndGet()
+            return com.rzailabs.receptionmonitor.recorder.readings.NetTestResults()
+        }
+        override suspend fun close() { closes.incrementAndGet() }
     }
 
     @Test

@@ -17,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 class TestRecorderApp : Application(), RecorderHost {
     val store = FakeRideStore()
     val location = FakeLocationSource()
+    val device = FakeDevice()
     private val clock = object : RecorderClock {
         override fun elapsedMs() = System.nanoTime() / 1_000_000
         override fun wallMs() = System.currentTimeMillis()
@@ -27,7 +28,7 @@ class TestRecorderApp : Application(), RecorderHost {
             store = store,
             clock = clock,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-            sourcesFactory = { TickSources(location, FakeDevice()) },
+            sourcesFactory = { TickSources(location, device) },
         )
     }
 

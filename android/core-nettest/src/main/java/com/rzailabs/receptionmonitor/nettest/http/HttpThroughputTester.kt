@@ -20,13 +20,15 @@ fun interface ThroughputTester {
 /**
  * The throughput test (plan section 3) on the bound network: GET of the static
  * download file, cut at down_cut_s, then POST of random bytes to `/up`, cut at
- * up_cut_s. Each cut counts from the start of its request. A cut test keeps the bytes
- * it moved and reports `test_err = cut`; a test with no answer before the cut is
- * `timeout`.
+ * up_cut_s. Each cut counts from the start of its request. A cut download keeps the
+ * bytes it moved and reports `test_err = cut`; a download with no answer before the cut
+ * is `timeout`. A download body is read up to the requested size only: a
+ * `Content-Length` of another size, a longer body or a shorter complete one is `http`.
  *
- * Upload bytes are counted as they are handed to the socket. After a cut that is an
- * upper bound, since some may still sit in the send buffer. A finished upload uses
- * the Worker's `X-Received-Bytes` count.
+ * An upload reports only what the Worker confirmed with its 204 (`X-Received-Bytes`, or
+ * the whole body when the header is missing). Any other end (cut, failure, 429, 5xx) is
+ * [Transfer.unconfirmed]: bytes handed to a socket may still sit in its send buffer, so
+ * they count only toward the budget.
  *
  * `Accept-Encoding: identity` keeps the body as sent, so the bytes counted are the
  * bytes that crossed the network.
@@ -43,7 +45,7 @@ class HttpThroughputTester(
     override suspend fun run(params: BudgetParams): ThroughputOutcome {
         val down = downloadWithOverhead(params)
         val up = uploadWithOverhead(params)
-        val wire = down.first.bytes + up.first.bytes + down.second + up.second
+        val wire = down.first.wireBodyBytes + up.first.wireBodyBytes + down.second + up.second
         return ThroughputOutcome(throughputReading(down.first, up.first), wire)
     }
 
@@ -63,17 +65,17 @@ class HttpThroughputTester(
             .tag(CallTimings::class.java, timings)
             .build()
         val call = clients.forNetwork(network).newCall(request)
+        val expected = params.downBytes.toLong()
         val result = runCall(call, params.downCutMs) { response ->
-            val failure = FailureClassifier.ofStatus(response.code)
-            if (failure == null) {
-                progress.markStart()
-                val source = response.body.source()
-                val buffer = ByteArray(BUFFER_BYTES)
-                val stream = source.inputStream()
-                while (true) {
-                    val n = stream.read(buffer)
-                    if (n < 0) break
-                    progress.bytes.addAndGet(n.toLong())
+            val status = FailureClassifier.ofStatus(response.code)
+            val declared = response.body.contentLength()
+            val failure = when {
+                status != null -> status
+                // The wrong file (such as a small error page): not read at all.
+                declared >= 0 && declared != expected -> Failure.HTTP
+                else -> {
+                    progress.markStart()
+                    readExactly(response.body.source(), expected, progress)
                 }
             }
             failure to System.nanoTime()
@@ -81,7 +83,11 @@ class HttpThroughputTester(
         val transfer = when (result) {
             is CallResult.Done -> {
                 val (failure, endNs) = result.value
-                if (failure != null) Transfer.failed(failure) else Transfer.measured(progress.bytes.get(), progress.startNs.get(), endNs, cut = false)
+                if (failure != null) {
+                    Transfer.failed(failure).copy(wireBodyBytes = progress.bytes.get())
+                } else {
+                    Transfer.measured(progress.bytes.get(), progress.startNs.get(), endNs, cut = false)
+                }
             }
             is CallResult.Failed -> afterFailure(result, progress)
         }
@@ -115,23 +121,56 @@ class HttpThroughputTester(
             .tag(CallTimings::class.java, timings)
             .build()
         val call = clients.forNetwork(network).newCall(request)
+        val callStartNs = System.nanoTime()
         val result = runCall(call, params.upCutMs) { response ->
-            Triple(FailureClassifier.ofStatus(response.code), response.header("X-Received-Bytes")?.toLongOrNull(), System.nanoTime())
+            Triple(response.code, response.header("X-Received-Bytes")?.toLongOrNull(), System.nanoTime())
         }
+        val handed = progress.bytes.get()
+        val started = progress.startNs.get() >= 0
         val transfer = when (result) {
             is CallResult.Done -> {
-                val (failure, received, endNs) = result.value
-                val endAt = timings.responseHeadersNs.takeIf { it > 0 } ?: endNs
-                if (failure != null) {
-                    Transfer.failed(failure)
+                val (code, received, endNs) = result.value
+                if (code == UPLOAD_OK) {
+                    val endAt = timings.responseHeadersNs.takeIf { it > 0 } ?: endNs
+                    Transfer.measured(received ?: handed, progress.startNs.get(), endAt, cut = false)
+                        .copy(wireBodyBytes = handed)
                 } else {
-                    Transfer.measured(received ?: progress.bytes.get(), progress.startNs.get(), endAt, cut = false)
+                    val failure = FailureClassifier.ofStatus(code) ?: Failure.HTTP
+                    Transfer.unconfirmed(failure, handed, msSince(callStartNs, endNs), cut = false)
                 }
             }
-            is CallResult.Failed -> afterFailure(result, progress)
+            is CallResult.Failed -> {
+                val cut = result.timedOut && started
+                val failure = when {
+                    cut -> null
+                    result.timedOut -> Failure.TIMEOUT
+                    else -> FailureClassifier.of(result.error)
+                }
+                Transfer.unconfirmed(failure, handed, msSince(callStartNs, System.nanoTime()), cut)
+            }
         }
         return transfer to overhead(timings)
     }
+
+    /**
+     * Reads at most [expected] body bytes. Null when exactly [expected] came and the body
+     * ended there; `http` for a shorter or longer body. A longer body is never read past
+     * one byte, so an endless body cannot pass the budget.
+     */
+    private fun readExactly(source: okio.BufferedSource, expected: Long, progress: TransferProgress): Failure? {
+        val buffer = ByteArray(BUFFER_BYTES)
+        val stream = source.inputStream()
+        var got = 0L
+        while (got < expected) {
+            val n = stream.read(buffer, 0, minOf(BUFFER_BYTES.toLong(), expected - got).toInt())
+            if (n < 0) return Failure.HTTP
+            got += n
+            progress.bytes.addAndGet(n.toLong())
+        }
+        return if (source.exhausted()) null else Failure.HTTP
+    }
+
+    private fun msSince(startNs: Long, endNs: Long): Long = maxOf(0L, (endNs - startNs) / 1_000_000)
 
     /** A cut keeps what moved; a failure before any body byte is a plain failure. */
     private fun afterFailure(result: CallResult.Failed, progress: TransferProgress): Transfer {
@@ -158,6 +197,9 @@ class HttpThroughputTester(
         /** The endpoint's `/up` limit (worker/src/upload.ts). */
         const val MAX_UPLOAD_BYTES = 1_048_576
         const val BUFFER_BYTES = 16 * 1024
+
+        /** What `worker/src/upload.ts` answers after reading the whole body. */
+        const val UPLOAD_OK = 204
         val OCTET = "application/octet-stream".toMediaType()
     }
 }

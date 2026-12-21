@@ -55,6 +55,11 @@ public struct ActiveTestSchedule: Sendable, Equatable {
     static func gridPoint(after now: Double, every: Double) -> Double {
         ((now / every).rounded(.down) + 1) * every
     }
+
+    /// The grid point at or before `now`: the slot a test starting at `now` belongs to.
+    static func gridPoint(atOrBefore now: Double, every: Double) -> Double {
+        max(0, (now / every).rounded(.down) * every)
+    }
 }
 
 /// Whether a throughput test may run in its slot.

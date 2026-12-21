@@ -1,6 +1,6 @@
 # 0011: Android must not count unconfirmed upload bytes (W13 parity)
 
-Status: open. For W13 (android/core-nettest), before field ride 1 if possible.
+Status: closed (branch fix-android-lifecycle).
 
 ## Symptom and evidence
 docs/reviews/W20-review.md, blocker 1: a cut upload reported the bytes handed to the
@@ -18,3 +18,16 @@ section 3), and the two platforms would disagree on the same link.
 ## Scope to decide
 Apply the same rule in W13's upload path with a test against a fake server that takes
 the body and never answers.
+
+## Fixed (branch fix-android-lifecycle)
+
+`HttpThroughputTester` upload: only a 204 confirms bytes (`X-Received-Bytes`, or the whole
+body when the header is missing). Any other end (cut, peer close, failure, 429, 5xx, any
+other status) is `Transfer.unconfirmed`: `up_bytes` 0, no `up_kbps`, `up_ms` the time from
+the request to the cut or failure, and `test_err` (`cut` when body bytes were handed over,
+`timeout` when none were, else the failure). The handed over bytes are in the new
+`Transfer.wireBodyBytes`, which the outcome's `wireBytes` uses for the Budget Manager.
+This also covers W13 review should-fix 6 (a 429 or 5xx after the full body). Tests in
+`HttpThroughputTesterTest`: `anUnansweredUploadReportsNoBytesAndNoKbpsButCountsForTheBudget`
+(fake server reads the whole body, never answers), `aStalledUploadIsCutWithoutReportedBytes`,
+`aRejectedUploadStillCountsItsBodyForTheBudget` (503, asserts `wireBodyBytes` and `wireBytes`).

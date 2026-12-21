@@ -102,21 +102,44 @@ class RoomRideStoreTest {
     @Test
     fun purgeDropsOldTicksOfFinishedRecordingsOnly() = runBlocking {
         val day = 86_400_000L
-        store.createRecording("old", 1_000 * day, 0)
+        val base = 20_500 * day  // 2026-02-16, after the plausibility floor
+        store.createRecording("old", base, 0)
         store.appendTick("old", tick(0, true), true)
-        store.finishRecording("old", 1_000 * day + 10, 10, EndReason.USER)
-        store.createRecording("oldOpen", 1_000 * day, 0)
+        store.finishRecording("old", base + 10, 10, EndReason.USER)
+        store.createRecording("oldOpen", base, 0)
         store.appendTick("oldOpen", tick(0, true), true)
-        store.createRecording("new", 1_008 * day, 0)
+        store.createRecording("new", base + 8 * day, 0)
         store.appendTick("new", tick(0, true), true)
-        store.finishRecording("new", 1_008 * day + 10, 10, EndReason.USER)
+        store.finishRecording("new", base + 8 * day + 10, 10, EndReason.USER)
 
-        assertEquals(1, store.purgeTicksBefore(1_008 * day - 7 * day + 1))
+        assertEquals(1, store.purgeTicksBefore(base + day + 1))
         assertTrue(store.ticks("old").isEmpty())
         assertTrue(store.recording("old")!!.ticksPurged)
         assertEquals(1, store.ticks("oldOpen").size)
         assertEquals(1, store.ticks("new").size)
-        assertEquals(0, store.purgeTicksBefore(1_008 * day - 7 * day + 1))
+        assertEquals(0, store.purgeTicksBefore(base + day + 1))
+    }
+
+    /** Review W09 should-fix 6: a ride stamped with a wrong date is not taken for an old one. */
+    @Test
+    fun purgeKeepsRidesWithImplausibleDates() = runBlocking {
+        val day = 86_400_000L
+        val now = 20_500 * day
+        // Recorded minutes ago with the phone set to 1970 after a battery pull.
+        store.createRecording("epoch", 60_000, 1_000)
+        store.appendTick("epoch", tick(0, true), true)
+        store.finishRecording("epoch", 120_000, 61_000, EndReason.USER)
+        // Started at 1970, then the network fixed the clock before the end: aged by its end.
+        store.createRecording("fixedLater", 60_000, 1_000)
+        store.appendTick("fixedLater", tick(0, true), true)
+        store.finishRecording("fixedLater", now - 60_000, 61_000, EndReason.USER)
+
+        assertEquals(0, store.purgeTicksBefore(now - 7 * day))
+        assertEquals(1, store.ticks("epoch").size)
+        assertEquals(1, store.ticks("fixedLater").size)
+        assertEquals(1, store.purgeTicksBefore(now + 7 * day))
+        assertEquals("an implausible end is never purged by date", 1, store.ticks("epoch").size)
+        assertTrue(store.ticks("fixedLater").isEmpty())
     }
 
     @Test

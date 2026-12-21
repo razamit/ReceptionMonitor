@@ -47,7 +47,7 @@ class RoomRideStore(private val dao: RecorderDao) : RideStore {
 
     override suspend fun ticks(recordingId: String): List<RawTick> = dao.ticks(recordingId).map { it.toRawTick() }
 
-    override suspend fun purgeTicksBefore(cutoffWallMs: Long): Int = dao.purgeBefore(cutoffWallMs)
+    override suspend fun purgeTicksBefore(cutoffWallMs: Long): Int = dao.purgeBefore(cutoffWallMs, RideStore.MIN_PLAUSIBLE_WALL_MS)
 
     override suspend fun deleteRecording(id: String): Boolean = dao.deleteRecording(id) > 0
 }

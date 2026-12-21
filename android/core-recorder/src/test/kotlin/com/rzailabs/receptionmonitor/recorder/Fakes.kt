@@ -64,7 +64,7 @@ fun fix(clock: RecorderClock, accuracy: Float? = 8f, mock: Boolean = false, ageM
  * In-memory store that records the order of calls and flags any write that breaks the
  * rules: a tick after the end, a tick out of order, a second end.
  */
-class FakeRideStore(private val appendDelayMs: Long = 0) : RideStore {
+class FakeRideStore(private val appendDelayMs: Long = 0, private val createDelayMs: Long = 0) : RideStore {
     data class Rec(
         val id: String,
         val startedWallMs: Long,
@@ -78,6 +78,12 @@ class FakeRideStore(private val appendDelayMs: Long = 0) : RideStore {
 
     val recs = LinkedHashMap<String, Rec>()
     val violations = mutableListOf<String>()
+
+    /** When set, finishRecording throws it (a full disk, a Room error). */
+    @Volatile var finishError: Exception? = null
+
+    /** Every cutoff purgeTicksBefore was called with. */
+    val purgeCutoffs: MutableList<Long> = java.util.Collections.synchronizedList(mutableListOf())
     private val flow = MutableStateFlow<List<RecordingSummary>>(emptyList())
 
     @Synchronized private fun emitList() {
@@ -87,6 +93,7 @@ class FakeRideStore(private val appendDelayMs: Long = 0) : RideStore {
     }
 
     override suspend fun createRecording(id: String, startedWallMs: Long, startedElapsedMs: Long) {
+        if (createDelayMs > 0) delay(createDelayMs)
         synchronized(this) {
             if (recs.containsKey(id)) violations += "duplicate id $id"
             recs[id] = Rec(id, startedWallMs, startedElapsedMs)
@@ -108,6 +115,7 @@ class FakeRideStore(private val appendDelayMs: Long = 0) : RideStore {
     }
 
     override suspend fun finishRecording(id: String, endedWallMs: Long, endedElapsedMs: Long, reason: EndReason): Boolean {
+        finishError?.let { throw it }
         synchronized(this) {
             val rec = recs[id] ?: return false
             if (rec.state != RecordingState.RECORDING) return false.also { violations += "second end of $id" }
@@ -134,6 +142,9 @@ class FakeRideStore(private val appendDelayMs: Long = 0) : RideStore {
     override fun recordings(): Flow<List<RecordingSummary>> = flow.map { it }
     override suspend fun recording(id: String): RecordingSummary? = flow.value.firstOrNull { it.id == id }
     override suspend fun ticks(recordingId: String): List<RawTick> = synchronized(this) { recs[recordingId]!!.ticks.toList() }
-    override suspend fun purgeTicksBefore(cutoffWallMs: Long): Int = 0
+    override suspend fun purgeTicksBefore(cutoffWallMs: Long): Int {
+        purgeCutoffs += cutoffWallMs
+        return 0
+    }
     override suspend fun deleteRecording(id: String): Boolean = synchronized(this) { recs.remove(id) != null }
 }

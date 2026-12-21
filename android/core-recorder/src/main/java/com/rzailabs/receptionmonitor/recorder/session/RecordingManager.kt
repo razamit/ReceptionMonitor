@@ -43,8 +43,10 @@ class RecordingManager(
     private val params: RecordingParams = RecordingParams.DEFAULT,
     private val judgeFactory: () -> TrackJudge = { UsableFixJudge(params) },
     private val idFactory: () -> String = { UUID.randomUUID().toString() },
+    /** Store failures while closing or purging; they never end the process. */
+    private val onError: (Throwable) -> Unit = {},
 ) {
-    private class Active(val id: String) {
+    private class Active(val id: String, val sources: TickSources) {
         lateinit var job: Job
         val stopReason = AtomicReference<EndReason?>(null)
         val ending = AtomicBoolean(false)
@@ -55,12 +57,23 @@ class RecordingManager(
     private val _status = MutableStateFlow<RecorderStatus>(RecorderStatus.Idle())
     val status: StateFlow<RecorderStatus> = _status.asStateFlow()
 
-    /** Starts a recording, or returns the id of the one already running. */
+    /**
+     * Starts a recording, or returns the id of the one already running.
+     *
+     * Once past the wait for a recording that is ending, the start runs to its end even
+     * when the caller is cancelled (the service destroyed while the store is slow), so
+     * the status never stays at Starting. A recording started that way is stopped by
+     * whoever cancelled the caller (the service's onDestroy).
+     */
     suspend fun start(): String = mutex.withLock {
         active.get()?.let { running ->
             if (!running.ending.get()) return running.id
             running.job.join()
         }
+        withContext(NonCancellable) { startLocked() }
+    }
+
+    private suspend fun startLocked(): String {
         _status.value = RecorderStatus.Starting
         try {
             store.closeInterrupted()
@@ -68,31 +81,39 @@ class RecordingManager(
             val startElapsed = clock.elapsedMs()
             val startWall = clock.wallMs()
             store.createRecording(id, startWall, startElapsed)
-            val run = Active(id)
+            val sources = sourcesFactory()
+            val run = Active(id, sources)
             val session = RecordingSession(
                 recordingId = id,
                 startElapsedMs = startElapsed,
                 startWallMs = startWall,
                 store = store,
                 clock = clock,
-                sources = sourcesFactory(),
+                sources = sources,
                 params = params,
                 judge = judgeFactory(),
                 onStatus = { s -> publishTick(id, s) },
             )
-            run.job = scope.launch(start = CoroutineStart.LAZY) { runSession(run, session) }
+            run.job = scope.launch(start = CoroutineStart.LAZY) { runSession(run, session, startWall, startElapsed) }
             active.set(run)
             _status.value = RecorderStatus.Recording(
                 recordingId = id, startedWallMs = startWall, runningS = 0, tickCount = 0,
                 freshFixTicks = 0, lastFix = null, lastFixAgeS = null, gps = GpsState.WAITING,
             )
             run.job.start()
-            id
+            return id
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             _status.value = RecorderStatus.Idle(EndReason.ERROR)
             throw e
         }
+    }
+
+    /**
+     * Records that the service could not start a recording at all (no permission, the
+     * platform refused the foreground start). Only an Idle status changes.
+     */
+    fun startRefused() {
+        _status.update { if (it is RecorderStatus.Idle) RecorderStatus.Idle(EndReason.ERROR) else it }
     }
 
     /** Stops the running recording, if any, and returns once it is closed in the store. */
@@ -107,7 +128,8 @@ class RecordingManager(
         // for that case, and only after the job is complete.
         if (active.compareAndSet(run, null)) {
             withContext(NonCancellable) {
-                store.finishRecording(run.id, clock.wallMs(), clock.elapsedMs(), reason)
+                guarded { run.sources.netTests.close() }
+                guarded { store.finishRecording(run.id, clock.wallMs(), clock.elapsedMs(), reason) }
                 _status.value = RecorderStatus.Idle(reason)
             }
         }
@@ -116,10 +138,21 @@ class RecordingManager(
     /** Closes recordings a dead process left open and purges raw ticks past retention. */
     suspend fun housekeeping() = mutex.withLock {
         store.closeInterrupted(listOfNotNull(active.get()?.id))
-        store.purgeTicksBefore(clock.wallMs() - params.rawTickRetentionDays * DAY_MS)
+        purgeRawTicks(wallClockTrusted = true)
     }
 
-    private suspend fun runSession(run: Active, session: RecordingSession) {
+    /**
+     * Deletes raw ticks past retention (plan section 2: 7 days). Skipped when the phone's
+     * date is before [RideStore.MIN_PLAUSIBLE_WALL_MS] or [wallClockTrusted] is false; the
+     * store also keeps rides whose own times are implausible.
+     */
+    private suspend fun purgeRawTicks(wallClockTrusted: Boolean) {
+        val now = clock.wallMs()
+        if (!wallClockTrusted || now < RideStore.MIN_PLAUSIBLE_WALL_MS) return
+        store.purgeTicksBefore(now - params.rawTickRetentionDays * DAY_MS)
+    }
+
+    private suspend fun runSession(run: Active, session: RecordingSession, startWall: Long, startElapsed: Long) {
         var reason = EndReason.ERROR
         try {
             reason = session.run()
@@ -131,11 +164,31 @@ class RecordingManager(
             run.ending.set(true)
             withContext(NonCancellable) {
                 try {
-                    store.finishRecording(run.id, clock.wallMs(), clock.elapsedMs(), reason)
+                    // A failure here leaves the row open; the next start closes it as
+                    // interrupted. It must not end the process.
+                    guarded { store.finishRecording(run.id, clock.wallMs(), clock.elapsedMs(), reason) }
+                    // The wall clock is trusted for the purge only when it moved with
+                    // the monotonic clock during the ride.
+                    val drift = (clock.wallMs() - startWall) - (clock.elapsedMs() - startElapsed)
+                    guarded { purgeRawTicks(wallClockTrusted = kotlin.math.abs(drift) <= MAX_WALL_DRIFT_MS) }
                 } finally {
                     active.compareAndSet(run, null)
                     _status.value = RecorderStatus.Idle(reason)
                 }
+            }
+        }
+    }
+
+    private inline fun guarded(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            try {
+                onError(e)
+            } catch (ignored: Exception) {
+                // A failing logger must not end the process either.
             }
         }
     }
@@ -146,5 +199,8 @@ class RecordingManager(
 
     private companion object {
         const val DAY_MS = 24L * 60 * 60 * 1000
+
+        /** Wall and monotonic time may part by this much in one ride before the purge is skipped. */
+        const val MAX_WALL_DRIFT_MS = 60L * 60 * 1000
     }
 }

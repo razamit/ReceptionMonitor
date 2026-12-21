@@ -50,7 +50,22 @@ class TestScheduler(
         }
     }
 
+    /**
+     * The grid point of [kind] at or before [nowMs]: the slot a test starting at [nowMs]
+     * belongs to. A test that started late still belongs to the slot it was late for.
+     */
+    fun slotStart(kind: TestKind, nowMs: Long): Long = when (kind) {
+        TestKind.PROBE -> slotAtOrBefore(startMs, params.probeEveryMs, nowMs)
+        TestKind.THROUGHPUT -> slotAtOrBefore(startMs + firstThroughputDelayMs, params.throughputEveryMs, nowMs)
+    }
+
     companion object {
+        internal fun slotAtOrBefore(origin: Long, every: Long, atMs: Long): Long {
+            require(every > 0) { "interval must be positive" }
+            if (atMs < origin) return origin
+            return origin + (atMs - origin) / every * every
+        }
+
         /** The first slot origin + k * every (k >= 0) that is strictly after [afterMs]. */
         internal fun nextSlot(origin: Long, every: Long, afterMs: Long): Long {
             require(every > 0) { "interval must be positive" }

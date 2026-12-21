@@ -33,9 +33,17 @@ data class RadioSample(val radio: RadioReading, val network: NetworkIdentity? = 
 /**
  * Results of the active tests (W13). The tests run on their own schedule; at each
  * tick the loop takes the results that finished since the last tick.
+ *
+ * The recording calls [start] once before the first tick and [close] once when it ends,
+ * also when it is cancelled. After [close] returns no test runs. A feed whose recording
+ * never ran gets only [close].
  */
 interface NetTestFeed {
+    suspend fun start() {}
+
     fun takeFinished(): NetTestResults
+
+    suspend fun close() {}
 
     companion object {
         /** Until W13: no tests. */

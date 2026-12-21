@@ -32,10 +32,20 @@ interface RideStore {
 
     suspend fun ticks(recordingId: String): List<RawTick>
 
-    /** Deletes raw ticks of finished recordings started before [cutoffWallMs]. */
+    /**
+     * Deletes raw ticks of finished recordings that started and ended before
+     * [cutoffWallMs]. A recording whose end time is before [MIN_PLAUSIBLE_WALL_MS] (the
+     * phone's date was wrong, such as 1970 after a battery pull) is kept: its age is
+     * unknown. Returns how many recordings it purged.
+     */
     suspend fun purgeTicksBefore(cutoffWallMs: Long): Int
 
     suspend fun deleteRecording(id: String): Boolean
+
+    companion object {
+        /** 2026-01-01T00:00:00Z. No ride of this app can be older, so earlier wall times are wrong. */
+        const val MIN_PLAUSIBLE_WALL_MS = 1_767_225_600_000L
+    }
 }
 
 enum class RecordingState(val storedName: String) {
