@@ -12,7 +12,7 @@ from rmgeo import pipeline
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--refresh", action="store_true", help="download the extract again")
-    ap.add_argument("--version", help="geometry version, default <extract date>.1")
+    ap.add_argument("--version", help="geometry version, default the newest <extract date>.N")
     ap.add_argument("--stage", type=int, default=3, choices=(1, 2, 3))
     args = ap.parse_args(argv)
     s1 = pipeline.stage1(refresh=args.refresh)

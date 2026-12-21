@@ -1,0 +1,204 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "01ad8069e59fd3dda2277a0ef6d35945",
+    "entities": [
+      {
+        "tableName": "recordings",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `started_wall_ms` INTEGER NOT NULL, `started_elapsed_ms` INTEGER NOT NULL, `ended_wall_ms` INTEGER, `ended_elapsed_ms` INTEGER, `state` TEXT NOT NULL, `end_reason` TEXT, `tick_count` INTEGER NOT NULL, `fix_count` INTEGER NOT NULL, `last_tick_elapsed_ms` INTEGER, `last_tick_wall_ms` INTEGER, `ticks_purged` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedWallMs",
+            "columnName": "started_wall_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedElapsedMs",
+            "columnName": "started_elapsed_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endedWallMs",
+            "columnName": "ended_wall_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "endedElapsedMs",
+            "columnName": "ended_elapsed_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endReason",
+            "columnName": "end_reason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tickCount",
+            "columnName": "tick_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fixCount",
+            "columnName": "fix_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastTickElapsedMs",
+            "columnName": "last_tick_elapsed_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastTickWallMs",
+            "columnName": "last_tick_wall_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "ticksPurged",
+            "columnName": "ticks_purged",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_recordings_started_wall_ms",
+            "unique": false,
+            "columnNames": [
+              "started_wall_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_recordings_started_wall_ms` ON `${TABLE_NAME}` (`started_wall_ms`)"
+          }
+        ]
+      },
+      {
+        "tableName": "ticks",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`recording_id` TEXT NOT NULL, `idx` INTEGER NOT NULL, `elapsed_ms` INTEGER NOT NULL, `wall_ms` INTEGER NOT NULL, `lat` REAL, `lon` REAL, `accuracy_m` REAL, `speed_mps` REAL, `bearing_deg` REAL, `altitude_m` REAL, `fix_elapsed_ms` INTEGER, `fix_wall_ms` INTEGER, `fix_mock` INTEGER, `readings_json` TEXT NOT NULL, PRIMARY KEY(`recording_id`, `idx`), FOREIGN KEY(`recording_id`) REFERENCES `recordings`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "recordingId",
+            "columnName": "recording_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idx",
+            "columnName": "idx",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "elapsedMs",
+            "columnName": "elapsed_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wallMs",
+            "columnName": "wall_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lat",
+            "columnName": "lat",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "lon",
+            "columnName": "lon",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "accuracyM",
+            "columnName": "accuracy_m",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "speedMps",
+            "columnName": "speed_mps",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "bearingDeg",
+            "columnName": "bearing_deg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "altitudeM",
+            "columnName": "altitude_m",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "fixElapsedMs",
+            "columnName": "fix_elapsed_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fixWallMs",
+            "columnName": "fix_wall_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fixMock",
+            "columnName": "fix_mock",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "readingsJson",
+            "columnName": "readings_json",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "recording_id",
+            "idx"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "recordings",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "recording_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '01ad8069e59fd3dda2277a0ef6d35945')"
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+import SwiftUI
+
+struct RootView: View {
+    @Bindable var coordinator: AppCoordinator
+
+    var body: some View {
+        TabView(selection: $coordinator.tab) {
+            RecordingView(model: coordinator.recording)
+                .tabItem { Label("Record", systemImage: "dot.radiowaves.left.and.right") }
+                .tag(AppCoordinator.Tab.record)
+            RidesView(model: coordinator.rides)
+                .tabItem { Label("My rides", systemImage: "list.bullet") }
+                .tag(AppCoordinator.Tab.rides)
+        }
+    }
+}

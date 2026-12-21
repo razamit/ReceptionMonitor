@@ -1,0 +1,45 @@
+# XcodeGen spec for the iPhone app. On the Mac: `brew install xcodegen`, then
+# `cd ios && xcodegen generate` writes ReceptionMonitor.xcodeproj (not committed).
+name: ReceptionMonitor
+options:
+  bundleIdPrefix: com.rzailabs
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+packages:
+  ReceptionCore:
+    path: ReceptionCore
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  ReceptionMonitor:
+    type: application
+    platform: iOS
+    sources:
+      - path: App/ReceptionMonitor
+      # Shared parameters, bundled so the app reads the same values as the server.
+      - path: ../schema/params.json
+        buildPhase: resources
+      - path: ../schema/operators.json
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rzailabs.receptionmonitor
+        INFOPLIST_FILE: App/ReceptionMonitor/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_STRICT_CONCURRENCY: complete
+        # Test endpoint (W08 Worker). Placeholder until the owner picks the hostname;
+        # override per build, such as http://192.168.1.10:8787 for a local wrangler dev.
+        RM_NETTEST_ENDPOINT: "https://rm-test.rzailabs.com"
+    dependencies:
+      - package: ReceptionCore
+        product: ReceptionModel
+      - package: ReceptionCore
+        product: ReceptionRecorder
+      - package: ReceptionCore
+        product: ReceptionNetTest

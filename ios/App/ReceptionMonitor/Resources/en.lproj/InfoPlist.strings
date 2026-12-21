@@ -1,0 +1,2 @@
+/* Location purpose string (draft, W22 and W31 finalise it). */
+"NSLocationWhenInUseUsageDescription" = "ReceptionMonitor records where on the rail line each reception measurement was taken, from Start ride until Stop. Points away from the track are removed on your phone before upload.";

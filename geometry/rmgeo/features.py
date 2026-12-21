@@ -11,7 +11,10 @@ from .projection import to_wgs
 SEGMENT_M = 1000.0
 # OSM splits a tunnel into several ways; gaps shorter than this are joined.
 RANGE_JOIN_GAP_M = 30.0
-JUNCTION_MAX_M = 30.0
+# A line end joins another line when it lies this close to it. The widest real
+# junction is a1 km 0 on a HaHagana platform track, 34.1 m from the ayalon centreline
+# (2026-12-20 extract); no line end lies 35 m to 120 m from a line it does not join.
+JUNCTION_MAX_M = 45.0
 
 
 def edge_flags(g, nodes: list, key: str) -> list[bool]:

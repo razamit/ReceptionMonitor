@@ -14,9 +14,14 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
 The first run downloads the Geofabrik extract for Israel and Palestine (about 123 MB)
-into `data/raw/` and checks its MD5. `data/` and `.venv/` are not in git. The build
+into `data/raw/` and checks its MD5. The extract is pinned to a dated file
+(`EXTRACT_DATE` and `EXTRACT_SHA256` in `rmgeo/paths.py`); a file with another SHA-256
+is refused. The manifest records the extract, `lines.yaml` and `routes.yaml` hashes and
+the code commit. `data/` and `.venv/` are not in git. The build
 takes about 30 s and writes `schema/geometry/<version>/`, where the version is the
-extract date plus `.1` (for example `2026-12-20.1`). `schema/geometry/LATEST` names the
+extract date plus `.N` (for example `2026-12-20.2`). A published version is never
+overwritten: when the output differs from the files already in that folder, the build
+stops and asks for the next `.N` (`build.py --version 2026-12-20.3`). `schema/geometry/LATEST` names the
 newest version. A new extract date gives a new version; rides are then snapped again
 from the archive (plan section 6).
 

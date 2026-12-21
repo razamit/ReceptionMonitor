@@ -66,6 +66,7 @@ def stage2(s1: Stage1) -> Stage2:
     from .line_router import build_lines, place_stations
     from .routes import route_parts
     from .stations import assign_zones, place_on_lines, underground_reach
+    from .zone_carry import carry_zones
 
     g = s1.graph
     placed = place_stations(s1.cfg["stations"], s1.osm)
@@ -77,38 +78,69 @@ def stage2(s1: Stage1) -> Stage2:
         tunnels[ln["id"]] = flag_ranges(ref, edge_flags(g, ln["nodes"], "tunnel"))
         bridges[ln["id"]] = flag_ranges(ref, edge_flags(g, ln["nodes"], "bridge"))
         segs += segments(ref, tunnels[ln["id"]])
-    on_lines = place_on_lines(placed, refs, s1.osm["platforms"])
+    stops = {ln["id"]: set(ln["stops"]) for ln in s1.cfg["lines"]}
+    on_lines = place_on_lines(placed, refs, s1.osm["platforms"], stops)
     zone_notes = assign_zones(on_lines, refs)
+    juncs = junctions(refs)
+    zone_notes += carry_zones(on_lines, refs, juncs, placed, s1.osm["platforms"])
     missing = set(placed) - {r["station_id"] for r in on_lines}
     warnings += [f"station {sid} is on no line" for sid in sorted(missing)]
     underground = {}
     for rec in on_lines:
+        if rec["platform_source"] == "carried":
+            continue
         if s1.cfg["stations"][rec["station_id"]]["underground"]:
             ref = refs[rec["line_id"]]
             underground[(rec["station_id"], rec["line_id"])] = underground_reach(
                 ref, rec["km"], tunnels[rec["line_id"]])
-    routes = route_parts(g, load_routes(paths.ROUTES_YAML, placed), placed, refs)
+    routes = route_parts(g, load_routes(paths.ROUTES_YAML, placed), placed, refs, juncs)
     return Stage2(lines=lines, refs=refs, placed=placed, tunnels=tunnels, bridges=bridges,
-                  segments=segs, stations_on_lines=on_lines, junctions=junctions(refs),
+                  segments=segs, stations_on_lines=on_lines, junctions=juncs,
                   routes=routes, underground=underground, warnings=warnings,
                   zone_notes=zone_notes)
 
 
-def default_version(s1: Stage1) -> str:
+def default_version(s1: Stage1, root=None) -> str:
+    """The newest existing <extract date>.N, or .1. Writing it again only succeeds when
+    the content is identical; otherwise the writer asks for the next N."""
     ts = s1.osm["source"].get("replication_timestamp") or ""
     if len(ts) < 10:
         raise ValueError("extract has no replication timestamp; pass --version")
-    return f"{ts[:10]}.1"
+    date = ts[:10]
+    root = root or paths.OUTPUT_ROOT
+    ns = [int(p.name.rsplit(".", 1)[1]) for p in root.glob(f"{date}.*")
+          if p.name.rsplit(".", 1)[1].isdigit()]
+    return f"{date}.{max(ns, default=1)}"
+
+
+def input_hashes() -> dict:
+    """SHA-256 of the hand-written inputs and the pinned extract, plus the code commit."""
+    import hashlib
+    import subprocess
+
+    out = {"extract_pbf": paths.EXTRACT_SHA256}
+    for p in (paths.LINES_YAML, paths.ROUTES_YAML):
+        out[p.name] = hashlib.sha256(p.read_bytes()).hexdigest()
+    try:
+        out["code_commit"] = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=paths.GEOMETRY_DIR, capture_output=True,
+            text=True, check=True).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", "."],
+                               cwd=paths.GEOMETRY_DIR, capture_output=True, text=True).stdout
+        out["code_dirty"] = bool(dirty.strip())
+    except (OSError, subprocess.CalledProcessError):
+        out["code_commit"] = None
+    return out
 
 
 def stage3(s1: Stage1, s2: Stage2, version: str | None = None, out_root=None):
     from .preview import write_preview
     from .writers import attribution_text, write_version
 
-    version = version or default_version(s1)
     root = out_root or paths.OUTPUT_ROOT
+    version = version or default_version(s1, root)
     out_dir = root / version
-    manifest = write_version(s1, s2, out_dir, version)
+    manifest = write_version(s1, s2, out_dir, version, input_hashes())
     manifest["preview_bytes"] = write_preview(s1, s2, out_dir / "preview.html", version)
     (root / "ATTRIBUTION.md").write_text(attribution_text(s1.osm["source"]))
     (root / "LATEST").write_text(version + "\n")

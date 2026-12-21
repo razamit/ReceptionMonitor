@@ -11,7 +11,36 @@ from .track_graph import EdgeLocator
 MIN_PART_M = 300.0
 
 
-def route_parts(g, routes: list[dict], placed: dict, refs: dict[str, LineRef]) -> list[dict]:
+def junction_index(junctions: list[dict]) -> dict[tuple[str, str], tuple[float, float]]:
+    """(line a, line b) -> (km on a, km on b) for every junction, both ways round."""
+    idx = {}
+    for j in junctions:
+        a, b = j["line_id"], j["other_line_id"]
+        idx.setdefault((a, b), (j["km"], j["other_km"]))
+        idx.setdefault((b, a), (j["other_km"], j["km"]))
+    return idx
+
+
+def bridge_parts(parts: list[dict], idx) -> list[dict]:
+    """Where two consecutive parts share no junction but both join a third line, put
+    the stretch of that third line between them. Sticky snapping can drop such a short
+    connecting stretch (lod to rehovot runs over south km 0 to 0.755)."""
+    out: list[dict] = []
+    for p in parts:
+        if out and (out[-1]["line_id"], p["line_id"]) not in idx:
+            a, b = out[-1]["line_id"], p["line_id"]
+            via = [c for c in {k[1] for k in idx if k[0] == a} if (c, b) in idx]
+            if len(via) == 1:
+                c = via[0]
+                out.append({"line_id": c, "m_from": idx[(c, a)][0] * 1000,
+                            "m_to": idx[(c, b)][0] * 1000})
+        out.append(p)
+    return out
+
+
+def route_parts(g, routes: list[dict], placed: dict, refs: dict[str, LineRef],
+                junctions: list[dict] | None = None) -> list[dict]:
+    idx = junction_index(junctions or [])
     locator = EdgeLocator(g)
     snapper = Snapper(refs)
     out = []
@@ -41,6 +70,7 @@ def route_parts(g, routes: list[dict], placed: dict, refs: dict[str, LineRef]) -
                 merged[-1]["m_to"] = p["m_to"]
             else:
                 merged.append(p)
+        merged = bridge_parts(merged, idx)
         out.append({
             **route,
             "parts": [{"line_id": p["line_id"], "km_from": round(p["m_from"] / 1000, 3),

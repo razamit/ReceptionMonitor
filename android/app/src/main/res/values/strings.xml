@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ReceptionMonitor</string>
+    <string name="start_ride">Start ride</string>
+    <string name="stop_ride">Stop</string>
+    <string name="stopping">Stopping</string>
+    <string name="starting">Starting</string>
+    <string name="idle_hint">Press Start when you board the train, and Stop after you get off.</string>
+    <string name="need_location">Recording needs precise location. Allow it to start a ride.</string>
+    <string name="need_notifications">Notifications are off, so the recording notification may not show.</string>
+    <string name="status_running">Running %1$s</string>
+    <string name="status_ticks">Ticks: %1$d, with a fresh fix: %2$d</string>
+    <string name="status_gps_waiting">GPS: waiting for a fix</string>
+    <string name="status_gps_fix">GPS: fix, accuracy %1$s m, %2$d s old</string>
+    <string name="status_gps_lost">GPS: no fix now, last one %1$d s old</string>
+    <string name="last_end">Last recording ended: %1$s</string>
+    <string name="rides_title">Recordings</string>
+    <string name="rides_empty">No recordings yet.</string>
+    <string name="ride_row">%1$s, %2$s, %3$d ticks, %4$d with fix</string>
+    <string name="ride_recording">recording now</string>
+    <string name="ride_purged">raw data purged</string>
+    <string name="unknown">unknown</string>
+</resources>
