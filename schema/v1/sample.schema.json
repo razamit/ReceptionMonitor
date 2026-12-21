@@ -1,0 +1,366 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:receptionmonitor:v1:sample",
+  "title": "Sample, one per 5 s tick of a kept leg (plan section 2)",
+  "description": "Absent values are omitted, never null. Unknown fields are rejected. dns_ms is reserved and not measured in v1, so it is rejected too. Ranges are plausibility bounds, not expected values.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "t_offset_s",
+    "lat",
+    "lon",
+    "loc_source",
+    "rat",
+    "in_service",
+    "data_state",
+    "transport"
+  ],
+  "properties": {
+    "t_offset_s": {
+      "description": "Whole seconds from the first kept sample, monotonic clock.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18000
+    },
+    "lat": {
+      "description": "Snapped to the track centerline, 5 decimals. Bounds cover Israel.",
+      "type": "number",
+      "minimum": 29.4,
+      "maximum": 33.4
+    },
+    "lon": {
+      "type": "number",
+      "minimum": 34.2,
+      "maximum": 35.95
+    },
+    "loc_source": {
+      "enum": [
+        "gps",
+        "interpolated",
+        "extrapolated"
+      ]
+    },
+    "accuracy_m": {
+      "description": "Horizontal accuracy of the fix. Only gps samples have one; F1 keeps fixes up to 50 m.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 50
+    },
+    "speed_mps": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "rat": {
+      "enum": [
+        "NONE",
+        "2G",
+        "3G",
+        "LTE",
+        "NR"
+      ]
+    },
+    "in_service": {
+      "type": "boolean"
+    },
+    "data_state": {
+      "enum": [
+        "connected",
+        "connecting",
+        "disconnected",
+        "suspended",
+        "unknown"
+      ]
+    },
+    "transport": {
+      "description": "The phone's default network at the tick. Tests always run on cellular.",
+      "enum": [
+        "cellular",
+        "wifi",
+        "none",
+        "other"
+      ]
+    },
+    "display_override": {
+      "enum": [
+        "NONE",
+        "LTE_CA",
+        "LTE_ADVANCED_PRO",
+        "NR_NSA",
+        "NR_ADVANCED"
+      ]
+    },
+    "rsrp": {
+      "type": "integer",
+      "minimum": -156,
+      "maximum": -31
+    },
+    "rsrq": {
+      "type": "integer",
+      "minimum": -43,
+      "maximum": 20
+    },
+    "rssi": {
+      "type": "integer",
+      "minimum": -120,
+      "maximum": -25
+    },
+    "sinr": {
+      "type": "integer",
+      "minimum": -23,
+      "maximum": 40
+    },
+    "cqi": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 15
+    },
+    "timing_advance": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3846
+    },
+    "nr_ss_rsrp": {
+      "type": "integer",
+      "minimum": -156,
+      "maximum": -31
+    },
+    "nr_ss_rsrq": {
+      "type": "integer",
+      "minimum": -43,
+      "maximum": 20
+    },
+    "nr_ss_sinr": {
+      "type": "integer",
+      "minimum": -23,
+      "maximum": 40
+    },
+    "pci": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1007
+    },
+    "tac": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 16777215
+    },
+    "arfcn": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3279165
+    },
+    "band": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1024
+    },
+    "bandwidth_khz": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 400000
+    },
+    "neighbour_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "cell_info_age_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3600000
+    },
+    "cell_id": {
+      "description": "LTE ECI (28 bits) or NR NCI (36 bits). Server only until reviewed.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 68719476735
+    },
+    "latency_ms": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 60000
+    },
+    "probe_ok": {
+      "type": "boolean"
+    },
+    "probe_err": {
+      "description": "endpoint means the test endpoint failed (429, 5xx, Cloudflare 1027) and never counts as a network failure.",
+      "enum": [
+        "timeout",
+        "no_network",
+        "dns",
+        "connect",
+        "tls",
+        "http",
+        "endpoint",
+        "other"
+      ]
+    },
+    "conn_reused": {
+      "type": "boolean"
+    },
+    "connect_ms": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 60000
+    },
+    "colo": {
+      "description": "Cloudflare site that answered, from the cf-ray header.",
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "asn_group": {
+      "description": "Network that carried the probe, mapped by the Worker. The raw ASN is never stored.",
+      "$ref": "urn:receptionmonitor:v1:common#/$defs/network_group"
+    },
+    "down_kbps": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10000000
+    },
+    "down_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 16000000
+    },
+    "down_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60000
+    },
+    "up_kbps": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10000000
+    },
+    "up_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 16000000
+    },
+    "up_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60000
+    },
+    "test_err": {
+      "description": "A failed or cut test is a result. cut means the time cap ended it.",
+      "enum": [
+        "timeout",
+        "cut",
+        "no_network",
+        "dns",
+        "connect",
+        "tls",
+        "http",
+        "endpoint",
+        "other"
+      ]
+    },
+    "battery_pct": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "charging": {
+      "type": "boolean"
+    },
+    "screen_on": {
+      "type": "boolean"
+    }
+  },
+  "dependentRequired": {
+    "latency_ms": [
+      "probe_ok"
+    ],
+    "probe_err": [
+      "probe_ok"
+    ],
+    "conn_reused": [
+      "probe_ok"
+    ],
+    "connect_ms": [
+      "probe_ok"
+    ],
+    "down_kbps": [
+      "down_bytes",
+      "down_ms"
+    ],
+    "up_kbps": [
+      "up_bytes",
+      "up_ms"
+    ]
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "loc_source": {
+            "const": "gps"
+          }
+        },
+        "required": [
+          "loc_source"
+        ]
+      },
+      "then": {
+        "required": [
+          "accuracy_m"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "accuracy_m"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "probe_ok": {
+            "const": true
+          }
+        },
+        "required": [
+          "probe_ok"
+        ]
+      },
+      "then": {
+        "required": [
+          "latency_ms",
+          "conn_reused"
+        ],
+        "not": {
+          "required": [
+            "probe_err"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "probe_ok": {
+            "const": false
+          }
+        },
+        "required": [
+          "probe_ok"
+        ]
+      },
+      "then": {
+        "required": [
+          "probe_err"
+        ],
+        "not": {
+          "required": [
+            "latency_ms"
+          ]
+        }
+      }
+    }
+  ]
+}

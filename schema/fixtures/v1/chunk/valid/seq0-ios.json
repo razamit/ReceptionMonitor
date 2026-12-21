@@ -1,0 +1,47 @@
+{
+  "ride_id": "6f1c0c1e-8f0a-4b7e-9d53-2a4c1e7b9f10",
+  "ride_secret": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA",
+  "seq": 0,
+  "ride": {
+    "schema_version": 1,
+    "geom_version": "2026-12-28.1",
+    "platform": "ios",
+    "app_version": "1.0.0",
+    "os_version": "18",
+    "filter_version": 1,
+    "budget_profile": "detailed",
+    "consent_version": 1,
+    "device_maker": "Apple",
+    "device_model": "iPhone16,1",
+    "operator_mccmnc": "42503",
+    "operator_source": "user",
+    "started_hour": "2027-07-14T18:00:00+03:00",
+    "duration_s": 1795,
+    "sample_count": 360,
+    "test_bytes_down": 37748736,
+    "test_bytes_up": 9437184
+  },
+  "samples": [
+    {
+      "t_offset_s": 5,
+      "lat": 31.78872,
+      "lon": 35.20291,
+      "loc_source": "gps",
+      "accuracy_m": 8,
+      "speed_mps": 0,
+      "rat": "LTE",
+      "in_service": true,
+      "data_state": "connected",
+      "transport": "wifi",
+      "latency_ms": 61.5,
+      "probe_ok": true,
+      "conn_reused": false,
+      "connect_ms": 140,
+      "colo": "TLV",
+      "asn_group": "pelephone",
+      "battery_pct": 54,
+      "charging": true,
+      "screen_on": true
+    }
+  ]
+}

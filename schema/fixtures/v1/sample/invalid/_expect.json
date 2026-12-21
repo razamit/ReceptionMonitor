@@ -1,0 +1,86 @@
+{
+  "dns-ms-reserved.json": {
+    "keyword": "additionalProperties",
+    "instancePath": ""
+  },
+  "unknown-field.json": {
+    "keyword": "additionalProperties",
+    "instancePath": ""
+  },
+  "lat-outside-israel.json": {
+    "keyword": "maximum",
+    "instancePath": "/lat"
+  },
+  "lat-string.json": {
+    "keyword": "type",
+    "instancePath": "/lat"
+  },
+  "rat-5g-label.json": {
+    "keyword": "enum",
+    "instancePath": "/rat"
+  },
+  "gps-without-accuracy.json": {
+    "keyword": "required",
+    "instancePath": ""
+  },
+  "interpolated-with-accuracy.json": {
+    "keyword": "not",
+    "instancePath": ""
+  },
+  "accuracy-over-50.json": {
+    "keyword": "maximum",
+    "instancePath": "/accuracy_m"
+  },
+  "probe-ok-with-error.json": {
+    "keyword": "not",
+    "instancePath": ""
+  },
+  "probe-failed-without-error.json": {
+    "keyword": "required",
+    "instancePath": ""
+  },
+  "latency-without-probe-ok.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "down-kbps-without-bytes.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "offset-negative.json": {
+    "keyword": "minimum",
+    "instancePath": "/t_offset_s"
+  },
+  "offset-fraction.json": {
+    "keyword": "type",
+    "instancePath": "/t_offset_s"
+  },
+  "colo-lowercase.json": {
+    "keyword": "pattern",
+    "instancePath": "/colo"
+  },
+  "asn-group-raw-asn.json": {
+    "keyword": "pattern",
+    "instancePath": "/asn_group"
+  },
+  "rsrp-too-high.json": {
+    "keyword": "maximum",
+    "instancePath": "/rsrp"
+  },
+  "pci-too-high.json": {
+    "keyword": "maximum",
+    "instancePath": "/pci"
+  },
+  "battery-over-100.json": {
+    "keyword": "maximum",
+    "instancePath": "/battery_pct"
+  },
+  "null-rsrp.json": {
+    "keyword": "type",
+    "instancePath": "/rsrp"
+  },
+  "missing-rat.json": {
+    "keyword": "required",
+    "instancePath": ""
+  }
+}

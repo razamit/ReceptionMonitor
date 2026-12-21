@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:receptionmonitor:v1:response",
+  "title": "Ingest response bodies (plan sections 2 and 5)",
+  "description": "Every response is a JSON object with a status. Responses never echo a payload value or the ride ID. HTTP codes: 200 for stored, duplicate, accepted, quarantined and deleted; the error statuses map 1 to 1 to the codes in $defs.error. 429 and 503 also send a Retry-After header, mirrored in retry_after_s.",
+  "oneOf": [
+    { "$ref": "#/$defs/chunk_ok" },
+    { "$ref": "#/$defs/finish_accepted" },
+    { "$ref": "#/$defs/finish_quarantined" },
+    { "$ref": "#/$defs/deleted" },
+    { "$ref": "#/$defs/error" }
+  ],
+  "$defs": {
+    "chunk_ok": {
+      "description": "200. stored, or duplicate when the same seq arrives again with the same hash.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": { "status": { "enum": ["stored", "duplicate"] } }
+    },
+    "finish_accepted": {
+      "description": "200. The ride will be released in a weekly batch, not before this date.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "release_not_before"],
+      "properties": {
+        "status": { "const": "accepted" },
+        "release_not_before": { "type": "string", "format": "date" }
+      }
+    },
+    "finish_quarantined": {
+      "description": "200. A soft check or the summary cap failed. Kept but never published.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": { "status": { "const": "quarantined" } }
+    },
+    "deleted": {
+      "description": "200 from the delete call, also when the ride was already gone.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": { "status": { "const": "deleted" } }
+    },
+    "error": {
+      "description": "403 wrong_secret, 404 unknown_ride (restart from seq 0), 409 conflict, 410 gone (ride deleted), 413 too_large, 422 invalid (hard check failed, final), 426 upgrade_required, 429 rate_limited, 503 unavailable. check names the failed hard check without any payload value.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": {
+          "enum": ["wrong_secret", "unknown_ride", "conflict", "gone", "too_large", "invalid", "upgrade_required", "rate_limited", "unavailable"]
+        },
+        "check": { "enum": ["C1", "C2", "C3", "schema", "limits"] },
+        "conflict": { "enum": ["seq_content", "ride_finished", "missing_chunk", "count_mismatch"] },
+        "retry_after_s": { "type": "integer", "minimum": 1, "maximum": 604800 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "enum": ["rate_limited", "unavailable"] } } },
+          "then": { "required": ["retry_after_s"] },
+          "else": { "not": { "required": ["retry_after_s"] } }
+        },
+        {
+          "if": { "properties": { "status": { "const": "invalid" } } },
+          "then": { "required": ["check"] },
+          "else": { "not": { "required": ["check"] } }
+        },
+        {
+          "if": { "properties": { "status": { "const": "conflict" } } },
+          "then": { "required": ["conflict"] },
+          "else": { "not": { "required": ["conflict"] } }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:receptionmonitor:v1:chunk",
+  "title": "POST /ingest/v1/chunk request body (plan section 2, Upload format)",
+  "description": "Sent gzip-compressed with Content-Encoding: gzip. The ride header travels in seq 0 only. Up to 8 chunks a ride and 500 samples a chunk.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ride_id", "ride_secret", "seq", "samples"],
+  "properties": {
+    "ride_id": { "$ref": "urn:receptionmonitor:v1:common#/$defs/ride_id" },
+    "ride_secret": { "$ref": "urn:receptionmonitor:v1:common#/$defs/ride_secret" },
+    "seq": { "type": "integer", "minimum": 0, "maximum": 7 },
+    "ride": { "$ref": "urn:receptionmonitor:v1:ride" },
+    "samples": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": { "$ref": "urn:receptionmonitor:v1:sample" }
+    }
+  },
+  "if": { "properties": { "seq": { "const": 0 } }, "required": ["seq"] },
+  "then": { "required": ["ride"] },
+  "else": { "not": { "required": ["ride"] } }
+}

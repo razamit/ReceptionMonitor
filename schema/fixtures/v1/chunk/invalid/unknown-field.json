@@ -1,0 +1,47 @@
+{
+  "ride_id": "6f1c0c1e-8f0a-4b7e-9d53-2a4c1e7b9f10",
+  "ride_secret": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA",
+  "seq": 1,
+  "samples": [
+    {
+      "t_offset_s": 2500,
+      "lat": 32.59412,
+      "lon": 34.95231,
+      "loc_source": "gps",
+      "accuracy_m": 10,
+      "speed_mps": 30,
+      "rat": "LTE",
+      "in_service": true,
+      "data_state": "connected",
+      "transport": "cellular",
+      "rsrp": -100
+    },
+    {
+      "t_offset_s": 2505,
+      "lat": 32.59372,
+      "lon": 34.95221,
+      "loc_source": "gps",
+      "accuracy_m": 10,
+      "speed_mps": 30,
+      "rat": "LTE",
+      "in_service": true,
+      "data_state": "connected",
+      "transport": "cellular",
+      "rsrp": -101
+    },
+    {
+      "t_offset_s": 2510,
+      "lat": 32.59332,
+      "lon": 34.95211,
+      "loc_source": "gps",
+      "accuracy_m": 10,
+      "speed_mps": 30,
+      "rat": "LTE",
+      "in_service": true,
+      "data_state": "connected",
+      "transport": "cellular",
+      "rsrp": -102
+    }
+  ],
+  "device_id": "abc"
+}

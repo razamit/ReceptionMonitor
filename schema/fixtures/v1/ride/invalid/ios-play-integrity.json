@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "geom_version": "2026-12-28.1",
+  "platform": "ios",
+  "app_version": "1.0.0",
+  "os_version": "18",
+  "filter_version": 1,
+  "budget_profile": "detailed",
+  "consent_version": 1,
+  "device_maker": "Apple",
+  "device_model": "iPhone16,1",
+  "operator_mccmnc": "42503",
+  "operator_source": "user",
+  "started_hour": "2027-07-14T18:00:00+03:00",
+  "duration_s": 1795,
+  "sample_count": 360,
+  "test_bytes_down": 37748736,
+  "test_bytes_up": 9437184,
+  "attestation": {
+    "kind": "play_integrity",
+    "token": "abcdefghijklmnopqrstuvwxyz"
+  }
+}

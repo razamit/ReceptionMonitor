@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:receptionmonitor:v1:finish",
+  "title": "POST /ingest/v1/finish request body",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ride_id", "ride_secret", "chunk_count", "sample_count"],
+  "properties": {
+    "ride_id": { "$ref": "urn:receptionmonitor:v1:common#/$defs/ride_id" },
+    "ride_secret": { "$ref": "urn:receptionmonitor:v1:common#/$defs/ride_secret" },
+    "chunk_count": { "type": "integer", "minimum": 1, "maximum": 8 },
+    "sample_count": { "type": "integer", "minimum": 1, "maximum": 3600 }
+  }
+}

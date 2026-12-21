@@ -1,0 +1,26 @@
+{
+  "rate-limited-no-retry.json": {
+    "keyword": "oneOf",
+    "instancePath": ""
+  },
+  "invalid-without-check.json": {
+    "keyword": "oneOf",
+    "instancePath": ""
+  },
+  "accepted-without-date.json": {
+    "keyword": "oneOf",
+    "instancePath": ""
+  },
+  "stored-echoes-ride-id.json": {
+    "keyword": "oneOf",
+    "instancePath": ""
+  },
+  "unknown-status.json": {
+    "keyword": "oneOf",
+    "instancePath": ""
+  },
+  "retry-on-conflict.json": {
+    "keyword": "oneOf",
+    "instancePath": ""
+  }
+}

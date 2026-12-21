@@ -1,0 +1,16 @@
+{
+  "t_offset_s": 6115,
+  "lat": 31.78872,
+  "lon": 35.20291,
+  "loc_source": "extrapolated",
+  "rat": "LTE",
+  "in_service": true,
+  "data_state": "connected",
+  "transport": "cellular",
+  "probe_ok": false,
+  "probe_err": "endpoint",
+  "down_kbps": 812,
+  "down_bytes": 508000,
+  "down_ms": 5000,
+  "test_err": "cut"
+}
