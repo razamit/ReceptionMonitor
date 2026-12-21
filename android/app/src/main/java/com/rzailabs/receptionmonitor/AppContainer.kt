@@ -5,6 +5,8 @@ import com.rzailabs.receptionmonitor.model.RecordingParams
 import com.rzailabs.receptionmonitor.recorder.clock.RecorderClock
 import com.rzailabs.receptionmonitor.recorder.clock.SystemRecorderClock
 import com.rzailabs.receptionmonitor.recorder.location.GpsLocationSource
+import com.rzailabs.receptionmonitor.recorder.radio.AndroidTelephonyPort
+import com.rzailabs.receptionmonitor.recorder.radio.TelephonyRadioSampler
 import com.rzailabs.receptionmonitor.recorder.readings.AndroidDeviceStateSource
 import com.rzailabs.receptionmonitor.recorder.session.RecordingManager
 import com.rzailabs.receptionmonitor.recorder.session.TickSources
@@ -24,6 +26,8 @@ class AppContainer(context: Context) {
 
     val store: RideStore by lazy { RoomRideStore.open(appContext) }
 
+    private val telephonyPort by lazy { AndroidTelephonyPort(appContext, clock) }
+
     val recordingManager: RecordingManager by lazy {
         RecordingManager(
             store = store,
@@ -31,10 +35,11 @@ class AppContainer(context: Context) {
             scope = scope,
             params = params,
             sourcesFactory = {
-                // W10 adds the radio sampler and W13 the active tests here.
+                // W13 adds the active tests here.
                 TickSources(
                     location = GpsLocationSource(appContext, params.tickMs),
                     device = AndroidDeviceStateSource(appContext),
+                    radio = TelephonyRadioSampler(telephonyPort, clock),
                 )
             },
         )

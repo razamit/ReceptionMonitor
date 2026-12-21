@@ -1,0 +1,32 @@
+{
+  "$comment": "Ticket 0004: raw platform names and what the apps send after cleaning. Written by hand (make-fixtures.mjs only rewrites fixtures/v1/). device: device_maker and device_model, never empty, 'unknown' when nothing is left. operator: operator_name, null means the field is left out. Android (HeaderText) and iOS must give these exact results. \\u escapes keep invisible characters visible here.",
+  "device": [
+    { "raw": "samsung", "cleaned": "samsung" },
+    { "raw": "SM-S921B", "cleaned": "SM-S921B" },
+    { "raw": "Redmi Note 12 Pro+ (22101316G)", "cleaned": "Redmi Note 12 Pro+ (22101316G)" },
+    { "raw": "AT&T Phone", "cleaned": "AT T Phone" },
+    { "raw": "Pixel\u202e 9", "cleaned": "Pixel 9" },
+    { "raw": "\u200bPixel 9\u0000", "cleaned": "Pixel 9" },
+    { "raw": "Moto \u00e9", "cleaned": "Moto e" },
+    { "raw": "Pro+5G", "cleaned": "Pro+ 5G" },
+    { "raw": "a@example.com", "cleaned": "a example.com" },
+    { "raw": "\u05d2\u05dc\u05e7\u05e1\u05d9", "cleaned": "unknown" },
+    { "raw": "050-123-4567", "cleaned": "unknown" },
+    { "raw": "+44 20 7946 0958", "cleaned": "unknown" },
+    { "raw": "", "cleaned": "unknown" }
+  ],
+  "operator": [
+    { "raw": "Cellcom", "cleaned": "Cellcom" },
+    { "raw": "Partner", "cleaned": "Partner" },
+    { "raw": "\u05e1\u05dc\u05e7\u05d5\u05dd", "cleaned": "\u05e1\u05dc\u05e7\u05d5\u05dd" },
+    { "raw": "Pelephone | Rami", "cleaned": "Pelephone Rami" },
+    { "raw": "AT&T", "cleaned": "AT T" },
+    { "raw": "Cellcom\u200f IL", "cleaned": "Cellcom IL" },
+    { "raw": "\u202ecellcom\u202c", "cleaned": "cellcom" },
+    { "raw": "Golan Telecom 050-1234567", "cleaned": null },
+    { "raw": "call 0501234567", "cleaned": null },
+    { "raw": "+972501234567", "cleaned": null },
+    { "raw": "972 50 123 4567", "cleaned": null },
+    { "raw": "", "cleaned": null }
+  ]
+}
