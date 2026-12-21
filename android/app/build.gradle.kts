@@ -43,6 +43,7 @@ android {
 dependencies {
     implementation(project(":core-model"))
     implementation(project(":core-recorder"))
+    implementation(project(":core-nettest"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

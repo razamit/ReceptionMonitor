@@ -17,3 +17,4 @@ dependencyResolutionManagement {
 rootProject.name = "ReceptionMonitor"
 
 include(":app", ":core-model", ":core-recorder")
+include(":core-nettest")
