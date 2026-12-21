@@ -126,3 +126,29 @@ Unknown fields, `dns_ms`, null values, server-set header fields, iOS with
 responses that echo a ride ID are all rejected. Fixtures match the generator. The
 Worker returns no raw ASN, echoes nothing, caps uploads at 1 MiB with and without
 `Content-Length`, and answers only on a custom domain once the owner adds the route.
+
+## Re-check (fix diff `2372442^1..2372442`)
+
+Run on an archive of 2372442 in /tmp: `schema` `npm test` 142 of 142 pass and
+`check:disclosure` clean; `worker` `npm test` 42 of 42 pass, `typecheck` and
+`check:nolog` clean. The GitHub workflow itself was not run.
+
+| Finding | State |
+|---|---|
+| 1 Worker groups | fixed. Partner and HOT map to `partner_hot`, 47956 falls to `other`, a test reads `operators.json` |
+| 2 `asn_group` | fixed. Enum tied to `operators.json` by a test; `as12400` and `hot_mobile` fixtures fail on `enum` |
+| 3 iOS with Android fields | fixed for chunk 0, ban list tied to `disclosure.json` by a test. Later chunks and 5 decimals are in ticket 0001 |
+| 4 Free text | fixed. Bidi, zero-width, C1, email and phone-like values are refused; Hebrew and Arabic operator names pass |
+| 5 Closed objects | fixed. Open keywords and a missing `additionalProperties: false` fail, with tests |
+| 6 Disclosure rows | fixed, plus a check for never-published destinations with `public: yes` |
+| 7 Worker CI | fixed. Job runs `check:nolog`, `typecheck` and the tests |
+| 8 Rate limit rule | fixed in the README (whole host except the two files). Still unverified on the free plan |
+
+New blockers: none.
+
+One follow-up, should-fix, for W09 and W18: the stricter text patterns make a
+ride with an unusual name a final 422. Probed: model `AT&T Phone` and operator
+name `Pelephone | Rami` are refused, as is any model in a non-Latin script. The
+schema description says the apps replace other characters before sending, but
+no ticket or brief carries that duty. Add it to the W09 and W18 briefs with a
+shared test list, or the first such phone loses every ride.
