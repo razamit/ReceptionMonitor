@@ -190,6 +190,59 @@ class TelephonyRadioSamplerTest {
         assertTrue("stop unregistered the listeners", port.active.isEmpty())
     }
 
+    @Test
+    fun aRefusedListenerKeepsTheOthersIsCountedAndIsTriedAgain() = runTest {
+        port.refuse += ListenerKind.DISPLAY
+        port.immediate = CellResult.Cells(emptyList())
+        val sampler = sampler()
+        sampler.start()
+        val first = port.active.single()
+        assertEquals(setOf(ListenerKind.SIGNAL, ListenerKind.SERVICE, ListenerKind.DATA), first.kinds)
+        assertEquals(1, sampler.listenerRefusals)
+        assertEquals(setOf(ListenerKind.DISPLAY), sampler.refusedListeners)
+        first.sink.connected(now(), rsrp = -91)
+        assertEquals("the others work", -91, sampler.sample()!!.radio.rsrp)
+
+        advanceTimeBy(30_000)
+        sampler.sample()
+        assertEquals("no retry before the interval", 1, port.registrations.size)
+        advanceTimeBy(30_000)
+        sampler.sample()
+        assertEquals("refused again", 2, sampler.listenerRefusals)
+        assertEquals(setOf(ListenerKind.DISPLAY), sampler.refusedListeners)
+
+        port.refuse.clear()
+        advanceTimeBy(60_000)
+        sampler.sample()
+        val retry = port.registrations.last()
+        assertEquals(setOf(ListenerKind.DISPLAY), retry.kinds)
+        assertTrue(sampler.refusedListeners.isEmpty())
+        assertEquals(2, sampler.listenerRefusals)
+        assertEquals("first registration kept", false, first.closed)
+        retry.sink.onDisplay(DisplaySnapshot(com.rzailabs.receptionmonitor.model.DisplayOverride.NR_NSA, now()))
+        assertEquals(Rat.NR, sampler.sample()!!.radio.rat)
+
+        advanceTimeBy(120_000)
+        sampler.sample()
+        assertEquals("nothing left to retry (start, refused retry, good retry)", 3, port.registrations.size)
+        sampler.stop()
+        assertTrue("stop closes every registration", port.active.isEmpty())
+    }
+
+    @Test
+    fun aSignalValueOlderThanTheLimitIsNotSent() = runTest {
+        port.immediate = CellResult.Cells(emptyList())
+        val sampler = sampler()
+        sampler.start()
+        port.sink().connected(now(), rsrp = -93)
+        assertEquals(-93, sampler.sample()!!.radio.rsrp)
+        advanceTimeBy(10_001)
+        val later = sampler.sample()!!.radio
+        assertEquals(Rat.LTE, later.rat)
+        assertNull("stale listener value", later.rsrp)
+        assertNull(later.cellInfoAgeMs)
+    }
+
     /**
      * Listener events for the old SIM race the switch on another thread. After the
      * switch no tick may show a value tagged with the old SIM.
@@ -197,7 +250,10 @@ class TelephonyRadioSamplerTest {
     @Test
     fun listenerThreadsNeverLeakValuesAcrossASwitch() {
         val clock = ManualClock()
-        val sampler = TelephonyRadioSampler(port, clock, RadioSamplerConfig(cellWaitMs = 1), Dispatchers.Default)
+        // No signal age limit here: this test is about generations, not ages.
+        val config = RadioSamplerConfig(cellWaitMs = 1, maxSignalAgeMs = Long.MAX_VALUE)
+        val sampler = TelephonyRadioSampler(port, clock, config, Dispatchers.Default)
+        var seen = 0
         port.immediate = CellResult.Cells(emptyList())
         val stop = AtomicBoolean(false)
         val failure = AtomicReference<Throwable?>(null)
@@ -223,12 +279,14 @@ class TelephonyRadioSamplerTest {
                     clock.elapsed += 5_000
                     val rsrp = sampler.sample()?.radio?.rsrp
                     if (rsrp != null) assertEquals("tick on SIM $sub", -40 - sub, rsrp)
+                    if (rsrp != null) seen++
                 }
             }
         }
         stop.set(true)
         emitter.join()
         assertNull(failure.get())
+        assertTrue("some ticks carried a value", seen > 0)
         assertEquals(40, port.registrations.size)
         assertEquals(1, port.active.size)
         runBlocking { sampler.stop() }

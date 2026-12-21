@@ -22,6 +22,11 @@ import kotlinx.coroutines.withContext
  * reading with [RadioReadingBuilder] and the network identity of the data SIM, with the
  * operator name cleaned by HeaderText (ticket 0004).
  *
+ * Listeners are registered one by one. One the platform refuses is counted
+ * ([listenerRefusals], [refusedListeners]), logged by the port, and tried again on a
+ * later tick, at most once per [RadioSamplerConfig.listenerRetryMs]; the rest keep
+ * working meanwhile.
+ *
  * Threads: listener callbacks run on the port's listener thread and only touch the
  * [ListenerStateHolder]. [start], [sample] and [stop] are serialised by [mutex], so a
  * rebind never runs beside a tick. A failure inside a tick gives a tick without radio
@@ -30,7 +35,7 @@ import kotlinx.coroutines.withContext
 class TelephonyRadioSampler(
     private val port: TelephonyPort,
     private val clock: RecorderClock,
-    config: RadioSamplerConfig = RadioSamplerConfig(),
+    private val config: RadioSamplerConfig = RadioSamplerConfig(),
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : RadioSampler {
 
@@ -38,10 +43,26 @@ class TelephonyRadioSampler(
     private val listeners = ListenerStateHolder()
     private val pacer = CellInfoPacer(port, clock, config)
     private var boundSubId: Int? = null
-    private var registration: AutoCloseable? = null
+    private var generation = 0
+    private val registrations = ArrayList<ListenerRegistration>()
+    private var missing: Set<ListenerKind> = emptySet()
+    private var lastListenMs = 0L
 
     /** Cell info requests sent, answered and failed, for the device check. */
     val cellRequestStats: Triple<Long, Long, Long> get() = Triple(pacer.requestsSent, pacer.answers, pacer.failures)
+
+    /**
+     * Listener refusals counted since this sampler was made (each retry that is refused
+     * again counts once more), for the device check beside [cellRequestStats].
+     */
+    @Volatile
+    var listenerRefusals = 0L
+        private set
+
+    /** Listeners refused at the last attempt and not registered now. */
+    @Volatile
+    var refusedListeners: Set<ListenerKind> = emptySet()
+        private set
 
     override suspend fun start() = mutex.withLock {
         withContext(io) { guarded { bindTo(port.dataSubscriptionId()) } }
@@ -52,10 +73,10 @@ class TelephonyRadioSampler(
         withContext(io) {
             guarded {
                 val subId = port.dataSubscriptionId()
-                if (subId != boundSubId) bindTo(subId)
+                if (subId != boundSubId) bindTo(subId) else retryRefused(subId)
                 val cells = pacer.fresh(subId)
                 val transport = port.defaultTransport()
-                RadioReadingBuilder.build(cells, listeners.current(), transport, clock.elapsedMs())
+                RadioReadingBuilder.build(cells, listeners.current(), transport, clock.elapsedMs(), config)
                     ?.let { RadioSample(it, identity(subId)) }
             }
         }
@@ -79,18 +100,36 @@ class TelephonyRadioSampler(
 
     private fun bindTo(subId: Int) {
         unbind()
-        val generation = listeners.reset()
+        generation = listeners.reset()
         boundSubId = subId
-        registration = port.listen(subId, listeners.sinkFor(generation))
+        register(subId, ListenerKind.entries.toSet())
+    }
+
+    /** Tries the refused listeners again, at most once per listenerRetryMs. */
+    private fun retryRefused(subId: Int) {
+        if (missing.isEmpty() || clock.elapsedMs() - lastListenMs < config.listenerRetryMs) return
+        register(subId, missing)
+    }
+
+    private fun register(subId: Int, kinds: Set<ListenerKind>) {
+        lastListenMs = clock.elapsedMs()
+        missing = kinds // stays so when listen fails as a whole, and is tried again later
+        val registration = port.listen(subId, listeners.sinkFor(generation), kinds)
+        registrations += registration
+        missing = registration.refused.keys.toSet()
+        refusedListeners = missing
+        listenerRefusals += registration.refused.size
     }
 
     private fun unbind() {
-        val old = registration
-        registration = null
+        val old = registrations.toList()
+        registrations.clear()
+        missing = emptySet()
+        refusedListeners = emptySet()
         boundSubId = null
         listeners.reset()
         pacer.reset()
-        old?.close()
+        old.forEach { runCatching { it.close() } }
     }
 
     private inline fun <T> guarded(block: () -> T): T? = try {

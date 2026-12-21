@@ -14,31 +14,49 @@ import com.rzailabs.receptionmonitor.recorder.radio.RadioBounds.within
  * - Service: the service state listener; without one, a serving cell or a connected
  *   data state counts as in service. With none of the three the tick has no radio
  *   reading at all (null), rather than an invented "no service".
+ * - Out of service the reading has no cell values and no signal values: only the
+ *   states (rat NONE, data state, transport, display override).
  * - rat: NONE out of service. Else the network type of a connected data connection,
  *   then the packet data registration of the service state, then the serving cell's
  *   technology. LTE with an NR leg (5G NSA) is NR; see the note at [build].
  * - Cell values come from the serving (primary) cell of the data SIM's cell list. The
  *   NR values come from an NR primary cell (SA) or the NR secondary cell (NSA).
- *   cell_info_age_ms is the age of that cell's own timestamp. A cell set older than the
- *   schema allows (1 hour) is not used.
+ * - Age limits ([RadioSamplerConfig]): a cell set older than maxCellSetAgeMs and
+ *   signal listener values older than maxSignalAgeMs are not used. A cell's time is its
+ *   own timestamp; without one, or with one later than the set's arrival (a vendor
+ *   clock other than the monotonic one), the arrival time of the set stands in.
  * - Signal values come per group (LTE, NR) from one source, whichever was measured
  *   later: the serving cell entry or the signal strength listener. With the screen off
  *   Android slows signal reports, while a cell info request makes the modem measure.
+ * - cell_info_age_ms is the age of the oldest measurement behind the radio values in
+ *   the reading: the serving cell (its identity is always sent with it), the NR cell
+ *   and the listener values, whichever of them were used. So a fresh LTE cell never
+ *   hides an older NR value from the listener.
  * - Every value outside the schema bounds is dropped ([RadioBounds]).
  */
 object RadioReadingBuilder {
 
-    fun build(cells: CellSet?, listeners: ListenerState, transport: Transport, nowMs: Long): RadioReading? {
-        val usable = cells?.takeIf { set -> ageOf(set, nowMs)?.let { it in RadioBounds.CELL_INFO_AGE_MS } ?: true }
-        val list = usable?.cells.orEmpty()
-        val primary = pickPrimary(list)
-        val nrCell = primary?.takeIf { it.rat == CellRat.NR }
-            ?: list.firstOrNull { it.rat == CellRat.NR && it.role == CellRole.SECONDARY }
-
+    fun build(
+        cells: CellSet?,
+        listeners: ListenerState,
+        transport: Transport,
+        nowMs: Long,
+        limits: RadioSamplerConfig = RadioSamplerConfig(),
+    ): RadioReading? {
+        val usable = cells?.takeIf { ageMs(setStamp(it), nowMs) <= limits.maxCellSetAgeMs }
         val service = listeners.service
         val data = listeners.data
-        if (service == null && data == null && primary == null) return null
-        val inService = service?.inService ?: (primary != null || data?.state == DataState.CONNECTED)
+        val anyPrimary = usable?.let { pickPrimary(it.cells) }
+        if (service == null && data == null && anyPrimary == null) return null
+        val inService = service?.inService ?: (anyPrimary != null || data?.state == DataState.CONNECTED)
+
+        // Out of service nothing measured is sent; the cell set may be from before a tunnel.
+        val inUse = usable?.takeIf { inService }
+        val list = inUse?.cells.orEmpty()
+        val primary = anyPrimary?.takeIf { inService }
+        val nrCell = primary?.takeIf { it.rat == CellRat.NR }
+            ?: list.firstOrNull { it.rat == CellRat.NR && it.role == CellRole.SECONDARY }
+        val signal = listeners.signal?.takeIf { inService && ageMs(it.measuredAtMs, nowMs) <= limits.maxSignalAgeMs }
 
         val baseRat = when {
             !inService -> Rat.NONE
@@ -55,43 +73,48 @@ object RadioReadingBuilder {
         val nrUp = nrCell != null || listeners.display?.override in NR_OVERRIDES
         val rat = if (baseRat == Rat.LTE && nrUp) Rat.NR else baseRat
 
-        val signal = listeners.signal
+        val primaryStamp = if (primary != null && inUse != null) stampOf(primary, inUse) else null
+        val nrStamp = if (nrCell != null && inUse != null) stampOf(nrCell, inUse) else null
         val lteContext = primary?.rat == CellRat.LTE || (primary == null && baseRat == Rat.LTE)
-        val lte = if (lteContext) lteGroup(primary?.takeIf { it.rat == CellRat.LTE }, signal) else null
-        val nrContext = rat == Rat.NR
-        val nr = if (nrContext) nrGroup(nrCell, signal) else null
-        val legacyRssi = if (primary != null && primary.rat !in MODERN) {
-            newer(primary.rssi, primary.timestampMs, signal?.legacyRssi, signal?.measuredAtMs)
+        val lte = if (lteContext) lteGroup(primary?.takeIf { it.rat == CellRat.LTE }, primaryStamp, signal) else null
+        val nr = if (rat == Rat.NR) nrGroup(nrCell, nrStamp, signal) else null
+        val legacy = if (primary != null && primary.rat !in MODERN) {
+            choose(
+                sourced(primary.rssi?.let { Group(rssi = it) }, primaryStamp),
+                sourced(signal?.legacyRssi?.let { Group(rssi = it) }, signal?.measuredAtMs),
+            )
         } else {
             null
         }
 
-        val ageMs = primary?.timestampMs?.let { (nowMs - it).coerceAtLeast(0) }
-        val timingAdvance = if (primary?.rat == CellRat.NR) primary.timingAdvance else lte?.timingAdvance
+        val oldest = listOfNotNull(primaryStamp, lte?.stampMs, nr?.stampMs, legacy?.stampMs).minOrNull()
+        val timingAdvance = if (primary?.rat == CellRat.NR) primary.timingAdvance else lte?.group?.timingAdvance
         return RadioReading(
             rat = rat,
             inService = inService,
             dataState = data?.state ?: DataState.UNKNOWN,
             transport = transport,
             displayOverride = listeners.display?.override,
-            rsrp = lte?.rsrp.within(RadioBounds.RSRP),
-            rsrq = lte?.rsrq.within(RadioBounds.RSRQ),
-            rssi = (lte?.rssi ?: legacyRssi).within(RadioBounds.RSSI),
-            sinr = lte?.sinr.within(RadioBounds.SINR),
-            cqi = lte?.cqi.within(RadioBounds.CQI),
+            rsrp = lte?.group?.rsrp.within(RadioBounds.RSRP),
+            rsrq = lte?.group?.rsrq.within(RadioBounds.RSRQ),
+            rssi = (lte?.group?.rssi ?: legacy?.group?.rssi).within(RadioBounds.RSSI),
+            sinr = lte?.group?.sinr.within(RadioBounds.SINR),
+            cqi = lte?.group?.cqi.within(RadioBounds.CQI),
             timingAdvance = timingAdvance.within(RadioBounds.TIMING_ADVANCE),
-            nrSsRsrp = nr?.rsrp.within(RadioBounds.RSRP),
-            nrSsRsrq = nr?.rsrq.within(RadioBounds.RSRQ),
-            nrSsSinr = nr?.sinr.within(RadioBounds.SINR),
+            nrSsRsrp = nr?.group?.rsrp.within(RadioBounds.RSRP),
+            nrSsRsrq = nr?.group?.rsrq.within(RadioBounds.RSRQ),
+            nrSsSinr = nr?.group?.sinr.within(RadioBounds.SINR),
             pci = primary?.pci.within(RadioBounds.PCI),
             tac = primary?.tac.within(RadioBounds.TAC),
             arfcn = primary?.arfcn.within(RadioBounds.ARFCN),
             band = primary?.band.within(RadioBounds.BAND),
             bandwidthKhz = (primary?.bandwidthKhz ?: service?.primaryBandwidthKhz?.takeIf { primary != null })
                 .within(RadioBounds.BANDWIDTH_KHZ),
-            neighbourCount = usable?.let { set -> set.cells.count { it.role == CellRole.NEIGHBOUR } }
+            // An empty list (location off, vendor gaps) says nothing about neighbours.
+            neighbourCount = list.takeIf { it.isNotEmpty() }
+                ?.count { it.role == CellRole.NEIGHBOUR }
                 ?.coerceAtMost(RadioBounds.NEIGHBOUR_COUNT.last),
-            cellInfoAgeMs = ageMs.within(RadioBounds.CELL_INFO_AGE_MS)?.toInt(),
+            cellInfoAgeMs = oldest?.let { ageMs(it, nowMs) }.within(RadioBounds.CELL_INFO_AGE_MS)?.toInt(),
             cellId = primary?.cellId.within(RadioBounds.CELL_ID),
         )
     }
@@ -99,10 +122,19 @@ object RadioReadingBuilder {
     private val MODERN = setOf(CellRat.LTE, CellRat.NR)
     private val NR_OVERRIDES = setOf(DisplayOverride.NR_NSA, DisplayOverride.NR_ADVANCED)
 
-    /** Age of a cell set: its serving cell's timestamp, else its newest cell's. */
-    private fun ageOf(set: CellSet, nowMs: Long): Long? {
-        val stamp = pickPrimary(set.cells)?.timestampMs ?: set.cells.mapNotNull { it.timestampMs }.maxOrNull()
-        return stamp?.let { (nowMs - it).coerceAtLeast(0) }
+    private fun ageMs(stampMs: Long, nowMs: Long): Long = (nowMs - stampMs).coerceAtLeast(0)
+
+    /**
+     * When a cell was measured: its own timestamp, unless it is missing or later than the
+     * set's arrival (then it is on another clock); in both cases the arrival time.
+     */
+    private fun stampOf(cell: CellSnapshot, set: CellSet): Long =
+        cell.timestampMs?.takeIf { it <= set.receivedAtMs } ?: set.receivedAtMs
+
+    /** Time of a cell set: its serving cell's, else its newest cell's, else its arrival. */
+    private fun setStamp(set: CellSet): Long {
+        val primary = pickPrimary(set.cells)
+        return primary?.let { stampOf(it, set) } ?: set.cells.maxOfOrNull { stampOf(it, set) } ?: set.receivedAtMs
     }
 
     /** The serving cell; LTE or NR first when a vendor lists more than one. */
@@ -129,38 +161,39 @@ object RadioReadingBuilder {
         val isEmpty: Boolean get() = rsrp == null && rsrq == null && rssi == null && sinr == null
     }
 
-    private fun lteGroup(cell: CellSnapshot?, signal: SignalSnapshot?): Group? {
-        val fromCell = cell?.let { Group(it.rsrp, it.rsrq, it.rssi, it.sinr, it.cqi, it.timingAdvance) }
-        val fromSignal = signal?.takeIf { it.hasLte }?.let {
-            Group(it.lteRsrp, it.lteRsrq, it.lteRssi, it.lteSinr, it.lteCqi, it.lteTimingAdvance)
-        }
-        return choose(fromCell, cell?.timestampMs, fromSignal, signal?.measuredAtMs)
-    }
+    /** A group of values and when they were measured. */
+    private data class Sourced(val group: Group, val stampMs: Long)
 
-    private fun nrGroup(cell: CellSnapshot?, signal: SignalSnapshot?): Group? {
-        val fromCell = cell?.let { Group(rsrp = it.ssRsrp, rsrq = it.ssRsrq, sinr = it.ssSinr) }
-        val fromSignal = signal?.takeIf { it.hasNr }?.let {
-            Group(rsrp = it.nrSsRsrp, rsrq = it.nrSsRsrq, sinr = it.nrSsSinr)
-        }
-        return choose(fromCell, cell?.timestampMs, fromSignal, signal?.measuredAtMs)
-    }
+    private fun sourced(group: Group?, stampMs: Long?): Sourced? =
+        if (group != null && stampMs != null) Sourced(group, stampMs) else null
 
-    /** The later measured non-empty group; the cell wins a tie or a missing time. */
-    private fun choose(cell: Group?, cellMs: Long?, signal: Group?, signalMs: Long?): Group? {
-        val c = cell?.takeUnless { it.isEmpty }
-        val s = signal?.takeUnless { it.isEmpty }
+    private fun lteGroup(cell: CellSnapshot?, cellStamp: Long?, signal: SignalSnapshot?): Sourced? = choose(
+        sourced(cell?.let { Group(it.rsrp, it.rsrq, it.rssi, it.sinr, it.cqi, it.timingAdvance) }, cellStamp),
+        sourced(
+            signal?.takeIf { it.hasLte }?.let {
+                Group(it.lteRsrp, it.lteRsrq, it.lteRssi, it.lteSinr, it.lteCqi, it.lteTimingAdvance)
+            },
+            signal?.measuredAtMs,
+        ),
+    )
+
+    private fun nrGroup(cell: CellSnapshot?, cellStamp: Long?, signal: SignalSnapshot?): Sourced? = choose(
+        sourced(cell?.let { Group(rsrp = it.ssRsrp, rsrq = it.ssRsrq, sinr = it.ssSinr) }, cellStamp),
+        sourced(
+            signal?.takeIf { it.hasNr }?.let { Group(rsrp = it.nrSsRsrp, rsrq = it.nrSsRsrq, sinr = it.nrSsSinr) },
+            signal?.measuredAtMs,
+        ),
+    )
+
+    /** The later measured non-empty group; the cell wins a tie. */
+    private fun choose(cell: Sourced?, signal: Sourced?): Sourced? {
+        val c = cell?.takeUnless { it.group.isEmpty }
+        val s = signal?.takeUnless { it.group.isEmpty }
         return when {
             c == null -> s
             s == null -> c
-            cellMs != null && signalMs != null && signalMs > cellMs -> s
+            s.stampMs > c.stampMs -> s
             else -> c
         }
-    }
-
-    private fun newer(cellValue: Int?, cellMs: Long?, signalValue: Int?, signalMs: Long?): Int? = when {
-        cellValue == null -> signalValue
-        signalValue == null -> cellValue
-        cellMs != null && signalMs != null && signalMs > cellMs -> signalValue
-        else -> cellValue
     }
 }

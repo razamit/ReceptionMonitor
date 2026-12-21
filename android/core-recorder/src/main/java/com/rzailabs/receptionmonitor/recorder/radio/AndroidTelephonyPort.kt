@@ -8,6 +8,7 @@ import android.os.Build
 import android.telephony.CellInfo
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
+import android.util.Log
 import com.rzailabs.receptionmonitor.model.Transport
 import com.rzailabs.receptionmonitor.recorder.clock.RecorderClock
 import cz.mroczis.netmonster.core.telephony.mapper.CellInfoMapper
@@ -17,8 +18,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * [TelephonyPort] on a real phone. Uses only calls that need no READ_PHONE_STATE (plan
- * section 3): the data SIM from SubscriptionManager.getDefaultDataSubscriptionId, a
- * TelephonyManager bound to that SIM, cell info from requestCellInfoUpdate on that SIM
+ * section 3): the data SIM from SubscriptionManager (the active data SIM, else the
+ * default one; see [dataSubscriptionId]), a TelephonyManager bound to that SIM, cell info from requestCellInfoUpdate on that SIM
  * with NetMonster Core's validating mapper, the SIM count from
  * getSimState per slot, and the default network from ConnectivityManager
  * (ACCESS_NETWORK_STATE, a normal permission).
@@ -39,9 +40,22 @@ class AndroidTelephonyPort(
         Thread(r, "radio-listeners").apply { isDaemon = true }
     }.apply { allowCoreThreadTimeOut(true) }
 
+    /**
+     * The SIM that carries data right now. On Android 11 and up that is
+     * getActiveDataSubscriptionId (no permission needed): with automatic data switching
+     * on a dual SIM phone, data can move to the other SIM while the default data SIM
+     * stays, and radio values must describe the SIM the probes run on. Else, or when it
+     * is invalid, the default data SIM. Decision 20.
+     */
     override fun dataSubscriptionId(): Int {
-        val id = SubscriptionManager.getDefaultDataSubscriptionId()
-        return if (id == SubscriptionManager.INVALID_SUBSCRIPTION_ID) TelephonyPort.DEFAULT_SUBSCRIPTION else id
+        val active = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            attempt { SubscriptionManager.getActiveDataSubscriptionId() }
+        } else {
+            null
+        }
+        val id = active?.takeIf { SubscriptionManager.isValidSubscriptionId(it) }
+            ?: SubscriptionManager.getDefaultDataSubscriptionId()
+        return if (SubscriptionManager.isValidSubscriptionId(id)) id else TelephonyPort.DEFAULT_SUBSCRIPTION
     }
 
     override fun networkIdentity(subId: Int): NetworkIdentityRaw {
@@ -87,15 +101,16 @@ class AndroidTelephonyPort(
         })
     }
 
-    override fun listen(subId: Int, sink: TelephonyEventSink): AutoCloseable {
-        val tm = forSub(subId) ?: return AutoCloseable {}
-        return try {
-            TelephonyListenerRegistration.register(tm, listenerThread, clock, sink)
-        } catch (_: SecurityException) {
-            AutoCloseable {}
-        } catch (_: IllegalStateException) {
-            AutoCloseable {}
+    override fun listen(subId: Int, sink: TelephonyEventSink, kinds: Set<ListenerKind>): ListenerRegistration {
+        val tm = forSub(subId)
+        val registration = if (tm == null) {
+            ListenerRegistration(kinds.associateWith { "NO_TELEPHONY" }) {}
+        } else {
+            TelephonyListenerRegistration.register(tm, listenerThread, clock, sink, kinds)
         }
+        // Device check 8 greps logcat for this line.
+        registration.refused.forEach { (kind, reason) -> Log.w(TAG, "listener $kind refused: $reason") }
+        return registration
     }
 
     @SuppressLint("MissingPermission") // ACCESS_NETWORK_STATE is in the manifest.
@@ -111,6 +126,10 @@ class AndroidTelephonyPort(
 
     override fun close() {
         listenerThread.shutdown()
+    }
+
+    private companion object {
+        const val TAG = "RadioSampler"
     }
 
     private fun forSub(subId: Int): TelephonyManager? =

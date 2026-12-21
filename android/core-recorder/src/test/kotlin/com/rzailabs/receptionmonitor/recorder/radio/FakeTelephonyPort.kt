@@ -22,8 +22,10 @@ class FakeTelephonyPort : TelephonyPort {
     val requestSubs = CopyOnWriteArrayList<Int>()
     val pending = CopyOnWriteArrayList<(CellResult) -> Unit>()
     val registrations = CopyOnWriteArrayList<Registration>()
+    /** Listener kinds the fake platform refuses, as a vendor might. */
+    val refuse: MutableSet<ListenerKind> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
-    class Registration(val subId: Int, val sink: TelephonyEventSink) {
+    class Registration(val subId: Int, val sink: TelephonyEventSink, val kinds: Set<ListenerKind>) {
         @Volatile var closed = false
     }
 
@@ -44,10 +46,11 @@ class FakeTelephonyPort : TelephonyPort {
         if (answer != null) onResult(answer) else pending += onResult
     }
 
-    override fun listen(subId: Int, sink: TelephonyEventSink): AutoCloseable {
-        val registration = Registration(subId, sink)
+    override fun listen(subId: Int, sink: TelephonyEventSink, kinds: Set<ListenerKind>): ListenerRegistration {
+        val refused = kinds.filter { it in refuse }.associateWith { "SecurityException" }
+        val registration = Registration(subId, sink, kinds - refused.keys)
         registrations += registration
-        return AutoCloseable { registration.closed = true }
+        return ListenerRegistration(refused) { registration.closed = true }
     }
 
     override fun defaultTransport(): Transport = transport

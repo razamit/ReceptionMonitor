@@ -88,6 +88,15 @@ class AndroidTelephonyPortTest {
     }
 
     @Test
+    fun theActiveDataSimWinsOverTheDefaultOne() {
+        // Automatic data switching: data runs on SIM 9 while the default data SIM stays 7.
+        ShadowSubscriptionManager.setActiveDataSubscriptionId(9)
+        assertEquals(9, port.dataSubscriptionId())
+        ShadowSubscriptionManager.setActiveDataSubscriptionId(SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+        assertEquals("invalid active id: the default", SUB, port.dataSubscriptionId())
+    }
+
+    @Test
     fun identityReadsTheDataSimAndCountsReadySims() {
         shadowOf(subTm).apply {
             setNetworkOperator("42502")
@@ -190,21 +199,20 @@ class AndroidTelephonyPortTest {
     fun listenersDeliverMappedValuesAndUnregister() {
         val received = Sink()
         val registration = port.listen(SUB, received)
-        val callback = shadowOf(subTm).lastTelephonyCallback as TelephonyCallback
-        assertTrue(callback is TelephonyCallback.SignalStrengthsListener)
-        assertTrue(callback is TelephonyCallback.ServiceStateListener)
-        assertTrue(callback is TelephonyCallback.DataConnectionStateListener)
-        assertTrue(callback is TelephonyCallback.DisplayInfoListener)
-        assertTrue("no listener that needs READ_PHONE_STATE", callback !is TelephonyCallback.CellInfoListener)
+        assertTrue(registration.refused.isEmpty())
+        val last = shadowOf(subTm).lastTelephonyCallback as TelephonyCallback
+        assertTrue("each listener on its own callback", last is TelephonyCallback.DisplayInfoListener)
+        assertTrue(last !is TelephonyCallback.SignalStrengthsListener)
+        assertTrue("no listener that needs READ_PHONE_STATE", last !is TelephonyCallback.CellInfoListener)
 
-        (callback as TelephonyCallback.DataConnectionStateListener)
-            .onDataConnectionStateChanged(TelephonyManager.DATA_CONNECTED, TelephonyManager.NETWORK_TYPE_NR)
-        (callback as TelephonyCallback.DisplayInfoListener).onDisplayInfoChanged(
+        // The shadow's notifications reach every callback registered on the data SIM's
+        // manager. It sends no data connection events; see dataListenerMapsStateAndType.
+        shadowOf(subTm).setTelephonyDisplayInfo(
             ShadowTelephonyManager.createTelephonyDisplayInfo(
                 TelephonyManager.NETWORK_TYPE_LTE, TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA,
-            ) as TelephonyDisplayInfo,
+            ),
         )
-        (callback as TelephonyCallback.SignalStrengthsListener).onSignalStrengthsChanged(
+        shadowOf(subTm).setSignalStrength(
             SignalStrengthBuilder.newBuilder().setCellSignalStrengths(
                 listOf(
                     CellSignalStrengthLteBuilder.newBuilder().setRsrp(-101).setRsrq(-12).setRssnr(6)
@@ -213,35 +221,68 @@ class AndroidTelephonyPortTest {
                 ),
             ).build(),
         )
-        (callback as TelephonyCallback.ServiceStateListener).onServiceStateChanged(dataOnlyLte())
-        assertTrue(received.latch.await(5, TimeUnit.SECONDS))
+        shadowOf(subTm).setServiceState(dataOnlyLte())
+        // Delivery runs on the port's listener thread, after any values sent at registration.
+        waitUntil({ "data ${received.data} display ${received.display} signal ${received.signal} service ${received.service}" }) {
+            received.display.isNotEmpty() &&
+                received.signal.any { it.lteRsrp == -101 } && received.service.any { it.inService }
+        }
 
-        assertEquals(DataConnectionSnapshot(DataState.CONNECTED, Rat.NR, clock.elapsed), received.data.last())
         assertEquals(DisplayOverride.NR_NSA, received.display.last().override)
-        val signal = received.signal.last()
+        val signal = received.signal.last { it.lteRsrp == -101 }
         assertEquals(-101, signal.lteRsrp)
         assertEquals(-12, signal.lteRsrq)
         assertEquals(6, signal.lteSinr)
         assertNull("UNAVAILABLE is null", signal.lteRssi)
         assertEquals(-95, signal.nrSsRsrp)
-        val service = received.service.last()
+        val service = received.service.last { it.inService }
         assertTrue("data registration alone counts as in service", service.inService)
         assertEquals(Rat.LTE, service.dataRat)
         assertEquals(15_000, service.primaryBandwidthKhz)
 
-        // Registered on the data SIM's manager: the shadow's own notification reaches the sink.
-        val strength = SignalStrengthBuilder.newBuilder().setCellSignalStrengths(
-            listOf(CellSignalStrengthLteBuilder.newBuilder().setRsrp(-88).build()),
-        ).build()
-        shadowOf(subTm).setSignalStrength(strength)
-        assertEquals(-88, received.signal.last().lteRsrp)
         registration.close()
+        val before = listOf(received.signal.size, received.service.size, received.display.size)
         shadowOf(subTm).setSignalStrength(
             SignalStrengthBuilder.newBuilder().setCellSignalStrengths(
                 listOf(CellSignalStrengthLteBuilder.newBuilder().setRsrp(-77).build()),
             ).build(),
         )
-        assertEquals("unregistered", -88, received.signal.last().lteRsrp)
+        shadowOf(subTm).setServiceState(dataOnlyLte())
+        shadowOf(subTm).setTelephonyDisplayInfo(
+            ShadowTelephonyManager.createTelephonyDisplayInfo(
+                TelephonyManager.NETWORK_TYPE_LTE, TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NONE,
+            ),
+        )
+        Thread.sleep(200)
+        val after = listOf(received.signal.size, received.service.size, received.display.size)
+        assertEquals("unregistered", before, after)
+    }
+
+    @Test
+    fun dataListenerMapsStateAndType() {
+        val received = Sink()
+        port.listen(SUB, received, setOf(ListenerKind.DATA))
+        val data = shadowOf(subTm).lastTelephonyCallback as TelephonyCallback
+        assertTrue(data is TelephonyCallback.DataConnectionStateListener)
+        assertTrue(data !is TelephonyCallback.SignalStrengthsListener)
+        (data as TelephonyCallback.DataConnectionStateListener)
+            .onDataConnectionStateChanged(TelephonyManager.DATA_CONNECTED, TelephonyManager.NETWORK_TYPE_NR)
+        assertEquals(DataConnectionSnapshot(DataState.CONNECTED, Rat.NR, clock.elapsed), received.data.single())
+    }
+
+    @Test
+    fun onlyTheAskedListenersAreRegistered() {
+        val received = Sink()
+        port.listen(SUB, received, setOf(ListenerKind.DISPLAY))
+        val only = shadowOf(subTm).lastTelephonyCallback
+        assertTrue(only is TelephonyCallback.DisplayInfoListener)
+        shadowOf(subTm).setSignalStrength(
+            SignalStrengthBuilder.newBuilder().setCellSignalStrengths(
+                listOf(CellSignalStrengthLteBuilder.newBuilder().setRsrp(-77).build()),
+            ).build(),
+        )
+        Thread.sleep(200)
+        assertTrue(received.signal.isEmpty())
     }
 
     @Test
@@ -286,6 +327,14 @@ class AndroidTelephonyPortTest {
             PlatformTelephonyMapper.displayOverride(TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA_MMWAVE),
         )
         assertNull(PlatformTelephonyMapper.displayOverride(99))
+    }
+
+    private fun waitUntil(state: () -> String = { "" }, condition: () -> Boolean) {
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (!condition()) {
+            assertTrue("timed out: ${state()}", System.nanoTime() < end)
+            Thread.sleep(10)
+        }
     }
 
     private fun dataOnlyLte(): ServiceState {

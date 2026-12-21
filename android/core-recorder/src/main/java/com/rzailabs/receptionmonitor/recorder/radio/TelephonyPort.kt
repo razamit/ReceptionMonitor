@@ -22,11 +22,16 @@ interface TelephonyPort {
     fun requestCellInfo(subId: Int, onResult: (CellResult) -> Unit)
 
     /**
-     * Registers the signal strength, service state, data connection and display info
-     * listeners for [subId]. The platform sends the current values right after. Close the
-     * result to unregister. Listeners the platform refuses are left out.
+     * Registers the listeners of [kinds] for [subId], each on its own, so a refusal costs
+     * only that listener. The platform sends the current values right after. Close the
+     * result to unregister. Refused listeners are named in [ListenerRegistration.refused]
+     * so the caller can count them and try again later. Never throws.
      */
-    fun listen(subId: Int, sink: TelephonyEventSink): AutoCloseable
+    fun listen(
+        subId: Int,
+        sink: TelephonyEventSink,
+        kinds: Set<ListenerKind> = ListenerKind.entries.toSet(),
+    ): ListenerRegistration
 
     /** The phone's default network right now. */
     fun defaultTransport(): Transport
@@ -34,5 +39,39 @@ interface TelephonyPort {
     companion object {
         /** SubscriptionManager.DEFAULT_SUBSCRIPTION_ID. */
         const val DEFAULT_SUBSCRIPTION = Int.MAX_VALUE
+    }
+}
+
+/** The listeners the sampler registers. */
+enum class ListenerKind { SIGNAL, SERVICE, DATA, DISPLAY }
+
+/** What [TelephonyPort.listen] registered. Close it to unregister those listeners. */
+class ListenerRegistration(
+    /** Listeners the platform refused, with the reason (usually the exception class). */
+    val refused: Map<ListenerKind, String>,
+    private val unregister: () -> Unit,
+) : AutoCloseable {
+    override fun close() = unregister()
+
+    companion object {
+        /**
+         * Registers each kind through [register] and collects what it returns. A kind whose
+         * [register] throws is refused with the exception's class name; the others go on.
+         * [register] returns null for a kind this Android version does not have.
+         */
+        fun each(kinds: Set<ListenerKind>, register: (ListenerKind) -> AutoCloseable?): ListenerRegistration {
+            val closers = ArrayList<AutoCloseable>()
+            val refused = LinkedHashMap<ListenerKind, String>()
+            for (kind in kinds) {
+                try {
+                    register(kind)?.let(closers::add)
+                } catch (e: RuntimeException) {
+                    refused[kind] = e.javaClass.simpleName
+                }
+            }
+            return ListenerRegistration(refused) {
+                closers.forEach { closer -> runCatching { closer.close() } }
+            }
+        }
     }
 }
