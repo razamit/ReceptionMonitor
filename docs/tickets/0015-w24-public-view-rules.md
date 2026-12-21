@@ -33,3 +33,9 @@ list and each base table it reads to the lineage allowlist in test 03, with a re
 the columns its filter reads. Decide how a model folded into its maker is stored (a
 value such as `samsung (other)` under the floor, or always 20 or more) and adjust
 `field_stats_named_value_floor` with a test.
+
+## Added by the W05 re-check (2026-12-22), finding 14
+A whole-row reference such as `to_jsonb(g)` passes the lineage check in
+supabase/tests/03 (mutation N01 missed). Harmless on geometry today, but once W24
+allowlists ride tables it would publish `secret_hash`, `lat`, `lon`. W24 must make the
+lineage check reject whole-row references in `api` views, with a test.

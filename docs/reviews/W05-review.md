@@ -154,3 +154,38 @@ Mutations, suite run after each, all reverted, then `supabase db reset`:
 | M20 drop the lat bound | caught: 04 #23 |
 
 11 caught, 9 missed.
+
+## Re-check
+
+Fix diff only: `git diff 90b10b4^1 90b10b4 -- supabase .github docs/DECISIONS.md`
+(decision 22). Run on the local stack, started with the CI job's command; suite
+131 of 131 before and after, stack stopped.
+
+| Finding | State | Evidence |
+|---|---|---|
+| 1 blocker, `public` outside the lockdown | fixed | A view and a definer function made in `public` with no grant: the anon key got 401 `permission denied` on both. M07, M08, M19 now fail the suite (05 #1, #3, #4, #9, #11) |
+| 2 name denylist | fixed | M06 fails 03 #3, #4, #6. A helper view in `app` between the api view and `samples` fails 03 #6. One gap left, below |
+| 3 home for W06's RPCs | fixed | Schema `rpc`, decision 22. A probe RPC over REST: anon 401, authenticated 403, service key 200 running as postgres; a table through profile `rpc` 404, profile `app` 406. A SECURITY INVOKER function in `rpc` fails 05 #11, #14; USAGE on `rpc` for anon fails 05 #8 |
+| 4 attestation token | fixed | `rides_attestation_token_open_only`; the right old check (`rides_check1`) was dropped. Removing the new one fails 04 #29 |
+| 5 exact upload time | fixed | `open_until` and `expires_at` on the hour; removing the stub check fails 04 #32 to #34 |
+| 6 CI and empty database | fixed, CI run not seen | The job exists; its start command works here and leaves no `/pg` route (500 with no key). Fixture IDs are random and counts relative. The run on GitHub itself was not observed |
+| 7 smaller suite gaps | fixed | M03, M04, M12, M14, M17 all fail the suite now |
+| 8 plan rules in the schema | fixed | 5 decimals, value length, the 20 ride floor. The tombstone rule went to ticket 0016 for W06, as proposed |
+
+All 9 mutations missed in the first round are caught. 8 new mutations against the
+fix: 7 caught, 1 missed.
+
+New blocker from the fix: none. The `rpc` pattern held under every attack tried.
+
+One new should-fix, for ticket 0015 (W24), not a blocker today:
+
+14. **Whole-row references pass the lineage check.**
+    `supabase/tests/03_exporter_and_public_views.test.sql` (the `view_reads` view).
+    `pg_depend` records a whole-row reference as the table only, with no column.
+    Mutation N01 replaced `counts` in `api.geom_versions_public` with `to_jsonb(g)`,
+    same name and type: the view then published `params` and `file_sha256` and the
+    suite passed. Harmless on geometry. Once W24 puts `app.rides` or `app.samples` on
+    the allowed-tables list, the same edit would publish `secret_hash`, `lat` and
+    `lon`. Fix in W24: seed sentinel values (a unique lat, cell ID, secret hash) and
+    assert that no `api` view's full row text contains them, and refuse a view whose
+    definition has a whole-row reference to an `app` table.
