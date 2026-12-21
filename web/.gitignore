@@ -1,0 +1,5 @@
+# Fixture output and copied geometry: regenerate with npm run fixtures.
+public/data/
+.astro/
+test-results/
+playwright-report/

@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:receptionmonitor:public:v1:segment_stats",
+  "title": "segment_stats/<period>/<trust>.json: per segment, network group, radio class and platform",
+  "description": "Each metric value is over rides: n rides measured it, p50/p10/p90 of the ride medians. One ride counts once per segment. Rows with no ride are omitted. rat_class all is every sample of the ride on the segment.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format_version": {
+      "const": 1
+    },
+    "fake": {
+      "type": "boolean",
+      "description": "True for generated sample data. The site shows a banner."
+    },
+    "notice": {
+      "type": "string"
+    },
+    "geom_version": {
+      "type": "string"
+    },
+    "period": {
+      "$ref": "urn:receptionmonitor:public:v1:common#/$defs/period"
+    },
+    "trust": {
+      "$ref": "urn:receptionmonitor:public:v1:common#/$defs/trust_filter"
+    },
+    "columns": {
+      "const": [
+        "segment_id",
+        "network_group",
+        "rat_class",
+        "platform",
+        "rides",
+        "rsrp_n",
+        "rsrp_p50",
+        "rsrp_p10",
+        "rsrp_p90",
+        "latency_ms_n",
+        "latency_ms_p50",
+        "latency_ms_p10",
+        "latency_ms_p90",
+        "down_kbps_n",
+        "down_kbps_p50",
+        "down_kbps_p10",
+        "down_kbps_p90",
+        "up_kbps_n",
+        "up_kbps_p50",
+        "up_kbps_p10",
+        "up_kbps_p90",
+        "connected_share_n",
+        "connected_share_p50",
+        "connected_share_p10",
+        "connected_share_p90"
+      ]
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 25,
+        "maxItems": 25,
+        "prefixItems": [
+          {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+-\\d+$"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/network_group"
+          },
+          {
+            "enum": [
+              "all",
+              "5G",
+              "4G",
+              "3G",
+              "2G",
+              "none"
+            ]
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/platform_filter"
+          },
+          {
+            "type": "integer",
+            "minimum": 1
+          },
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "format_version",
+    "fake",
+    "geom_version",
+    "period",
+    "trust",
+    "columns",
+    "rows"
+  ]
+}

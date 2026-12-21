@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:receptionmonitor:public:v1:rides_index",
+  "title": "rides/index.json: released rides",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format_version": {
+      "const": 1
+    },
+    "fake": {
+      "type": "boolean",
+      "description": "True for generated sample data. The site shows a banner."
+    },
+    "notice": {
+      "type": "string"
+    },
+    "rides": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:receptionmonitor:public:v1:ride#/$defs/public_ride"
+      }
+    }
+  },
+  "required": [
+    "format_version",
+    "fake",
+    "rides"
+  ]
+}

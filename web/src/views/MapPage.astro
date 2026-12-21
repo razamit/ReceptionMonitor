@@ -1,0 +1,16 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PageHeading from './PageHeading.astro';
+import MapIsland from '../components/map/MapIsland.tsx';
+import { t } from '../i18n/index.ts';
+import { dataBase } from '../lib/data/client.ts';
+import type { Lang } from '../lib/data/types.ts';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const s = t(lang);
+---
+<Layout lang={lang} path="/" title={s.map.title} section="map" wide>
+  <PageHeading title={s.map.title} intro={s.map.intro} />
+  <MapIsland client:load lang={lang} base={dataBase()} />
+</Layout>
