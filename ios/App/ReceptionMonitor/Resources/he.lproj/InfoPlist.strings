@@ -1,0 +1,2 @@
+/* Location purpose string (draft, W22 and W31 finalise it). */
+"NSLocationWhenInUseUsageDescription" = "ReceptionMonitor מתעדת באיזה מקום על מסילת הרכבת נלקחה כל מדידת קליטה, מהלחיצה על התחלת נסיעה ועד עצירה. נקודות רחוקות מהמסילה נמחקות בטלפון לפני ההעלאה.";
