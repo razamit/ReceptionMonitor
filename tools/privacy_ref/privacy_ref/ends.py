@@ -64,13 +64,16 @@ def f7(leg, infos, bundle, p, end, taken_until, n_ticks, hits):
     if mode is None:
         hits.add("F7-time")
         return None
-    hits.add("F7+")
     ext = {}
     for k in stretch:
         tau = abs(infos[k].t_ms - infos[F].t_ms) / 1000.0
         if tau <= D:
             s = min(v * tau, dist - (a / 2) * (D - tau) ** 2)
             ext[k] = along(pieces, min(max(s, 0.0), dist), pos)
+    if not ext:
+        hits.add("F7-time")
+        return None
+    hits.add("F7+")
     return {"station": station.id, "mode": mode, "ticks": ext}
 
 
@@ -92,7 +95,9 @@ def positions(leg, infos, hits):
         if ext:
             for k, pos in ext["ticks"].items():
                 out[k] = (pos, "extrapolated")
-    if any(k not in out for k in range(leg.first, leg.last + 1)):
+    edges = [leg.fixes[0] - 1, leg.fixes[-1] + 1]
+    if any(k not in out for k in range(leg.first, leg.last + 1)) or any(
+            0 <= k < len(infos) and infos[k].cls == "none" and k not in out for k in edges):
         hits.add("F8-drop")
     return out
 

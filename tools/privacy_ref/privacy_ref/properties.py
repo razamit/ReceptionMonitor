@@ -31,11 +31,13 @@ def protected_window(rec, bundle, params, result):
 
 
 def _far_point(bundle, lat, lon, acc):
-    """A point well off every track (more than 100 m + acc + 50 m away)."""
+    """A point F2 classes off: more than 100 m + acc + 50 m from every track, and its
+    nearest track not inside a tunnel."""
     kx, _ = scales(lat)
     for dist in (3000, -3000, 6000, -6000, 12000, -12000, 25000, -25000):
         test_lon = lon + dist / kx
-        if bundle.nearest(lat, test_lon)[0] > 100 + acc + 50:
+        d, line, m = bundle.nearest(lat, test_lon)
+        if d > 100 + acc + 50 and not bundle.by_id[line].tunnel_interior(m, 150):
             return lat, test_lon
     raise RuntimeError("no far point")
 

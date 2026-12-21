@@ -234,7 +234,8 @@ time order. Shown for the arrival; the departure is the mirror image.
 6. **Profile**: a stretch tick at `tau = t - t(F)` seconds with `tau <= D` is an
    extension tick at distance `s(tau) = clamp(min(v * tau, dist - (a/2) * (D - tau)^2),
    0, dist)` along the path from F (cruise at v, then brake at a to a stop at the
-   station). Stretch ticks after D are not part of the leg.
+   station). Stretch ticks after D are not part of the leg. When no stretch tick has
+   `tau <= D`, F7 does not apply.
 
 When F7 applies, the station counts as touched (F6) even if no extension tick lands in
 its zone.
@@ -264,6 +265,10 @@ pipeline ends both at the midpoint between their platform ranges, so they meet a
 point and each is shorter than platform plus 300 m. In geometry 2026-12-20.1 this applies
 to Haifa HaMifratz Central (coast line) and HaMifratz Central on the Emek line, which
 meet at coast km 26.060. The filter needs no special case: it uses `zone_m` as given.
+**Carried zones**: from geometry 2026-12-20.2, a zone that reaches a line end is carried
+over the junction onto the adjoining line as an extra `on` entry marked `"carried": true`
+in the phone bundle (`carried_from` in the server files).
+It is a zone of the same station like any other.
 
 A positioned tick is in station S when its position lies in one of S's zones, ends
 included. A position in two zones (only at a clipped meeting point) belongs to the

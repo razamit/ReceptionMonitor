@@ -61,7 +61,7 @@ def corrupt(rec, rng, kind):
         i = rng.randrange(1, len(t))
         t[i]["t_ms"] = t[i - 1]["t_ms"]
     elif kind == "bad_fix":
-        fx = [x for x in t if "fix" in x]
+        fx = [x["fix"] for x in t if "fix" in x]
         (rng.choice(fx) if fx else t[0].setdefault("fix", {}))["lat"] = None
     elif kind == "geom_version":
         rec["geom_version"] = "1999-01-01.1"
@@ -93,6 +93,8 @@ def generated(world, bundle, params, count, log):
             redrawn += 1
         else:
             raise SystemExit(f"case {i}: no trace clear of the margins after 10 draws")
+        if res["status"] != "ok" and not any(x.startswith("corrupt:") for x in parts):
+            raise SystemExit(f"case {i} seed {seed}: model error {res.get('error')} on a clean trace")
         bad = check_invariants(rec, bundle, params, res)
         if bad:
             raise SystemExit(f"case {i} seed {seed}: invariants {bad}")

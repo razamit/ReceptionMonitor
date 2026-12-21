@@ -1,0 +1,53 @@
+# Privacy filter fixtures
+
+The shared fixture set for the privacy filter (`schema/privacy/SPEC.md`). The Android
+filter (W11) and the iOS filter (W19) must give the expected result for every case.
+Written by the reference model; never edit by hand:
+
+```
+cd tools/privacy_ref
+.venv/bin/python -m gen.make_fixtures            # write
+.venv/bin/python -m gen.make_fixtures --check    # compare with the files here
+```
+
+- `manifest.json`: filter, params and geometry versions, the case list, and the rule
+  coverage of the generated cases (traces that hit each rule's pass and fail outcome).
+- `cases/gNNNN.json`: seeded random traces on the phone bundle of the geometry version
+  in the manifest (`schema/geometry/<geom_version>/phone_bundle.json`).
+- `cases/e-<rule>-<name>-<under|over>.json`: exact threshold cases, one just under and
+  one just over each threshold, on a synthetic track.
+- `geometry/synthetic.N.json`: the synthetic bundles the edge cases name in
+  `case.geometry`. Same format as the phone bundle.
+
+## Case file
+
+```
+{
+"case": {"case_id", "kind": "generated"|"edge", "geometry", "seed"?, "parts"?, "rule"?, "side"?, "rules_hit"?},
+"recording": {"filter_version", "geom_version", "wall_ms_at_t0", "ticks": [ one array per line ]},
+"expected": {"status", "error"?, "legs": [...], "rides": [ {..., "samples": [ one array per line ]} ]}
+}
+```
+
+A tick is `[t_ms]` without a fix, or
+`[t_ms, lat, lon, acc_m, fix_t_ms, speed_mps, mock]`, where `speed_mps` null means the
+field was absent. Corrupt cases (F11) may hold null or non-whole values on purpose.
+
+A sample is `[tick, t_offset_s, lat, lon, loc_source, line, m, accuracy_m, speed_mps]`;
+`line` and `m` (chainage, 2 decimals) are for debugging and are not uploaded;
+`accuracy_m` and `speed_mps` are null when the sample has none.
+
+Load the bundle named by `case.geometry` (the synthetic file for edge cases) and run the
+filter with `schema/params.json`.
+
+## Passing a case (SPEC.md section 5)
+
+Equal: `status` (and `error` when `error`), each leg's `first_tick`, `last_tick`,
+`outcome` and `f7_start` / `f7_end`, each ride's `from_station`, `to_station`,
+`started_hour`, `duration_s`, `sample_count`, and each sample's `tick`, `t_offset_s`,
+`loc_source`, `accuracy_m` and `speed_mps`. Within 0.00001 degrees: `lat`, `lon`.
+Within 0.1 m: `lateral_p50_m`, `lateral_p90_m`.
+
+Generated cases keep a margin on every threshold: a trace whose result changes when all
+thresholds move by 0.05 m, 0.002 s or 0.002 m/s is redrawn. Positions near a station
+zone end carry no such margin; the zone ends come from the bundle.

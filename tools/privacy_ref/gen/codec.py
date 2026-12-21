@@ -50,7 +50,7 @@ def encode_case(c):
 
 def decode_case(text):
     raw = json.loads(text)
-    c = dict(raw["case"])
+    c = {"case": dict(raw["case"])}
     rec = dict(raw["recording"])
     rec["ticks"] = [decode_tick(a) for a in rec["ticks"]]
     exp = dict(raw["expected"])

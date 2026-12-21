@@ -26,7 +26,7 @@ class World:
 
 def _journey(w, rng, parts):
     """Pick a path and the stretch between two of its stations."""
-    kind = rng.choices(["line", "route", "underground", "parallel"], [55, 20, 15, 10])[0]
+    kind = rng.choices(["line", "route", "underground", "parallel"], [45, 20, 25, 10])[0]
     if kind == "route" and w.routes:
         path = rng.choice(w.routes)
     elif kind == "underground" and w.underground:
@@ -114,7 +114,7 @@ def build_trace(w, seed, long=False):
     for d, _ in ride.stops:
         if 50 < d < ride.length - 50 and rng.random() < 0.8:
             stop_at.append((d, rng.randint(25, 90)))
-    mid = rng.choices(["none", "transfer_short", "transfer_long", "transfer_out"], [70, 12, 10, 8])[0]
+    mid = rng.choices(["none", "transfer_short", "transfer_long", "transfer_out"], [60, 12, 10, 18])[0]
     if mid != "none" and stop_at:
         k = rng.randrange(len(stop_at))
         wait = {"transfer_short": rng.randint(120, 540), "transfer_long": rng.randint(660, 1500),
@@ -183,7 +183,7 @@ def build_trace(w, seed, long=False):
         tl.dwell(end_line, end_m, side * rng.uniform(400, 3000), max(0, 18200 - len(tl.sec)), wobble=10)
     faults = {}
     for name, p, hi in (("stale", 0.2, 4), ("duplicate", 0.2, 4), ("out_of_order", 0.15, 3),
-                        ("mock", 0.1, 6), ("poor_accuracy", 0.2, 12), ("outliers", 0.3, 3),
+                        ("mock", 0.1, 6), ("poor_accuracy", 0.2, 12), ("outliers", 0.35, 3),
                         ("tick_gaps", 0.3, 5)):
         if rng.random() < p:
             faults[name] = rng.randint(1, hi)
