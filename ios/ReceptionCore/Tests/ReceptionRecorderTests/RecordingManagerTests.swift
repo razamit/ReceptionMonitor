@@ -1,0 +1,228 @@
+import Foundation
+import Testing
+import ReceptionFakes
+import ReceptionModel
+@testable import ReceptionRecorder
+
+@Suite struct RecordingManagerTests {
+    @Test func ticksFollowTheFiveSecondGrid() async throws {
+        let rig = Rig()
+        let id = try await rig.startAndTakeFirstTick()
+        await rig.clock.step(by: 5)
+        await rig.clock.step(by: 5)
+        let summary = try #require(await rig.manager.stop())
+        #expect(summary.reason == .user && summary.tickCount == 3 && summary.missedTicks == 0 && summary.saved)
+        let ticks = try await rig.store.ticks(id)
+        #expect(ticks.map(\.index) == [0, 1, 2])
+        #expect(ticks.map { $0.monoS - ticks[0].monoS } == [0, 5, 10])
+        #expect(rig.location.startCount == 1 && rig.location.stopCount == 1 && !rig.location.isRunning)
+        let meta = try #require(await rig.store.meta(id))
+        #expect(meta.state == .recorded && meta.endReason == .user && meta.tickCount == 3)
+        #expect(meta.device.model == "iPhone16,1" && meta.operatorMccmnc == "42502")
+    }
+
+    @Test func lateWakeTakesTheNewestDueTickAndCountsTheGap() async throws {
+        let rig = Rig()
+        let id = try await rig.startAndTakeFirstTick()
+        await rig.clock.step(by: 17)  // ticks 1 and 2 were missed
+        await rig.clock.step(by: 3)   // back on the grid: tick 4 at 20 s
+        let summary = try #require(await rig.manager.stop())
+        #expect(try await rig.store.ticks(id).map(\.index) == [0, 3, 4])
+        #expect(summary.missedTicks == 2 && summary.tickCount == 3)
+    }
+
+    @Test func fixAgeCountsDeliveryDelayAndTimeSinceArrival() async throws {
+        let rig = Rig()
+        let id = try await rig.startAndTakeFirstTick()
+        rig.clock.advance(by: 2)
+        #expect(rig.location.push(rig.reading(ageS: 1)))
+        await rig.clock.step(by: 3)
+        await rig.manager.stop()
+        let ticks = try await rig.store.ticks(id)
+        #expect(ticks[0].fix == nil)
+        let fix = try #require(ticks[1].fix)
+        #expect(abs(fix.ageS - 4) < 1e-9)
+    }
+
+    @Test func aLateOlderReadingDoesNotReplaceANewerOne() async throws {
+        let rig = Rig()
+        let id = try await rig.startAndTakeFirstTick()
+        rig.location.push(rig.reading(lat: 32.1, ageS: 0))
+        rig.location.push(rig.reading(lat: 32.2, ageS: 10))
+        await rig.clock.step(by: 5)
+        await rig.manager.stop()
+        #expect(try await rig.store.ticks(id)[1].fix?.reading.lat == 32.1)
+    }
+
+    @Test func noFixForThirtyMinutesFromStartEndsTheRecording() async throws {
+        let rig = Rig()
+        _ = try await rig.startAndTakeFirstTick()
+        await rig.clock.step(by: 1795)
+        #expect(await rig.manager.isRecording)
+        rig.clock.advance(by: 5)
+        let summary = try #require(await rig.manager.waitUntilFinished())
+        #expect(summary.reason == .noFixFromStart)
+    }
+
+    @Test func fifteenMinutesWithoutAnOnTrackFixEndsTheRecording() async throws {
+        let rig = Rig()
+        _ = try await rig.startAndTakeFirstTick()
+        rig.location.push(rig.reading())
+        await rig.clock.step(by: 5)  // on-track fix at 5 s (age 5 s, the F1 limit)
+        #expect(await rig.manager.currentStatus().lastOnTrackS == 5)
+        rig.location.push(rig.reading(accuracyM: 80))  // too coarse: not on track
+        await rig.clock.step(by: 895)
+        #expect(await rig.manager.isRecording)
+        rig.clock.advance(by: 5)
+        #expect(try #require(await rig.manager.waitUntilFinished()).reason == .noTrackFix)
+    }
+
+    @Test func fiveHoursEndTheRecording() async throws {
+        let rig = Rig()
+        _ = try await rig.startAndTakeFirstTick()
+        rig.clock.advance(by: 18000)
+        #expect(try #require(await rig.manager.waitUntilFinished()).reason == .maxDuration)
+    }
+
+    @Test func lowBatteryEndsUnlessCharging() async throws {
+        let rig = Rig()
+        rig.device.set(DeviceSnapshot(batteryPct: 9, charging: true, screenOn: false))
+        _ = try await rig.startAndTakeFirstTick()
+        #expect(await rig.manager.isRecording)
+        rig.device.set(DeviceSnapshot(batteryPct: 9, charging: false, screenOn: false))
+        rig.clock.advance(by: 5)
+        let summary = try #require(await rig.manager.waitUntilFinished())
+        #expect(summary.reason == .lowBattery && summary.tickCount == 2)
+    }
+
+    @Test func concurrentStopsShareOneFinishAndNoTickFollows() async throws {
+        let rig = Rig()
+        let id = try await rig.startAndTakeFirstTick()
+        async let first = rig.manager.stop()
+        async let second = rig.manager.stop()
+        let (a, b) = await (first, second)
+        #expect(a != nil && a == b)
+        let appends = await rig.memoryStore.appendCalls
+        rig.clock.advance(by: 60)
+        await Task.yield()
+        #expect(await rig.memoryStore.appendCalls == appends)
+        #expect(await rig.memoryStore.finishCalls == 1)
+        #expect(await rig.memoryStore.appendsAfterFinish == 0)
+        #expect(try await rig.store.meta(id)?.state == .recorded)
+        #expect(await rig.manager.stop() == a)  // later stop returns the same summary
+    }
+
+    @Test func stopWhileATickIsBeingTakenFinishesAfterThatTick() async throws {
+        let gate = GatedRadioReader()
+        let rig = Rig(radio: gate)
+        let id = try await rig.manager.start(Rig.startInfo)
+        await gate.waitUntilBlocked()        // tick 0 is inside the radio read
+        let stopping = Task { await rig.manager.stop() }
+        await Task.yield()
+        gate.release()
+        let summary = try #require(await stopping.value)
+        #expect(summary.tickCount == 1 && summary.reason == .user)
+        #expect(try await rig.store.ticks(id).count == 1)
+        #expect(await rig.memoryStore.appendsAfterFinish == 0)
+    }
+
+    @Test func secondStartIsRefusedAndAStartAfterTheEndWorks() async throws {
+        let rig = Rig()
+        let first = try await rig.startAndTakeFirstTick()
+        await #expect(throws: RecorderError.alreadyRecording) { try await rig.manager.start(Rig.startInfo) }
+        await rig.manager.stop()
+        let second = try await rig.startAndTakeFirstTick()
+        #expect(second != first)
+        await rig.manager.stop()
+        #expect(try await rig.store.list().count == 2)
+    }
+
+    @Test func failedCreateEndsWithoutStartingLocation() async throws {
+        let rig = Rig()
+        await rig.memoryStore.setFailures(create: true)
+        _ = try await rig.manager.start(Rig.startInfo)
+        let summary = try #require(await rig.manager.waitUntilFinished())
+        #expect(summary.reason == .storageError && !summary.saved && summary.tickCount == 0)
+        #expect(rig.location.startCount == 0)
+        #expect(await !rig.manager.isRecording)
+    }
+
+    @Test func failedAppendEndsAndSavesWhatWasWritten() async throws {
+        let rig = Rig()
+        await rig.memoryStore.setFailures(appendAfter: 2)
+        let id = try await rig.startAndTakeFirstTick()
+        await rig.clock.step(by: 5)
+        rig.clock.advance(by: 5)
+        let summary = try #require(await rig.manager.waitUntilFinished())
+        #expect(summary.reason == .storageError && summary.tickCount == 2 && summary.saved)
+        #expect(try await rig.store.meta(id)?.endReason == .storageError)
+    }
+
+    @Test func aRecordingWithNoStoredTickIsDiscarded() async throws {
+        let rig = Rig()
+        await rig.memoryStore.setFailures(appendAfter: 0)
+        _ = try await rig.manager.start(Rig.startInfo)
+        let summary = try #require(await rig.manager.waitUntilFinished())
+        #expect(summary.tickCount == 0 && !summary.saved)
+        #expect(try await rig.store.list().isEmpty)
+    }
+
+    @Test func statusStreamReportsTicksAndTheEnd() async throws {
+        let rig = Rig()
+        let stream = await rig.manager.statusUpdates()
+        var iterator = stream.makeAsyncIterator()
+        #expect(await iterator.next()?.phase == .idle)
+        _ = try await rig.startAndTakeFirstTick()
+        let afterTick = await iterator.next()  // newest buffered: tick 0 done
+        #expect(afterTick?.tickCount == 1 && afterTick?.phase == .recording)
+        await rig.manager.stop()
+        #expect(await iterator.next()?.phase == .finished(.user))
+    }
+}
+
+/// A radio reader that blocks inside `snapshot()` until released.
+final class GatedRadioReader: RadioReader, @unchecked Sendable {
+    private let lock = NSLock()
+    private var released = false
+    private var blocked: CheckedContinuation<Void, Never>?
+    private var blockedWaiters: [CheckedContinuation<Void, Never>] = []
+
+    func snapshot() async -> RadioSnapshot {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            lock.lock()
+            if released {
+                lock.unlock()
+                continuation.resume()
+                return
+            }
+            blocked = continuation
+            let waiters = blockedWaiters
+            blockedWaiters = []
+            lock.unlock()
+            waiters.forEach { $0.resume() }
+        }
+        return RadioSnapshot(rat: .nr, inService: true, dataState: .connected, transport: .cellular)
+    }
+
+    func waitUntilBlocked() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            lock.lock()
+            if blocked != nil {
+                lock.unlock()
+                continuation.resume()
+            } else {
+                blockedWaiters.append(continuation)
+                lock.unlock()
+            }
+        }
+    }
+
+    func release() {
+        lock.lock()
+        released = true
+        let continuation = blocked
+        blocked = nil
+        lock.unlock()
+        continuation?.resume()
+    }
+}

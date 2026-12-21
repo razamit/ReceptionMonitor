@@ -1,0 +1,68 @@
+import Foundation
+import Observation
+import ReceptionModel
+import ReceptionRecorder
+
+/// State and actions of the recording screen. Logic lives in `RecordingManager`; this
+/// only forwards and formats.
+@MainActor
+@Observable
+final class RecordingViewModel {
+    private(set) var status = RecorderStatus.idle
+    private(set) var authorization: CoreLocationSource.Authorization
+    private(set) var errorText: String?
+
+    private let manager: RecordingManager
+    private let location: CoreLocationSource
+    private let appVersion: String
+
+    init(manager: RecordingManager, location: CoreLocationSource, appVersion: String) {
+        self.manager = manager
+        self.location = location
+        self.appVersion = appVersion
+        authorization = location.authorization
+        location.onAuthorizationChange = { [weak self] in self?.authorization = $0 }
+    }
+
+    var isRecording: Bool { status.phase == .recording }
+    var canStart: Bool { authorization == .whenInUse || authorization == .always }
+    var needsPreciseLocation: Bool { canStart && !location.hasPreciseLocation }
+
+    /// Follows the manager's status for the life of the app.
+    func observe() async {
+        for await next in await manager.statusUpdates() {
+            status = next
+        }
+    }
+
+    func requestPermission() { location.requestWhenInUse() }
+
+    func start() async {
+        errorText = nil
+        do {
+            // Consent version and operator pick come from W22 and W31.
+            _ = try await manager.start(RecordingStartInfo(appVersion: appVersion, consentVersion: 1))
+        } catch {
+            errorText = "A recording is already running."
+        }
+    }
+
+    func stop() async {
+        await manager.stop()
+    }
+
+    var elapsedText: String {
+        let total = Int(status.elapsedS)
+        return String(format: "%d:%02d:%02d", total / 3600, (total / 60) % 60, total % 60)
+    }
+
+    var fixText: String {
+        guard let fix = status.lastTick?.fix else { return "No fix yet" }
+        return String(format: "%.0f m, %.0f s old", fix.reading.accuracyM, fix.ageS)
+    }
+
+    var radioText: String {
+        guard let radio = status.lastTick?.radio else { return "-" }
+        return "\(radio.rat.rawValue), data \(radio.dataState.rawValue), via \(radio.transport.rawValue)"
+    }
+}

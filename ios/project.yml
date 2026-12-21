@@ -1,0 +1,40 @@
+# XcodeGen spec for the iPhone app. On the Mac: `brew install xcodegen`, then
+# `cd ios && xcodegen generate` writes ReceptionMonitor.xcodeproj (not committed).
+name: ReceptionMonitor
+options:
+  bundleIdPrefix: com.rzailabs
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+packages:
+  ReceptionCore:
+    path: ReceptionCore
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  ReceptionMonitor:
+    type: application
+    platform: iOS
+    sources:
+      - path: App/ReceptionMonitor
+      # Shared parameters, bundled so the app reads the same values as the server.
+      - path: ../schema/params.json
+        buildPhase: resources
+      - path: ../schema/operators.json
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rzailabs.receptionmonitor
+        INFOPLIST_FILE: App/ReceptionMonitor/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_STRICT_CONCURRENCY: complete
+    dependencies:
+      - package: ReceptionCore
+        product: ReceptionModel
+      - package: ReceptionCore
+        product: ReceptionRecorder
