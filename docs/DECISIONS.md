@@ -1,0 +1,16 @@
+# Decisions
+
+Append-only. Each row says why, so it can be revisited only if those reasons change.
+
+| # | Date | Decision | Why | Alternatives rejected | Proof / source |
+|---|---|---|---|---|---|
+| 1 | 2026-12-21 | Two native apps: Kotlin (Android) and Swift (iOS), both built now | Radio data and background recording are native on both platforms; a shared framework saves only the small UI part. Owner wants iPhone riders in the data from the start | Flutter/RN (thin or abandoned cell plugins, no saved work); Android only (loses iPhone riders) | docs/research/routes-report.md, routes A and C; owner choice 2026-12-21 |
+| 2 | 2026-12-21 | Recording starts from a "Start ride" button, foreground only: Android `location` foreground service with fine location, iOS When In Use plus background location session. No background location, no automatic ride detection | Lowest store rejection risk: Play treats a user-started location FGS as foreground access; background location needs a compelling justification a button already removes | Automatic detection with ACCESS_BACKGROUND_LOCATION / Always (route D, high rejection risk) | routes-report.md sections 2, 4, route D |
+| 3 | 2026-12-21 | iOS records experience data only (GPS, radio type, latency, throughput, dropouts); operator picked by the rider | iOS exposes no signal metrics, cell ID or band, and CTCarrier returns static values since iOS 16.4. This is permanent | None possible on the App Store | routes-report.md section 3 |
+| 4 | 2026-12-21 | Backend: Supabase (Postgres + PostGIS, ingest function), static site on Netlify | Per-segment, per-operator stats are spatial queries Postgres answers directly; open data dumps are plain SQL exports | Firebase (no spatial queries, extra aggregation jobs) | routes-report.md section 7, route B; owner choice |
+| 5 | 2026-12-21 | Privacy: points away from the rail corridor are dropped on the phone; random per-ride ID, no device ID, no account; time stored as offset from a start rounded to the hour | Home and work locations must never leave the phone if data is published openly; Israeli privacy law Amendment 13 | Server-side trimming (raw traces would reach the server) | routes-report.md section 9 |
+| 6 | 2026-12-21 | Rail track geometry from OpenStreetMap | The MoT GTFS feed of 2026-12-20 has no rail shapes | GTFS shapes (absent), Israel Railways layer (not found) | routes-report.md section 8 |
+| 7 | 2026-12-21 | Our own small test endpoint for latency and throughput, about 35 MB per 2 hour ride by default | M-Lab allows 4 automated tests a day; Cloudflare speed endpoints have no grant for third-party apps | M-Lab NDT7, Cloudflare | routes-report.md section 5 |
+| 8 | 2026-12-21 | Public repo from day one, code under Apache-2.0 | Open source and open data project | Private until launch | owner choice |
+| 9 | 2026-12-21 | Website accent color blue (#2563EB), otherwise neutral shadcn style | Owner choice | Teal, indigo | owner choice |
+| 10 | 2026-12-21 | Mobile builds, device runs and store work happen on the Mac; the Linux server has no JDK, Android SDK or Xcode | iOS builds need macOS; other app projects live on the Mac | Installing Android SDK on the server | owner choice |

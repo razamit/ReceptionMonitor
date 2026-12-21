@@ -1,0 +1,15 @@
+.DS_Store
+.env
+.env.*
+*.keystore
+*.jks
+local.properties
+build/
+.gradle/
+.idea/
+xcuserdata/
+DerivedData/
+node_modules/
+dist/
+.netlify/
+supabase/.temp/
