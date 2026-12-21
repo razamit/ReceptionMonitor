@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recorder_channel_name">Ride recording</string>
+    <string name="recorder_notification_title">Recording reception on this ride</string>
+    <string name="recorder_action_stop">Stop</string>
+    <string name="recorder_starting">Starting</string>
+    <string name="recorder_gps_waiting">Waiting for GPS</string>
+    <string name="recorder_gps_fix">GPS fix</string>
+    <string name="recorder_gps_lost">No GPS fix right now (tunnel or carriage)</string>
+</resources>
