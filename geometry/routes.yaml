@@ -1,0 +1,47 @@
+# Rider-facing routes. Each is a sequence of stations; the pipeline routes it along
+# the track graph and writes it as ordered parts of the lines in lines.yaml.
+routes:
+  - id: haifa-jerusalem
+    name_en: Haifa to Jerusalem
+    name_he: חיפה - ירושלים
+    stops: [haifa-hof-hacarmel, tel-aviv-university, tel-aviv-hahagana,
+            ben-gurion-airport, jerusalem-navon]
+  - id: tel-aviv-jerusalem
+    name_en: Tel Aviv to Jerusalem
+    name_he: תל אביב - ירושלים
+    stops: [tel-aviv-savidor, ben-gurion-airport, jerusalem-navon]
+  - id: nahariya-beer-sheva
+    name_en: Nahariya to Beer Sheva
+    name_he: נהריה - באר שבע
+    stops: [nahariya, haifa-hof-hacarmel, tel-aviv-university, tel-aviv-hahagana,
+            lod, kiryat-gat, beer-sheva-center]
+  - id: binyamina-ashkelon
+    name_en: Binyamina to Ashkelon
+    name_he: בנימינה - אשקלון
+    stops: [binyamina, tel-aviv-university, bat-yam-komemiyut, ashdod, ashkelon]
+  - id: karmiel-beer-sheva
+    name_en: Karmiel to Beer Sheva
+    name_he: כרמיאל - באר שבע
+    stops: [karmiel, kiryat-motzkin, haifa-hof-hacarmel, tel-aviv-university,
+            tel-aviv-hahagana, lod, beer-sheva-center]
+  - id: beit-shean-atlit
+    name_en: Beit Shean to Atlit
+    name_he: בית שאן - עתלית
+    stops: [beit-shean, afula, haifa-center, haifa-hof-hacarmel, atlit]
+  - id: tel-aviv-modiin
+    name_en: Tel Aviv to Modiin
+    name_he: תל אביב - מודיעין
+    stops: [tel-aviv-savidor, ben-gurion-airport, modiin-center]
+  - id: hod-hasharon-ashkelon
+    name_en: Hod HaSharon to Ashkelon via Petah Tikva
+    name_he: הוד השרון - אשקלון
+    stops: [hod-hasharon, rosh-haayin-north, petah-tikva-kiryat-arye,
+            tel-aviv-university, tel-aviv-hahagana, lod, rehovot, ashkelon]
+  - id: beer-sheva-dimona
+    name_en: Beer Sheva to Dimona
+    name_he: באר שבע - דימונה
+    stops: [beer-sheva-north, dimona]
+  - id: ashkelon-beer-sheva
+    name_en: Ashkelon to Beer Sheva via Sderot
+    name_he: אשקלון - באר שבע דרך שדרות
+    stops: [ashkelon, sderot, ofakim, beer-sheva-center]

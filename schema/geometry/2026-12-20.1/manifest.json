@@ -1,0 +1,69 @@
+{
+  "geom_version": "2026-12-20.1",
+  "source": {
+    "url": "https://download.geofabrik.de/asia/israel-and-palestine/israel-and-palestine-latest.osm.pbf",
+    "replication_timestamp": "2026-12-20T21:21:20Z",
+    "license": "ODbL 1.0, (c) OpenStreetMap contributors"
+  },
+  "license": "ODbL-1.0",
+  "attribution": "© OpenStreetMap contributors",
+  "counts": {
+    "lines": 16,
+    "segments": 627,
+    "stations": 70,
+    "tunnels": 23,
+    "routes": 10
+  },
+  "line_length_km": {
+    "coast": 120.612,
+    "ayalon": 54.222,
+    "a1": 54.176,
+    "lod": 9.443,
+    "modiin": 6.948,
+    "south": 86.728,
+    "dimona": 35.421,
+    "jerusalem-old": 19.902,
+    "rehovot": 20.312,
+    "harishonim": 2.769,
+    "negev-west": 60.948,
+    "emek": 57.299,
+    "karmiel": 21.003,
+    "east": 42.466,
+    "sharon": 13.935,
+    "petah-tikva": 13.417
+  },
+  "params": {
+    "segment_m": 1000,
+    "zone_margin_m": 300,
+    "no_platform_half_m": 150,
+    "phone_tolerance_m": 3.0
+  },
+  "notes": [
+    "coast: zones of hamifratz-central and hamifratz-central-emek meet at km 26.060",
+    "lod: line leaves and rejoins earlier lines; free runs km [0.71, 9.22], kept the longest",
+    "dimona: line leaves and rejoins earlier lines; free runs km [0.0, 35.36], kept the longest",
+    "sharon: line leaves and rejoins earlier lines; free runs km [0.52, 13.6, 0.0], kept the longest"
+  ],
+  "sha256": {
+    "ATTRIBUTION.md": "e81960b91f80f9b185f85e67675dd20f51719741e6c134531bd53717ff57ff08",
+    "junctions.json": "304396ef7d662cd6d8b99e3eba33b8a8f351c06c9cc412c6736f7a6ddc9efd45",
+    "lines.geojson": "63896d728a953e67da4f3320aeb1280bf4c3b701d5beb9c151400f474a0544ee",
+    "phone_bundle.json": "3bfb729ac3d4a6d7137c2efbbaedf9c11282904b049f28540936777a4ee4bf52",
+    "phone_bundle.json.gz": "dcc87fe6327921fc5b19db88dc7f9a68242188824b7625261f8a9a046019c947",
+    "routes.json": "6adcbc238a0c1cc8cf4ffc2b4b3ea60dfcc6bf32e61497c6c4b067a506f3483b",
+    "segments.geojson": "0f5dbb22d1041fa510f7fbac7be0b5ca5235026b6ed37d5c18db2a066b20db1c",
+    "stations.geojson": "d020d3e4a52a4c6614d0c3abbfaf816224b3214d88af7f56814525c5d67c9bf1",
+    "underground.json": "1e335a5aabfb9b320a46d4dd1e7cbbd01b4cc861e04e6b6d34eb8a3621ebb6d7"
+  },
+  "bytes": {
+    "ATTRIBUTION.md": 923,
+    "junctions.json": 1904,
+    "lines.geojson": 233883,
+    "phone_bundle.json": 71638,
+    "phone_bundle.json.gz": 27132,
+    "routes.json": 4253,
+    "segments.geojson": 319229,
+    "stations.geojson": 32046,
+    "underground.json": 798
+  }
+}

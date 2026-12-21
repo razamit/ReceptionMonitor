@@ -1,0 +1,52 @@
+# Rail geometry pipeline
+
+Builds the rail geometry that the apps, the ingest and the site share, from
+OpenStreetMap. Plan: `docs/plans/2026-12-21-v1-plan.md`, section 6.
+
+## Run
+
+```
+cd geometry
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python build.py            # downloads the extract on first run
+.venv/bin/python build.py --refresh  # fetch a newer extract
+.venv/bin/python -m pytest -q tests
+```
+
+The first run downloads the Geofabrik extract for Israel and Palestine (about 123 MB)
+into `data/raw/` and checks its MD5. `data/` and `.venv/` are not in git. The build
+takes about 30 s and writes `schema/geometry/<version>/`, where the version is the
+extract date plus `.1` (for example `2026-12-20.1`). `schema/geometry/LATEST` names the
+newest version. A new extract date gives a new version; rides are then snapped again
+from the archive (plan section 6).
+
+## Inputs written by hand
+
+- `lines.yaml`: stations (OSM ids, underground flags) and the infrastructure lines as
+  station sequences in priority order. Track already owned by an earlier line is cut
+  from a later one, so shared corridors count once. Also published structure lengths
+  that the tests check.
+- `routes.yaml`: rider-facing routes, written out as ordered parts of lines.
+
+## Outputs per version
+
+| File | For | Content |
+|---|---|---|
+| `lines.geojson` | server (`track`, `lines`) | full resolution centrelines, chainage per vertex, tunnels with portals, bridges |
+| `segments.geojson` | server (`segments`) | 1 km pieces, `segment_id = <line_id>-<km>`, `tunnel_share` |
+| `stations.geojson` | server (`stations`), site | names in Hebrew, English, Arabic, OSM id, underground flag, km, platform range and zone per line |
+| `junctions.json` | server, filter (F4) | where a line end meets another line, with both km values |
+| `routes.json` | server (`routes`, `route_parts`), site | routes as line parts |
+| `underground.json` | privacy spec (F7) | reach from each underground station |
+| `phone_bundle.json(.gz)` | both apps | lines simplified to 3 m with exact chainage per vertex, tunnel ranges, stations with zones, junctions |
+| `manifest.json`, `SHA256SUMS` | all | source, counts, parameters, checksums |
+| `ATTRIBUTION.md` | all | ODbL notice |
+| `preview.html` | owner | static map; open it in a browser (Leaflet and OSM tiles load from the web) |
+
+Coordinates are WGS84 longitude, latitude. Chainage is measured in metres in EPSG:2039
+along each line from its first stop.
+
+## License
+
+The pipeline code is Apache-2.0. Everything under `schema/geometry/` is derived from
+OpenStreetMap and is ODbL 1.0: credit "© OpenStreetMap contributors".
