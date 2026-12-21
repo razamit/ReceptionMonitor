@@ -8,6 +8,10 @@
   `ReceptionNetTest` runs the latency and throughput tests beside a recording: an
   HTTP/1.1 client over a cellular-only `NWConnection` (`Transport/NWByteConnection.swift`,
   Apple only), a portable `URLSession` client, the Budget Manager and the scheduler.
+- `ReceptionPrivacy` is the privacy filter of `schema/privacy/SPEC.md` with the phone
+  geometry in `Resources/phone_bundle.json` (a copy of the LATEST bundle; a test keeps
+  them equal), the stored-tick adapter, the upload packager and `CorridorFixJudge` for
+  the end rules. `scripts/privacy-property-cases.sh` runs freshly generated cases.
 - `App/ReceptionMonitor/`: the SwiftUI app: plain screens, Info.plist, purpose strings
   in English and Hebrew, and a draft `PrivacyInfo.xcprivacy`.
 - `project.yml`: XcodeGen spec. The generated `.xcodeproj` is not committed.

@@ -43,3 +43,5 @@ targets:
         product: ReceptionRecorder
       - package: ReceptionCore
         product: ReceptionNetTest
+      - package: ReceptionCore
+        product: ReceptionPrivacy

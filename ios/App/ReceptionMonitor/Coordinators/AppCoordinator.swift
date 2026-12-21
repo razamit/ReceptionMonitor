@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import ReceptionModel
 import ReceptionNetTest
+import ReceptionPrivacy
 import ReceptionRecorder
 
 /// Builds the recorder with the Apple implementations, owns navigation state and runs
@@ -43,6 +44,10 @@ final class AppCoordinator {
             store: store,
             deviceInfo: SystemDeviceInfoReader(),
             params: params,
+            // End rules count a fix as on track only when the privacy filter would (F1 and
+            // F2 "on", ticket 0006 item 5). Without a readable bundle the recorder falls
+            // back to F1; the filter then fails closed, so nothing is uploaded either way.
+            judge: CorridorFixJudge.bundled(params: Self.loadFilterParams()).map { $0 as TrackFixJudge },
             activeTests: activeTests
         )
         recording = RecordingViewModel(manager: manager, location: location, appVersion: Self.appVersion)
@@ -81,6 +86,14 @@ final class AppCoordinator {
               let data = try? Data(contentsOf: url),
               let params = try? NetTestParams(paramsJSON: data)
         else { return NetTestParams() }
+        return params
+    }
+
+    private static func loadFilterParams() -> FilterParams {
+        guard let url = Bundle.main.url(forResource: "params", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let params = try? FilterParams(paramsJSON: data)
+        else { return FilterParams() }
         return params
     }
 

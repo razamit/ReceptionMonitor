@@ -1,8 +1,7 @@
 // swift-tools-version: 6.0
 // ReceptionCore: the iPhone app's logic as a Swift package (plan section 1).
 // Model and Recorder build and test on Linux; Apple-only code sits behind
-// `#if canImport(...) && os(iOS)`. Later targets (Privacy, NetTest, Upload) follow the
-// same naming: ReceptionPrivacy, ReceptionNetTest, ReceptionUpload.
+// `#if canImport(...) && os(iOS)`. Later targets follow the same naming (ReceptionUpload).
 import PackageDescription
 
 let package = Package(
@@ -13,12 +12,18 @@ let package = Package(
         .library(name: "ReceptionRecorder", targets: ["ReceptionRecorder"]),
         .library(name: "ReceptionFakes", targets: ["ReceptionFakes"]),
         .library(name: "ReceptionNetTest", targets: ["ReceptionNetTest"]),
+        .library(name: "ReceptionPrivacy", targets: ["ReceptionPrivacy"]),
     ],
     targets: [
         .target(name: "ReceptionModel"),
         .target(name: "ReceptionRecorder", dependencies: ["ReceptionModel"]),
         .target(name: "ReceptionFakes", dependencies: ["ReceptionModel", "ReceptionRecorder"]),
         .target(name: "ReceptionNetTest", dependencies: ["ReceptionModel", "ReceptionRecorder"]),
+        .target(
+            name: "ReceptionPrivacy",
+            dependencies: ["ReceptionModel", "ReceptionRecorder"],
+            resources: [.copy("Resources/phone_bundle.json")]
+        ),
         .testTarget(name: "ReceptionModelTests", dependencies: ["ReceptionModel"]),
         .testTarget(
             name: "ReceptionRecorderTests",
@@ -27,6 +32,10 @@ let package = Package(
         .testTarget(
             name: "ReceptionNetTestTests",
             dependencies: ["ReceptionModel", "ReceptionRecorder", "ReceptionFakes", "ReceptionNetTest"]
+        ),
+        .testTarget(
+            name: "ReceptionPrivacyTests",
+            dependencies: ["ReceptionModel", "ReceptionRecorder", "ReceptionPrivacy"]
         ),
     ]
 )
