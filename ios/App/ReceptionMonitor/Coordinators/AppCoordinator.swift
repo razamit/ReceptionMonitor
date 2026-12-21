@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import ReceptionModel
+import ReceptionNetTest
 import ReceptionRecorder
 
 /// Builds the recorder with the Apple implementations, owns navigation state and runs
@@ -26,14 +27,23 @@ final class AppCoordinator {
         store = FileRideStore(root: support.appendingPathComponent("Recordings", isDirectory: true),
                               protection: AppleStorageProtection())
         let location = CoreLocationSource()
+        let clock = SystemRecorderClock()
+        let device = UIKitDeviceStateReader()
+        let activeTests = NetTestManager(
+            client: HTTP1NetTestClient(endpoint: Self.netTestEndpoint, factory: Self.connectionFactory),
+            clock: clock,
+            device: device,
+            params: Self.loadNetTestParams()
+        )
         let manager = RecordingManager(
-            clock: SystemRecorderClock(),
+            clock: clock,
             location: location,
             radio: CoreTelephonyRadioReader(),
-            device: UIKitDeviceStateReader(),
+            device: device,
             store: store,
             deviceInfo: SystemDeviceInfoReader(),
-            params: params
+            params: params,
+            activeTests: activeTests
         )
         recording = RecordingViewModel(manager: manager, location: location, appVersion: Self.appVersion)
         rides = RidesViewModel(store: store)
@@ -48,6 +58,29 @@ final class AppCoordinator {
 
     static var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
+    }
+
+    /// From the `RMNetTestEndpoint` Info.plist key (build setting `RM_NETTEST_ENDPOINT`).
+    private static var netTestEndpoint: NetTestEndpoint {
+        (Bundle.main.object(forInfoDictionaryKey: "RMNetTestEndpoint") as? String)
+            .flatMap(NetTestEndpoint.init(baseURL:)) ?? .placeholder
+    }
+
+    /// Cellular only on a phone; the simulator has no cellular path.
+    private static var connectionFactory: CellularConnectionFactory {
+        #if targetEnvironment(simulator)
+        CellularConnectionFactory(requireCellular: false)
+        #else
+        CellularConnectionFactory(requireCellular: true)
+        #endif
+    }
+
+    private static func loadNetTestParams() -> NetTestParams {
+        guard let url = Bundle.main.url(forResource: "params", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let params = try? NetTestParams(paramsJSON: data)
+        else { return NetTestParams() }
+        return params
     }
 
     private static func loadParams() -> RecordingParams {

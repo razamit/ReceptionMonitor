@@ -3,6 +3,7 @@ import ReceptionModel
 
 /// Runs one recording at a time: starts location, ticks every 5 s on a fixed grid,
 /// appends each tick to the store, applies the end rules, and closes the recording.
+/// Active tests (if given) start after location and stop before it.
 ///
 /// Concurrency: the manager is an actor and the whole life of a recording is one task
 /// (`run`), so create, ticks and finish happen in order. Location callbacks only write
@@ -14,6 +15,7 @@ public actor RecordingManager {
     private let location: LocationSource
     private let fixes: LatestFixBox
     private let engine: TickEngine
+    private let activeTests: ActiveTestRunner?
     private let store: RideStore
     private let deviceInfo: DeviceInfoReader
     private let judge: TrackFixJudge
@@ -33,12 +35,14 @@ public actor RecordingManager {
         store: RideStore,
         deviceInfo: DeviceInfoReader,
         params: RecordingParams = RecordingParams(),
-        judge: TrackFixJudge? = nil
+        judge: TrackFixJudge? = nil,
+        activeTests: ActiveTestRunner? = nil
     ) {
         self.clock = clock
         self.location = location
         fixes = LatestFixBox(clock: clock)
-        engine = TickEngine(fixes: fixes, radio: radio, device: device)
+        engine = TickEngine(fixes: fixes, radio: radio, device: device, activeTests: activeTests)
+        self.activeTests = activeTests
         self.store = store
         self.deviceInfo = deviceInfo
         self.judge = judge ?? UsableFixJudge(params: params)
@@ -104,7 +108,9 @@ public actor RecordingManager {
         }
         fixes.reset()
         await location.start(sink: fixes)
+        await activeTests?.start(startMono: meta.startedMono, profile: meta.budgetProfile)
         let outcome = await tickLoop(meta)
+        await activeTests?.stop()
         await location.stop()
 
         let endMono = clock.monotonicNow()
