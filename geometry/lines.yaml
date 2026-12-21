@@ -69,7 +69,7 @@ stations:
   beer-yaakov: {osm: n4903319585}
   rehovot: {osm: n3566973254}
   yavne-east: {osm: n3086081414}
-  rishon-harishonim: {osm: n609582810, underground: true}
+  rishon-harishonim: {osm: n609582810}
   sderot: {osm: n4482230311}
   netivot: {osm: n3982823163}
   ofakim: {osm: n3988591607}
@@ -166,3 +166,12 @@ lines:
     name_he: מסילת פתח תקווה
     stops: [rosh-haayin-north, petah-tikva-segula, petah-tikva-kiryat-arye,
             bnei-brak-ramat-hahayal, tel-aviv-university]
+
+# Published lengths of structures, checked within 2 percent (plan section 6 tests).
+# Whole-line figures are not used: published line lengths are measured between
+# junctions we do not cut at (the 56 km of the A1 starts at the Ganot interchange).
+published_checks:
+  - {line: a1, kind: tunnel, near_km: 44.0, length_m: 11600,
+     what: "Tunnel 3", source: "https://en.wikipedia.org/wiki/Tel_Aviv%E2%80%93Jerusalem_railway"}
+  - {line: a1, kind: bridge, near_km: 51.2, length_m: 975,
+     what: "Bridge 10", source: "https://en.wikipedia.org/wiki/Tel_Aviv%E2%80%93Jerusalem_railway"}

@@ -10,7 +10,7 @@ from shapely.geometry import LineString, Point
 from shapely.strtree import STRtree
 
 from .projection import to_itm
-from .track_graph import EdgeLocator
+from .track_graph import EdgeLocator, nodes_near
 
 # A vertex closer than this to an earlier line is on track that line owns. Parallel
 # tracks of one corridor are about 4 to 5 m apart; separate corridors are wider.
@@ -22,6 +22,11 @@ MIN_SHARED_RUN_M = 300.0
 MIN_LINE_M = 200.0
 # A station must lie this close to the track graph.
 STATION_TRACK_MAX_M = 150.0
+# Every track node this close to a station may anchor a route, so a route can use
+# whichever track of a double line it arrives on.
+ANCHOR_SEARCH_M = 60.0
+# Routing weight limit for one leg between consecutive stops.
+LEG_CUTOFF = 250_000.0
 
 
 class RoutingError(Exception):
@@ -56,22 +61,82 @@ def main_component(g: nx.Graph) -> nx.Graph:
     return g.subgraph(biggest).copy()
 
 
-def route_stops(g: nx.Graph, locator: EdgeLocator, stops: list[str], placed: dict) -> list:
+def route_stops(g: nx.Graph, locator: EdgeLocator, stops: list[str], placed: dict,
+                extend_ends: bool = True) -> list:
     """Shortest path through each stop in order. Returns a list of graph nodes."""
-    anchors = []
+    cands, edges = [], []
     for sid in stops:
-        node, dist = locator.nearest(placed[sid]["x"], placed[sid]["y"])
+        x, y = placed[sid]["x"], placed[sid]["y"]
+        node, dist, edge = locator.nearest_edge(x, y)
         if dist > STATION_TRACK_MAX_M:
             raise RoutingError(f"station {sid} is {dist:.0f} m from any track")
-        anchors.append(node)
-    path = [anchors[0]]
-    for a, b, sa, sb in zip(anchors, anchors[1:], stops, stops[1:]):
-        try:
-            leg = nx.shortest_path(g, a, b, weight="weight")
-        except nx.NetworkXNoPath as exc:
-            raise RoutingError(f"no track path from {sa} to {sb}") from exc
-        path.extend(leg[1:])
+        cands.append(nodes_near(locator, x, y, max(ANCHOR_SEARCH_M, dist + 1)) | {node})
+        edges.append(edge)
+    # Start from the first-stop candidate nearest by track to the second stop.
+    dist_map = nx.multi_source_dijkstra_path_length(g, cands[1], weight="weight",
+                                                    cutoff=LEG_CUTOFF)
+    reach = [c for c in cands[0] if c in dist_map]
+    if not reach:
+        raise RoutingError(f"no track path from {stops[0]} to {stops[1]}")
+    start = min(reach, key=lambda c: dist_map[c])
+    path = [start]
+    for i in range(1, len(stops)):
+        dist_map, paths = nx.single_source_dijkstra(g, path[-1], weight="weight",
+                                                    cutoff=LEG_CUTOFF)
+        reach = [t for t in cands[i] if t in dist_map]
+        if not reach:
+            raise RoutingError(f"no track path from {stops[i - 1]} to {stops[i]}")
+        if i + 1 < len(stops):
+            # Pick the anchor that also leads best to the next stop, so the route
+            # does not switch tracks at a station and turn back.
+            ahead = nx.multi_source_dijkstra_path_length(g, cands[i + 1], weight="weight",
+                                                         cutoff=LEG_CUTOFF)
+            target = min(reach, key=lambda t: dist_map[t] + ahead.get(t, math.inf))
+        else:
+            target = min(reach, key=lambda t: dist_map[t])
+        path.extend(paths[target][1:])
+    if extend_ends:
+        first, last = placed[stops[0]], placed[stops[-1]]
+        path = extend_past(g, path[::-1], first["x"], first["y"])[::-1]
+        path = extend_past(g, path, last["x"], last["y"])
     return remove_loops(path)
+
+
+def _xy(g, n) -> tuple[float, float]:
+    return g.nodes[n]["x"], g.nodes[n]["y"]
+
+
+def extend_past(g: nx.Graph, path: list, x: float, y: float, max_steps: int = 200) -> list:
+    """Extend the end of a path along the track until it passes the point (x, y), so a
+    terminal station lies inside the line and not beyond its end. At a switch the
+    straightest way on is taken."""
+    path = list(path)
+    seen = set(path)
+    for _ in range(max_steps):
+        if len(path) < 2:
+            break
+        ex, ey = _xy(g, path[-1])
+        px, py = _xy(g, path[-2])
+        dx, dy = ex - px, ey - py
+        norm = math.hypot(dx, dy) or 1.0
+        # Is the point still ahead of the end node, along the current direction?
+        if ((x - ex) * dx + (y - ey) * dy) / norm <= 0:
+            break
+        nbrs = [n for n in g.neighbors(path[-1]) if n not in seen]
+        if not nbrs:
+            break
+
+        def turn(n):
+            nx_, ny_ = _xy(g, n)
+            vx, vy = nx_ - ex, ny_ - ey
+            return -((vx * dx + vy * dy) / ((math.hypot(vx, vy) or 1.0) * norm))
+
+        nxt = min(nbrs, key=turn)
+        if turn(nxt) > -0.7:
+            break  # no way on that keeps the direction
+        path.append(nxt)
+        seen.add(nxt)
+    return path
 
 
 def remove_loops(path: list) -> list:

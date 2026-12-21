@@ -79,6 +79,11 @@ class EdgeLocator:
 
     def nearest(self, x: float, y: float) -> tuple[int, float]:
         """Return (the nearer end node of the nearest edge, distance to that edge)."""
+        node, dist, _ = self.nearest_edge(x, y)
+        return node, dist
+
+    def nearest_edge(self, x: float, y: float) -> tuple[int, float, tuple[int, int]]:
+        """Return (nearer end node, distance, the edge as (a, b))."""
         p = Point(x, y)
         idx = self.tree.nearest(p)
         a, b = self.edges[idx]
@@ -86,7 +91,16 @@ class EdgeLocator:
         na, nb = self.g.nodes[a], self.g.nodes[b]
         da = math.hypot(na["x"] - x, na["y"] - y)
         db = math.hypot(nb["x"] - x, nb["y"] - y)
-        return (a if da <= db else b), dist
+        return (a if da <= db else b), dist, (a, b)
+
+
+def nodes_near(locator: "EdgeLocator", x: float, y: float, within_m: float) -> set:
+    """End nodes of every edge within within_m of the point."""
+    idx = locator.tree.query(Point(x, y), predicate="dwithin", distance=within_m)
+    out = set()
+    for i in idx:
+        out.update(locator.edges[i])
+    return out
 
 
 def graph_summary(g: nx.Graph) -> dict:

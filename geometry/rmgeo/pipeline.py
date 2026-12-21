@@ -41,3 +41,54 @@ def stage1(refresh: bool = False) -> Stage1:
     g = main_component(g_all)
     cfg = load_lines(paths.LINES_YAML)
     return Stage1(osm=osm, graph_all=g_all, graph=g, summary=graph_summary(g_all), cfg=cfg)
+
+
+@dataclass
+class Stage2:
+    lines: list[dict]
+    refs: dict
+    placed: dict
+    tunnels: dict
+    bridges: dict
+    segments: list[dict]
+    stations_on_lines: list[dict]
+    junctions: list[dict]
+    routes: list[dict]
+    underground: dict
+    warnings: list[str] = field(default_factory=list)
+    zone_notes: list[str] = field(default_factory=list)
+
+
+def stage2(s1: Stage1) -> Stage2:
+    from .chainage import LineRef
+    from .config import load_routes
+    from .features import edge_flags, flag_ranges, junctions, segments
+    from .line_router import build_lines, place_stations
+    from .routes import route_parts
+    from .stations import assign_zones, place_on_lines, underground_reach
+
+    g = s1.graph
+    placed = place_stations(s1.cfg["stations"], s1.osm)
+    lines, warnings = build_lines(g, s1.cfg, placed)
+    refs = {ln["id"]: LineRef(ln["id"], ln["coords_itm"]) for ln in lines}
+    tunnels, bridges, segs = {}, {}, []
+    for ln in lines:
+        ref = refs[ln["id"]]
+        tunnels[ln["id"]] = flag_ranges(ref, edge_flags(g, ln["nodes"], "tunnel"))
+        bridges[ln["id"]] = flag_ranges(ref, edge_flags(g, ln["nodes"], "bridge"))
+        segs += segments(ref, tunnels[ln["id"]])
+    on_lines = place_on_lines(placed, refs, s1.osm["platforms"])
+    zone_notes = assign_zones(on_lines, refs)
+    missing = set(placed) - {r["station_id"] for r in on_lines}
+    warnings += [f"station {sid} is on no line" for sid in sorted(missing)]
+    underground = {}
+    for rec in on_lines:
+        if s1.cfg["stations"][rec["station_id"]]["underground"]:
+            ref = refs[rec["line_id"]]
+            underground[(rec["station_id"], rec["line_id"])] = underground_reach(
+                ref, rec["km"], tunnels[rec["line_id"]])
+    routes = route_parts(g, load_routes(paths.ROUTES_YAML, placed), placed, refs)
+    return Stage2(lines=lines, refs=refs, placed=placed, tunnels=tunnels, bridges=bridges,
+                  segments=segs, stations_on_lines=on_lines, junctions=junctions(refs),
+                  routes=routes, underground=underground, warnings=warnings,
+                  zone_notes=zone_notes)

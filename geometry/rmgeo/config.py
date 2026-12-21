@@ -52,7 +52,11 @@ def load_lines(path: Path) -> dict:
             "published_km": item.get("published_km"),
             "published_source": item.get("published_source"),
         })
-    return {"stations": stations, "lines": lines}
+    checks = list(data.get("published_checks") or [])
+    for c in checks:
+        if c["line"] not in seen or c["kind"] not in ("tunnel", "bridge"):
+            raise ValueError(f"bad published check {c!r}")
+    return {"stations": stations, "lines": lines, "published_checks": checks}
 
 
 def load_routes(path: Path, station_ids) -> list[dict]:

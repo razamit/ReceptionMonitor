@@ -17,7 +17,8 @@ import osmium
 EXCLUDED_SERVICE = {"yard", "spur", "siding"}
 KEEP_WAY_TAGS = (
     "name", "name:en", "usage", "service", "tunnel", "bridge", "layer",
-    "operator", "electrified", "gauge", "maxspeed", "ref",
+    "operator", "electrified", "gauge", "maxspeed", "ref", "cutting", "level",
+    "covered",
 )
 KEEP_STATION_TAGS = (
     "name", "name:he", "name:en", "name:ar", "operator", "station", "train",
