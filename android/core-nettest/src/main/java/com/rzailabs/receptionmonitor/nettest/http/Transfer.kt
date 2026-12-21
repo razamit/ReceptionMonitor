@@ -17,6 +17,10 @@ import kotlin.math.max
  * test lost to bad coverage pulls the numbers down instead of vanishing. Endpoint
  * trouble and unexpected statuses carry no kbps, since they say nothing about the
  * network.
+ *
+ * [bytes] is what the reading reports. [wireBodyBytes] is what the Budget Manager
+ * counts: the body bytes received or handed to the socket, also when they are not
+ * reported (an upload the Worker never confirmed, a body of the wrong size).
  */
 data class Transfer(
     val bytes: Long,
@@ -24,6 +28,7 @@ data class Transfer(
     val kbps: Double?,
     val failure: Failure? = null,
     val cut: Boolean = false,
+    val wireBodyBytes: Long = bytes,
 ) {
     companion object {
         fun measured(bytes: Long, startNs: Long, endNs: Long, cut: Boolean): Transfer {
@@ -35,6 +40,15 @@ data class Transfer(
 
         fun failed(failure: Failure, bytes: Long = 0): Transfer =
             Transfer(bytes, null, if (failure.isNetworkFailure && bytes == 0L) 0.0 else null, failure)
+
+        /**
+         * An upload the Worker did not confirm with 204 (ticket 0011, same rule as iOS
+         * W20): how much left the phone is unknown, so 0 bytes and no kbps; [ms] is the
+         * time to the cut or the failure. A cut with body bytes handed over has no
+         * failure and `cut` set, so the sample says `cut`.
+         */
+        fun unconfirmed(failure: Failure?, handedBytes: Long, ms: Long?, cut: Boolean): Transfer =
+            Transfer(0, ms, null, failure, cut, wireBodyBytes = handedBytes)
     }
 }
 

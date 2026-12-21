@@ -1,5 +1,9 @@
 package com.rzailabs.receptionmonitor.nettest.http
 
+import kotlinx.coroutines.delay
+
+import kotlinx.coroutines.async
+
 import com.rzailabs.receptionmonitor.model.ProbeErr
 import java.net.ServerSocket
 import kotlinx.coroutines.runBlocking
@@ -111,5 +115,30 @@ class HttpProberTest {
         val r = prober.probe(3_000).reading
         assertEquals(false, r.connReused)
         assertEquals(1, other.sockets.created.get())
+    }
+
+    /** Review W13 should-fix 2: a hung lookup gives timeout within the limit, and a cancel returns at once. */
+    @Test
+    fun aHangingLookupIsATimeoutWithinTheLimitAndCancelReturnsAtOnce() = runBlocking {
+        val hung = LoopbackNetwork().apply { lookupDelayMs = 10_000 }
+        val p = HttpProber(StaticBinding(hung), HttpClients(), Endpoint(server.baseUrl))
+        val t0 = System.nanoTime()
+        val r = p.probe(1_000).reading
+        val tookMs = (System.nanoTime() - t0) / 1_000_000
+        assertFalse(r.probeOk)
+        assertEquals(ProbeErr.TIMEOUT, r.probeErr)
+        assertTrue("took $tookMs ms", tookMs < 1_000 + CANCEL_GRACE_MS + 400)
+
+        val job = async { p.probe(30_000) }
+        delay(200)
+        val t1 = System.nanoTime()
+        job.cancel()
+        try {
+            job.await()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // expected
+        }
+        val cancelMs = (System.nanoTime() - t1) / 1_000_000
+        assertTrue("cancel took $cancelMs ms", cancelMs < 1_000)
     }
 }

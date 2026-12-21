@@ -72,12 +72,92 @@ class HttpThroughputTesterTest {
     }
 
     @Test
-    fun aStalledUploadIsCut() = runBlocking {
+    fun aStalledUploadIsCutWithoutReportedBytes() = runBlocking {
         server.mode = LocalEndpoint.Mode.STALL_BODY
         server.slowMs = 5_000
         val r = tester.upload(quick)
         assertTrue(r.cut)
-        assertTrue(r.bytes > 0)
+        assertNull(r.failure)
+        assertEquals(0L, r.bytes)
+        assertNull(r.kbps)
+        assertTrue("handed ${r.wireBodyBytes}", r.wireBodyBytes > 0)
+    }
+
+    /** Ticket 0011: the body fits the send buffer, the answer never comes. */
+    @Test
+    fun anUnansweredUploadReportsNoBytesAndNoKbpsButCountsForTheBudget() = runBlocking {
+        server.swallowUpload = true
+        server.slowMs = 5_000
+        val out = tester.run(quick)
+        val r = out.reading
+        assertEquals(TestErr.CUT, r.testErr)
+        assertEquals(0, r.upBytes)
+        assertNull(r.upKbps)
+        assertTrue("up_ms ${r.upMs}", r.upMs!! in 900..2_500)
+        assertEquals(quick.downBytes, r.downBytes)
+        assertTrue("wire ${out.wireBytes}", out.wireBytes >= quick.downBytes.toLong() + quick.upBytes)
+    }
+
+    /** Review W13 should-fix 6: an upload answered 503 after the full body still counts its bytes. */
+    @Test
+    fun aRejectedUploadStillCountsItsBodyForTheBudget() = runBlocking {
+        server.mode = LocalEndpoint.Mode.STATUS
+        server.status = 503
+        val r = tester.upload(BudgetParams.LIGHT)
+        assertEquals(Failure.ENDPOINT, r.failure)
+        assertEquals(0L, r.bytes)
+        assertNull(r.kbps)
+        assertEquals(BudgetParams.LIGHT.upBytes.toLong(), r.wireBodyBytes)
+        val out = tester.run(BudgetParams.LIGHT)
+        assertTrue("wire ${out.wireBytes}", out.wireBytes >= BudgetParams.LIGHT.upBytes)
+    }
+
+    /** Review W13 should-fix 3: a body of the wrong size is http, and never read past its size. */
+    @Test
+    fun aDownloadOfTheWrongDeclaredSizeIsHttpAndNotRead() = runBlocking {
+        server.downBodyBytes = 300
+        val r = tester.download(quick)
+        assertEquals(Failure.HTTP, r.failure)
+        assertEquals(0L, r.bytes)
+        assertNull(r.kbps)
+        assertEquals(0L, r.wireBodyBytes)
+    }
+
+    @Test
+    fun aLongerOrEndlessBodyIsHttpAndStopsAtTheRequestedSize() = runBlocking {
+        server.downChunked = true
+        server.downBodyBytes = -1
+        val t0 = System.nanoTime()
+        val r = tester.download(BudgetParams.LIGHT)
+        val tookMs = (System.nanoTime() - t0) / 1_000_000
+        assertEquals(Failure.HTTP, r.failure)
+        assertNull(r.kbps)
+        assertEquals(BudgetParams.LIGHT.downBytes.toLong(), r.wireBodyBytes)
+        assertTrue("took $tookMs ms", tookMs < 2_000)
+    }
+
+    @Test
+    fun aShorterCompleteBodyIsHttpAndAnExactChunkedBodyPasses() = runBlocking {
+        server.downChunked = true
+        server.downBodyBytes = 1_000
+        val short = tester.download(BudgetParams.LIGHT)
+        assertEquals(Failure.HTTP, short.failure)
+        assertEquals(1_000L, short.wireBodyBytes)
+        server.downBodyBytes = null
+        val exact = tester.download(BudgetParams.LIGHT)
+        assertNull(exact.failure)
+        assertEquals(BudgetParams.LIGHT.downBytes.toLong(), exact.bytes)
+    }
+
+    /** Review W13 should-fix 2: a lookup that hangs does not outlive the cut. */
+    @Test
+    fun aHangingLookupEndsAtTheCut() = runBlocking {
+        network.lookupDelayMs = 10_000
+        val t0 = System.nanoTime()
+        val r = tester.download(quick)
+        val tookMs = (System.nanoTime() - t0) / 1_000_000
+        assertEquals(Failure.TIMEOUT, r.failure)
+        assertTrue("took $tookMs ms", tookMs < 1_000 + CANCEL_GRACE_MS + 400)
     }
 
     @Test

@@ -27,6 +27,15 @@ class LocalEndpoint : AutoCloseable {
     @Volatile var slowMs = 4_000L
     val uploadsReceived = AtomicInteger()
 
+    /** Upload: read the whole body, then never answer (ticket 0011's failure case). */
+    @Volatile var swallowUpload = false
+
+    /** Download: send this many body bytes instead of the requested size; -1 is endless. */
+    @Volatile var downBodyBytes: Long? = null
+
+    /** Download: chunked (no Content-Length) instead of a fixed length. */
+    @Volatile var downChunked = false
+
     private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
         executor = Executors.newCachedThreadPool()
         createContext("/ping") { ex -> ping(ex) }
@@ -80,12 +89,14 @@ class LocalEndpoint : AutoCloseable {
             }
             else -> Unit
         }
-        ex.sendResponseHeaders(200, size.toLong())
+        val body = downBodyBytes ?: size.toLong()
+        val total = if (body < 0) Long.MAX_VALUE else body
+        ex.sendResponseHeaders(200, if (downChunked || body < 0) 0 else body)
         val chunk = ByteArray(64 * 1024) { it.toByte() }
-        var sent = 0
+        var sent = 0L
         try {
-            while (sent < size) {
-                val n = minOf(chunk.size, size - sent)
+            while (sent < total) {
+                val n = minOf(chunk.size.toLong(), total - sent).toInt()
                 ex.responseBody.write(chunk, 0, n)
                 ex.responseBody.flush()
                 sent += n
@@ -119,6 +130,10 @@ class LocalEndpoint : AutoCloseable {
             return
         }
         uploadsReceived.incrementAndGet()
+        if (swallowUpload) {
+            Thread.sleep(slowMs)
+            return
+        }
         if (mode == Mode.STATUS) {
             ex.sendResponseHeaders(status, -1)
             return
@@ -152,12 +167,24 @@ class CountingSocketFactory : SocketFactory() {
 
 /** A network whose resolver knows only [LocalEndpoint.HOST], or nothing when [dnsFails]. */
 class LoopbackNetwork(var dnsFails: Boolean = false, override val roaming: Boolean? = false) : BoundNetwork {
+    /** A lookup that blocks like a dead resolver; neither cancel nor interrupts end it. */
+    @Volatile var lookupDelayMs = 0L
     override val key: Any = Any()
     val sockets = CountingSocketFactory()
     val lookups = AtomicInteger()
     override val socketFactory: SocketFactory get() = sockets
     override fun lookup(host: String): List<InetAddress> {
         lookups.incrementAndGet()
+        if (lookupDelayMs > 0) {
+            val until = System.nanoTime() + lookupDelayMs * 1_000_000
+            while (System.nanoTime() < until) {
+                try {
+                    Thread.sleep(10)
+                } catch (e: InterruptedException) {
+                    // A native lookup ignores interrupts too.
+                }
+            }
+        }
         if (dnsFails || host != LocalEndpoint.HOST) throw UnknownHostException(host)
         return listOf(InetAddress.getLoopbackAddress())
     }
