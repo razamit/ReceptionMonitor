@@ -1,27 +1,37 @@
 -- W05 S2: anon, authenticated and service_role try every read, write and call on every
--- object in app and api, and are refused (plan section 2, T9). exporter is refused on
--- every object in app. Rows exist in the sensitive tables, so an empty result could
--- not pass for a refusal.
+-- object in app and api, and every function in rpc, and are refused (plan section 2,
+-- T9). exporter is refused on every object in app. Rows exist in the sensitive tables,
+-- so an empty result could not pass for a refusal. The fixture uses fresh IDs and the
+-- counts are relative, so the file also passes on a database that already holds rides
+-- (the hosted project).
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(30);
 
--- Fixture rows, written as the migration owner.
+-- Fixture rows, written as the migration owner, with IDs no real row can have.
+create temp table fx on commit drop as
+select gen_random_uuid() as ride_id, gen_random_uuid() as del_id, current_date - 4000 as key_day,
+       (select count(*) from app.rides) as rides_before,
+       (select count(*) from app.samples) as samples_before,
+       (select count(*) from app.limiter_keys) as keys_before,
+       (select count(*) from app.deletions) as deletions_before;
+
 insert into app.rides (ride_id, secret_hash, status, received_date, schema_version,
   geom_version, platform, app_version, os_version, filter_version, budget_profile,
   consent_version, device_maker, device_model, operator_mccmnc, operator_source,
   network_group, roaming, multi_sim, started_hour, duration_s, sample_count,
   test_bytes_down, test_bytes_up)
-values ('6f1c0c1e-8f0a-4b7e-9d53-2a4c1e7b9f10', sha256('secret'::bytea), 'processed',
+select fx.ride_id, sha256('secret'::bytea), 'processed',
   current_date, 1, '2026-12-20.1', 'android', '1.0.0', '16', 1, 'light', 1, 'samsung',
-  'SM-S921B', '42502', 'api', 'cellcom', false, false, '2027-01-05T07:00:00+02:00', 6120, 1,
-  0, 0);
+  'SM-S921B', '42502', 'api', 'cellcom', false, false, '2027-01-05T07:00:00+02:00'::timestamptz, 6120, 1,
+  0, 0
+from fx;
 insert into app.samples (ride_id, idx, t_offset_s, lat, lon, loc_source, accuracy_m, rat,
   in_service, data_state, transport, cell_id)
-values ('6f1c0c1e-8f0a-4b7e-9d53-2a4c1e7b9f10', 0, 0, 32.79412, 35.00231, 'gps', 12, 'LTE',
-  true, 'connected', 'cellular', 123456789);
-insert into app.limiter_keys (day, key) values (current_date, sha256('limiter key'::bytea));
-insert into app.deletions (ride_id, deleted_date) values (gen_random_uuid(), current_date);
+select fx.ride_id, 0, 0, 32.79412, 35.00231, 'gps', 12, 'LTE',
+  true, 'connected', 'cellular', 123456789 from fx;
+insert into app.limiter_keys (day, key) select fx.key_day, sha256('limiter key'::bytea) from fx;
+insert into app.deletions (ride_id, deleted_date) select fx.del_id, current_date from fx;
 
 -- try(sql) runs one statement as the current role and returns its SQLSTATE, or 'ok'.
 create function pg_temp.try(sql text) returns text language plpgsql as $$
@@ -34,7 +44,8 @@ end;
 $$;
 grant execute on function pg_temp.try(text) to anon, authenticated, service_role, exporter;
 
--- Every relation in app and api, with one column to name in an UPDATE.
+-- Every relation in app and api (rpc holds none, test 05), with one column to name in
+-- an UPDATE.
 create temp table targets on commit drop as
 select c.oid::regclass::text as rel, n.nspname::text as nsp,
        (select quote_ident(a.attname) from pg_attribute a
@@ -43,14 +54,14 @@ select c.oid::regclass::text as rel, n.nspname::text as nsp,
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where n.nspname in ('app', 'api') and c.relkind in ('r', 'p', 'v', 'm', 'f');
 
--- Every function in app and api, called with typed nulls.
+-- Every function in app, api and rpc, called with typed nulls.
 create temp table calls on commit drop as
 select p.oid::regprocedure::text as fn,
        format('select %I.%I(%s)', n.nspname, p.proname,
               coalesce((select string_agg('null::' || format_type(t, null), ', ')
                         from unnest(p.proargtypes) t), '')) as sql
 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-where n.nspname in ('app', 'api');
+where n.nspname in ('app', 'api', 'rpc');
 
 create temp table probes (role text, rel text, op text, code text) on commit drop;
 grant select on targets, calls to anon, authenticated, service_role, exporter;
@@ -84,7 +95,8 @@ insert into probes select 'service_role', rel, 'insert', pg_temp.try(format('ins
 insert into probes select 'service_role', rel, 'update', pg_temp.try(format('update %s set %s = %s', rel, col, col)) from targets;
 insert into probes select 'service_role', rel, 'delete', pg_temp.try(format('delete from %s', rel)) from targets;
 insert into probes select 'service_role', rel, 'truncate', pg_temp.try(format('truncate %s', rel)) from targets;
-insert into probes select 'service_role', fn, 'execute', pg_temp.try(sql) from calls;
+-- The RPCs in rpc are service_role's on purpose (allowlist in 05); W06 tests them.
+insert into probes select 'service_role', fn, 'execute', pg_temp.try(sql) from calls where fn not like 'rpc.%';
 reset role;
 
 -- postgres created exporter, which gives it ADMIN but not SET on that role (Postgres 16+).
@@ -108,7 +120,7 @@ select is_empty($$ select rel, op, code from probes where role = 'anon' and op =
 select is_empty($$ select rel, op, code from probes where role = 'anon' and op in ('insert', 'update', 'delete', 'truncate') and code <> '42501' $$,
                 'anon cannot insert, update, delete or truncate anything in app or api');
 select is_empty($$ select rel, op, code from probes where role = 'anon' and op = 'execute' and code <> '42501' $$,
-                'anon cannot execute any function in app or api');
+                'anon cannot execute any function in app, api or rpc');
 
 select is((select count(*) from probes where role = 'authenticated')::int,
           (select 5 * count(*) from targets)::int + (select count(*) from calls)::int,
@@ -118,14 +130,14 @@ select is_empty($$ select rel, op, code from probes where role = 'authenticated'
 select is_empty($$ select rel, op, code from probes where role = 'authenticated' and op in ('insert', 'update', 'delete', 'truncate') and code <> '42501' $$,
                 'authenticated cannot insert, update, delete or truncate anything in app or api');
 select is_empty($$ select rel, op, code from probes where role = 'authenticated' and op = 'execute' and code <> '42501' $$,
-                'authenticated cannot execute any function in app or api');
+                'authenticated cannot execute any function in app, api or rpc');
 
 select is_empty($$ select rel, op, code from probes where role = 'service_role' and op = 'select' and code <> '42501' $$,
                 'service_role cannot read any table directly (it has BYPASSRLS, so privileges are the wall)');
 select is_empty($$ select rel, op, code from probes where role = 'service_role' and op in ('insert', 'update', 'delete', 'truncate') and code <> '42501' $$,
                 'service_role cannot write any table directly; writes go through W06 RPCs');
 select is_empty($$ select rel, op, code from probes where role = 'service_role' and op = 'execute' and code <> '42501' $$,
-                'service_role can execute nothing in app or api yet (W06 grants its RPCs)');
+                'service_role can execute nothing in app or api (its RPCs are in rpc)');
 
 select is_empty($$ select rel, op, code from probes where role = 'exporter' and op = 'select' and code <> '42501' $$,
                 'exporter cannot read any table in app');
@@ -135,12 +147,18 @@ select is_empty($$ select rel, op, code from probes where role = 'exporter' and 
                    and not (code = '42501' or (rel like 'api.%' and code in ('55000', '42809'))) $$,
                 'exporter cannot write anything in app or api');
 select is_empty($$ select rel, op, code from probes where role = 'exporter' and op = 'execute' and code <> '42501' $$,
-                'exporter cannot execute any function in app or api');
+                'exporter cannot execute any function in app, api or rpc');
 
 -- The rows are still there and unchanged: the refusals were real.
-select is((select count(*) from app.rides)::int, 1, 'the fixture ride survived every probe');
-select is((select count(*) from app.samples)::int, 1, 'the fixture sample survived every probe');
-select is((select count(*) from app.limiter_keys)::int, 1, 'the limiter key survived every probe');
+select ok((select count(*) from app.rides) = (select rides_before + 1 from fx)
+          and exists (select 1 from app.rides r join fx using (ride_id) where r.status = 'processed'),
+          'the fixture ride survived every probe, and no other ride changed in number');
+select ok((select count(*) from app.samples) = (select samples_before + 1 from fx)
+          and exists (select 1 from app.samples s join fx using (ride_id) where s.cell_id = 123456789),
+          'the fixture sample survived every probe');
+select ok((select count(*) from app.limiter_keys) = (select keys_before + 1 from fx)
+          and (select count(*) from app.deletions) = (select deletions_before + 1 from fx),
+          'the limiter key and the tombstone survived every probe');
 select is((select count(*) from app.lines where geom_version = '2026-12-20.1')::int, 16, 'the geometry survived every probe');
 
 -- Named cases, for readable failures on the tables that matter most.
