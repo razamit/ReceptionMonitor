@@ -13,10 +13,11 @@ interface Props {
   path: string;
   title: string;
   description?: string;
-  section: 'map' | 'lines' | 'operators' | 'ride';
+  section?: 'map' | 'lines' | 'operators' | 'ride';
   wide?: boolean;
+  noindex?: boolean;
 }
-const { lang, path, title, description, section, wide = false } = Astro.props;
+const { lang, path, title, description, section, wide = false, noindex = false } = Astro.props;
 const s = t(lang);
 const fixtures = usingFixtures();
 ---
@@ -30,15 +31,16 @@ const fixtures = usingFixtures();
     <link rel="alternate" hreflang="he" href={localize('he', path)} />
     <link rel="alternate" hreflang="en" href={localize('en', path)} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    {fixtures && <meta name="robots" content="noindex" />}
+    {(fixtures || noindex) && <meta name="robots" content="noindex" />}
   </head>
   <body class="min-h-screen bg-background">
+    <a href="#main" class="sr-only rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-50">{s.pages.skip}</a>
     {fixtures && <FakeBanner lang={lang} />}
     <Header lang={lang} path={path} section={section} />
-    <main class:list={['mx-auto px-4 sm:px-6', 'max-w-7xl']}>
+    <main id="main" tabindex="-1" class:list={['mx-auto px-4 sm:px-6', 'max-w-7xl']}>
       <slot />
     </main>
-    <Footer lang={lang} />
+    <Footer lang={lang} path={path} />
     <script>
       // Light motion: reveal marked blocks as they scroll into view.
       const els = document.querySelectorAll('[data-reveal]');

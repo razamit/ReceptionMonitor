@@ -2,6 +2,7 @@
 import { MapCanvas } from './MapCanvas.tsx';
 import { MapControls } from './MapControls.tsx';
 import { SegmentPanel } from './SegmentPanel.tsx';
+import { SegmentPicker } from './SegmentPicker.tsx';
 import { useMapViewModel } from './useMapViewModel.ts';
 import { Legend } from '../Legend.tsx';
 import { ErrorNote } from '../ui/Status.tsx';
@@ -16,6 +17,7 @@ export default function MapIsland({ lang, base }: { lang: Lang; base: string }) 
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_1fr]" data-testid="map-page" data-status={vm.status}>
       <aside className="space-y-6">
         <Card><CardBody><MapControls vm={vm} s={s} /></CardBody></Card>
+        <Card><CardBody><SegmentPicker vm={vm} s={s} lang={lang} /></CardBody></Card>
         <Card className="hidden lg:block"><CardBody><Legend metric={vm.choices.metric} lang={lang} s={s} /></CardBody></Card>
       </aside>
       <div className="min-w-0 space-y-4">

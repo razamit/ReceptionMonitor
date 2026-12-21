@@ -3,7 +3,7 @@ import { Map as MapIcon, Route, ChartColumn, TrainFront, Languages } from 'lucid
 import { localize, otherLangPath, t } from '../../i18n/index.ts';
 import type { Lang } from '../../lib/data/types.ts';
 
-interface Props { lang: Lang; path: string; section: 'map' | 'lines' | 'operators' | 'ride' }
+interface Props { lang: Lang; path: string; section?: 'map' | 'lines' | 'operators' | 'ride' }
 const { lang, path, section } = Astro.props;
 const s = t(lang);
 const items = [
@@ -25,7 +25,7 @@ const items = [
       href={otherLangPath(lang, path)}
       hreflang={lang === 'he' ? 'en' : 'he'}
       lang={lang === 'he' ? 'en' : 'he'}
-      aria-label={s.nav.languageLabel}
+      title={s.nav.languageLabel}
       class="order-2 flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm text-muted-foreground transition-colors hover:text-foreground sm:order-3"
     >
       <Languages aria-hidden className="size-4" /> {s.nav.language}

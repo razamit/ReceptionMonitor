@@ -1,0 +1,72 @@
+# Netlify settings for the ReceptionMonitor site. Set the site's base directory to `web`.
+# The site is static and reads its data from public storage (R2), so new data never
+# needs a rebuild. Set PUBLIC_DATA_BASE, PUBLIC_INGEST_BASE and, if wanted,
+# PUBLIC_BASEMAP_STYLE in the Netlify environment: their origins go into the CSP that
+# Astro writes as a <meta> tag with hashes of every inline script and style.
+# No analytics, no third-party scripts, no Netlify Forms (the deletion form posts
+# straight to the ingest service).
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Headers for every page. The meta CSP carries the fetch rules; this header adds what a
+# meta tag cannot (frame-ancestors) and repeats the strict parts.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "geolocation=(), camera=(), microphone=(), payment=(), usb=(), browsing-topics=()"
+    Strict-Transport-Security = "max-age=31536000"
+    Cross-Origin-Opener-Policy = "same-origin"
+
+# Built assets carry a content hash in their names.
+[[headers]]
+  for = "/_astro/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Fixture data in builds without PUBLIC_DATA_BASE. Short cache so a new build shows.
+[[headers]]
+  for = "/data/*"
+  [headers.values]
+    Cache-Control = "public, max-age=300"
+
+# Hebrew is the default at "/"; an explicit /he/ prefix goes there.
+[[redirects]]
+  from = "/he/*"
+  to = "/:splat"
+  status = 301
+
+# Short names people may type or find in the apps.
+[[redirects]]
+  from = "/delete"
+  to = "/privacy#delete"
+  status = 301
+
+[[redirects]]
+  from = "/en/delete"
+  to = "/en/privacy#delete"
+  status = 301
+
+[[redirects]]
+  from = "/download"
+  to = "/data"
+  status = 301
+
+[[redirects]]
+  from = "/en/download"
+  to = "/en/data"
+  status = 301
+
+# Unknown English paths get the English not found page; the rest fall to /404.html.
+[[redirects]]
+  from = "/en/*"
+  to = "/en/404"
+  status = 404

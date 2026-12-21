@@ -1,0 +1,15 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PageHeading from './PageHeading.astro';
+import { localize, t } from '../i18n/index.ts';
+import type { Lang } from '../lib/data/types.ts';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const s = t(lang);
+---
+<Layout lang={lang} path="/404" title={s.notFound.title} noindex>
+  <PageHeading title={s.notFound.title} intro={s.notFound.body}>
+    <p class="mt-6"><a href={localize(lang, '/')} class="text-accent underline underline-offset-4">{s.notFound.home}</a></p>
+  </PageHeading>
+</Layout>
