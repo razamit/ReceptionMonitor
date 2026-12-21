@@ -52,6 +52,7 @@ final class AppCoordinator {
     func launch() async {
         _ = try? await store.recoverInterrupted(now: Date())
         _ = try? await store.purge(olderThanDays: params.rawTickRetentionDays, now: Date())
+        recording.markReady()
         await rides.reload()
         await recording.observe()
     }

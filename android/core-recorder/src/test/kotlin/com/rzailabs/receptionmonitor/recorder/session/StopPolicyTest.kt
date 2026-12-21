@@ -2,7 +2,9 @@ package com.rzailabs.receptionmonitor.recorder.session
 
 import com.rzailabs.receptionmonitor.model.DeviceReading
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StopPolicyTest {
@@ -30,6 +32,11 @@ class StopPolicyTest {
     @Test fun maxDurationAt5Hours() {
         assertNull(policy.check(start, start + min(300) - 1, start + min(299), ok))
         assertEquals(EndReason.MAX_DURATION, policy.check(start, start + min(300), start + min(300), ok))
+    }
+
+    @Test fun reachedMaxDurationIsTrueFromExactly5Hours() {
+        assertFalse(policy.reachedMaxDuration(start, start + min(300) - 1))
+        assertTrue(policy.reachedMaxDuration(start, start + min(300)))
     }
 
     @Test fun lowBatteryUnder10UnlessCharging() {

@@ -21,6 +21,8 @@ public actor RecordingManager {
     private let judge: TrackFixJudge
     private let policy: RecordingEndPolicy
     private let tickS: Double
+    /// Grid slots inside the 5 hour limit (3,600 at the defaults).
+    private let maxTicks: Int
 
     private var run: Task<RecordingSummary, Never>?
     private var status = RecorderStatus.idle
@@ -48,6 +50,7 @@ public actor RecordingManager {
         self.judge = judge ?? UsableFixJudge(params: params)
         policy = RecordingEndPolicy(params: params)
         tickS = params.tickS
+        maxTicks = Int((params.maxRecordingS / params.tickS).rounded(.up))
     }
 
     // MARK: Public API
@@ -118,7 +121,7 @@ public actor RecordingManager {
                                tickCount: outcome.ticks, missedTicks: outcome.missed)
         var saved = true
         if outcome.ticks == 0 {
-            try? await store.discard(meta.id)
+            try? await store.discard(meta.id, force: true)
             saved = false
         } else {
             do { try await store.finish(meta.id, end: end) } catch { saved = false }
@@ -146,6 +149,13 @@ public actor RecordingManager {
             }
             if Task.isCancelled { return outcome }
             let now = clock.monotonicNow()
+            // The 5 hour rule is checked before the tick, so the tick due at 18,000 s is
+            // never stored and a full recording keeps to the server's 3,600 samples.
+            if now - meta.startedMono >= policy.params.maxRecordingS {
+                outcome.missed += max(0, maxTicks - index)
+                outcome.reason = .maxDuration
+                return outcome
+            }
             // Woken late (the app was suspended): take the newest due tick, count the rest
             // as missed, never catch up in a burst.
             let due = max(index, Int(((now - meta.startedMono) / tickS).rounded(.down)))

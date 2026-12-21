@@ -11,6 +11,9 @@ final class RecordingViewModel {
     private(set) var status = RecorderStatus.idle
     private(set) var authorization: CoreLocationSource.Authorization
     private(set) var errorText: String?
+    /// False until launch housekeeping (recovery and purge) has run, so Start cannot
+    /// race it.
+    private(set) var isReady = false
 
     private let manager: RecordingManager
     private let location: CoreLocationSource
@@ -25,8 +28,11 @@ final class RecordingViewModel {
     }
 
     var isRecording: Bool { status.phase == .recording }
-    var canStart: Bool { authorization == .whenInUse || authorization == .always }
-    var needsPreciseLocation: Bool { canStart && !location.hasPreciseLocation }
+    var hasPermission: Bool { authorization == .whenInUse || authorization == .always }
+    var canStart: Bool { isReady && hasPermission }
+    var needsPreciseLocation: Bool { hasPermission && !location.hasPreciseLocation }
+
+    func markReady() { isReady = true }
 
     /// Follows the manager's status for the life of the app.
     func observe() async {

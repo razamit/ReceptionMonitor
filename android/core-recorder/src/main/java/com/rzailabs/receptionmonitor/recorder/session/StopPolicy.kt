@@ -9,6 +9,14 @@ import com.rzailabs.receptionmonitor.model.RecordingParams
  */
 class StopPolicy(private val params: RecordingParams = RecordingParams.DEFAULT) {
 
+    /**
+     * True once the next tick would fall at or past the 5 hour limit. The session asks
+     * this before taking a tick, so a full recording stores at most
+     * maxRecordingS / tickS ticks (3,600), the server's samples-per-ride limit.
+     */
+    fun reachedMaxDuration(startElapsedMs: Long, nowElapsedMs: Long): Boolean =
+        nowElapsedMs - startElapsedMs >= params.maxRecordingS * 1000L
+
     fun check(
         startElapsedMs: Long,
         nowElapsedMs: Long,
@@ -16,7 +24,7 @@ class StopPolicy(private val params: RecordingParams = RecordingParams.DEFAULT) 
         device: DeviceReading?,
     ): EndReason? {
         val running = nowElapsedMs - startElapsedMs
-        if (running >= params.maxRecordingS * 1000L) return EndReason.MAX_DURATION
+        if (reachedMaxDuration(startElapsedMs, nowElapsedMs)) return EndReason.MAX_DURATION
         val pct = device?.batteryPct
         if (pct != null && pct < params.batteryStopRidePct && device.charging != true) {
             return EndReason.LOW_BATTERY

@@ -115,7 +115,10 @@ public protocol RideStore: Sendable {
     func create(_ meta: RecordingMeta) async throws
     func append(_ tick: RawTick, to id: RecordingID) async throws
     func finish(_ id: RecordingID, end: RecordingEnd) async throws
-    func discard(_ id: RecordingID) async throws
+    /// Deletes a recording. Throws `stillRecording` for a recording in state `recording`
+    /// unless `force` is set; only the recorder itself (and purge of unreadable folders)
+    /// may force, so the rides list can never delete the ride being recorded.
+    func discard(_ id: RecordingID, force: Bool) async throws
     func meta(_ id: RecordingID) async throws -> RecordingMeta?
     func list() async throws -> [RecordingMeta]
     func ticks(_ id: RecordingID) async throws -> [RawTick]
@@ -123,11 +126,19 @@ public protocol RideStore: Sendable {
     /// Call at launch, before a new recording starts.
     func recoverInterrupted(now: Date) async throws -> [RecordingID]
     /// Deletes recordings that ended more than `days` days before `now` (7 by default).
+    /// A recording that cannot be deleted is skipped; the rest are still purged.
     func purge(olderThanDays days: Int, now: Date) async throws -> [RecordingID]
+}
+
+public extension RideStore {
+    /// Deletes a finished recording; throws `stillRecording` for a running one.
+    func discard(_ id: RecordingID) async throws { try await discard(id, force: false) }
 }
 
 public enum RideStoreError: Error, Equatable {
     case unknownRecording(RecordingID)
     case alreadyExists(RecordingID)
     case notRecording(RecordingID)
+    /// A delete of the recording in progress without `force`.
+    case stillRecording(RecordingID)
 }

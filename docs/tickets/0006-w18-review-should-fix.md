@@ -1,6 +1,7 @@
 # 0006: W18 review should-fix items (iOS recorder) and tick limit on both apps
 
-Status: open. Fix after W20 merges; item 4 also on Android.
+Status: items 1, 2, 3, 4 and 6 fixed on branch fix-0006-ios (item 4 on iOS and Android,
+with tests). Item 5 open, belongs to W19.
 
 ## Symptom and evidence
 docs/reviews/W18-review.md, should-fix 1 to 6:

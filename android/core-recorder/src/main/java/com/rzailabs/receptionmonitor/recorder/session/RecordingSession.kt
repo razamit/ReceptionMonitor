@@ -69,6 +69,8 @@ class RecordingSession(
         while (true) {
             val wait = startElapsedMs + slot * tickMs - clock.elapsedMs()
             if (wait > 0) delay(wait)
+            // Checked before the tick, so a tick due at 5 hours is never stored.
+            if (stopPolicy.reachedMaxDuration(startElapsedMs, clock.elapsedMs())) return EndReason.MAX_DURATION
             val reason = tick()
             if (reason != null) return reason
             // After a stall (a frozen process, a slow store), skip the missed slots

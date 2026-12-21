@@ -70,13 +70,20 @@ public struct FakeDeviceInfoReader: DeviceInfoReader {
     public func read() -> DeviceInfo { info }
 }
 
-/// Records which folders were protected.
+/// Records which folders and files were protected.
 public final class RecordingStorageProtection: StorageProtection, @unchecked Sendable {
     private let urls = LockedBox<[URL]>([])
 
     public init() {}
 
+    private let files = LockedBox<[URL]>([])
+
     public func protect(directory: URL) throws { urls.update { $0.append(directory) } }
+    public func protect(file: URL) throws { files.update { $0.append(file) } }
+
+    /// Owner read and write only, so a test can see that the attributes reached the file.
+    public var fileAttributes: [FileAttributeKey: Any]? { [.posixPermissions: 0o600] }
 
     public var protectedDirectories: [URL] { urls.get() }
+    public var protectedFiles: [URL] { files.get() }
 }

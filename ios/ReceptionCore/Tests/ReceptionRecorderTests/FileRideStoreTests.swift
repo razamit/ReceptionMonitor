@@ -37,6 +37,11 @@ import ReceptionModel
         let saved = try #require(try await store.meta(m.id))
         #expect(saved.state == .recorded && saved.endReason == .user && saved.tickCount == 3)
         #expect(protection.protectedDirectories.map(\.lastPathComponent) == [root.lastPathComponent, m.id.value])
+        // Item 6: every file gets the protection itself, meta.json on each rewrite.
+        #expect(protection.protectedFiles.map(\.lastPathComponent) == ["meta.json", "ticks.jsonl", "meta.json"])
+        let ticksPath = root.appendingPathComponent(m.id.value).appendingPathComponent("ticks.jsonl").path
+        let perms = try FileManager.default.attributesOfItem(atPath: ticksPath)[.posixPermissions] as? Int
+        #expect(perms == 0o600)
         await #expect(throws: RideStoreError.notRecording(m.id)) { try await store.append(tick(3), to: m.id) }
         try? FileManager.default.removeItem(at: root)
     }
@@ -82,6 +87,72 @@ import ReceptionModel
         #expect(Set(try await store.list().map(\.id)) == [recent.id, running.id])
         #expect(try await store.list().first?.id == recent.id)  // newest first
         try? FileManager.default.removeItem(at: root)
+    }
+
+    @Test func theRunningRecordingCannotBeDeletedWithoutForce() async throws {
+        let m = meta()
+        try await store.create(m)
+        try await store.append(tick(0), to: m.id)
+        await #expect(throws: RideStoreError.stillRecording(m.id)) { try await store.discard(m.id) }
+        try await store.append(tick(1), to: m.id)  // still recording
+        // Also refused when only the meta says recording (no open handle in this instance).
+        let other = FileRideStore(root: root, protection: protection)
+        await #expect(throws: RideStoreError.stillRecording(m.id)) { try await other.discard(m.id) }
+        try await store.finish(m.id, end: RecordingEnd(reason: .user, endedMono: 105, endedWall: wall, tickCount: 2, missedTicks: 0))
+        try await store.discard(m.id)
+        #expect(try await store.meta(m.id) == nil)
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    @Test func launchHousekeepingBetweenCreateAndTickZeroKeepsTheRecording() async throws {
+        let m = meta()
+        try await store.create(m)
+        #expect(try await store.recoverInterrupted(now: wall).isEmpty)
+        try await store.append(tick(0), to: m.id)
+        #expect(try await store.meta(m.id)?.state == .recording)
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    @Test func purgeRemovesUnreadableFoldersAfterSevenDays() async throws {
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        func damaged(_ name: String, ageDays: Double) throws -> URL {
+            let dir = root.appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+            try Data("{not json".utf8).write(to: dir.appendingPathComponent("meta.json"))
+            try Data("{\"lat\":32.5}\n".utf8).write(to: dir.appendingPathComponent("ticks.jsonl"))
+            let date = wall.addingTimeInterval(-ageDays * 86_400)
+            for path in [dir.appendingPathComponent("meta.json"), dir.appendingPathComponent("ticks.jsonl"), dir] {
+                try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: path.path)
+            }
+            return dir
+        }
+        _ = try damaged("old-damaged", ageDays: 8)
+        _ = try damaged("recent-damaged", ageDays: 2)
+        let noMeta = root.appendingPathComponent("old-no-meta", isDirectory: true)
+        try FileManager.default.createDirectory(at: noMeta, withIntermediateDirectories: false)
+        try FileManager.default.setAttributes([.modificationDate: wall.addingTimeInterval(-9 * 86_400)], ofItemAtPath: noMeta.path)
+        let removed = try await store.purge(olderThanDays: 7, now: wall)
+        #expect(Set(removed.map(\.value)) == ["old-damaged", "old-no-meta"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["recent-damaged"])
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    @Test func oneFailingDeleteDoesNotStopThePurge() async throws {
+        let stuck = meta(wall.addingTimeInterval(-8 * 86_400))
+        let old = meta(wall.addingTimeInterval(-9 * 86_400))
+        for m in [stuck, old] {
+            try await store.create(m)
+            try await store.append(tick(0), to: m.id)
+            try await store.finish(m.id, end: RecordingEnd(reason: .user, endedMono: 100, endedWall: m.startedWall, tickCount: 1, missedTicks: 0))
+        }
+        let stuckDir = root.appendingPathComponent(stuck.id.value)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: stuckDir.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: stuckDir.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        #expect(try await store.purge(olderThanDays: 7, now: wall) == [old.id])
+        #expect(try await store.list().map(\.id) == [stuck.id])
     }
 
     @Test func recorderWritesToTheFileStoreEndToEnd() async throws {

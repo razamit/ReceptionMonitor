@@ -7,7 +7,7 @@ struct RecordingView: View {
     var body: some View {
         NavigationStack {
             List {
-                if !model.canStart {
+                if !model.hasPermission {
                     Section {
                         Text("Location permission is needed to place each measurement on the rail line.")
                         Button("Allow location") { model.requestPermission() }
