@@ -1,0 +1,31 @@
+---
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import Layout from '../layouts/Layout.astro';
+import PageHeading from './PageHeading.astro';
+import { localize, t } from '../i18n/index.ts';
+import { buildRoutes, routeName } from '../lib/buildGeometry.ts';
+import { formatNumber } from '../lib/data/format.ts';
+import type { Lang } from '../lib/data/types.ts';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const s = t(lang);
+const routes = buildRoutes();
+const Chevron = lang === 'he' ? ChevronLeft : ChevronRight;
+---
+<Layout lang={lang} path="/line/" title={s.line.indexTitle} section="lines">
+  <PageHeading title={s.line.indexTitle} intro={s.line.indexIntro} />
+  <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="route-list">
+    {routes.map((r) => (
+      <li data-reveal>
+        <a href={localize(lang, `/line/${r.id}`)} class="group flex h-full items-center justify-between gap-4 rounded-2xl border border-border p-5 transition-colors hover:border-accent">
+          <span>
+            <span class="block font-semibold">{routeName(r, lang)}</span>
+            <span class="mt-1 block text-sm text-muted-foreground">{s.line.length(formatNumber(r.length_km, lang))} · {r.stops.length} {s.line.stations}</span>
+          </span>
+          <Chevron aria-hidden className="size-4 shrink-0 text-subtle-foreground transition-colors group-hover:text-accent" />
+        </a>
+      </li>
+    ))}
+  </ul>
+</Layout>

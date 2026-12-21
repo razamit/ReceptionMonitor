@@ -98,6 +98,8 @@ export function MapCanvas({ lang, segments, stations, selected, onSelect, railAt
         return;
       }
       mapRef.current = map;
+      // Lets the smoke test find a segment on screen; not used by the page.
+      (box.current as HTMLDivElement & { rmMap?: MlMap }).rmMap = map;
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), lang === 'he' ? 'top-left' : 'top-right');
       // Tile or style errors are logged quietly; the data layers keep working.
       map.on('error', (e) => console.warn('map error', e.error?.message ?? e));
