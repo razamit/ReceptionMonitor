@@ -74,3 +74,23 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
       - name: Unit, Robolectric and model contract tests, debug build
         run: ./gradlew test assembleDebug
+
+  database:
+    name: Database (migrations and pgTAP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - name: Generated data migrations match their sources
+        run: python3 supabase/scripts/gen_data_migrations.py check
+      # Database, API gateway, PostgREST and auth only. postgres-meta is left out, so the
+      # gateway has no /pg route.
+      - name: Start the local stack (applies every migration)
+        run: supabase start -x studio,mailpit,logflare,vector,imgproxy,edge-runtime,supavisor,postgres-meta
+      - name: pgTAP suite
+        run: supabase test db
+      - name: Stop the local stack
+        if: always()
+        run: supabase stop --no-backup
