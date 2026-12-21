@@ -1,0 +1,29 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PageHeading from './PageHeading.astro';
+import LineIsland from '../components/line/LineIsland.tsx';
+import { localize, t } from '../i18n/index.ts';
+import { buildRoutes, routeName } from '../lib/buildGeometry.ts';
+import { dataBase } from '../lib/data/client.ts';
+import { formatNumber } from '../lib/data/format.ts';
+import type { Lang, RouteDef } from '../lib/data/types.ts';
+
+interface Props { lang: Lang; route: RouteDef }
+const { lang, route } = Astro.props;
+const s = t(lang);
+const others = buildRoutes().filter((r) => r.id !== route.id);
+---
+<Layout lang={lang} path={`/line/${route.id}`} title={routeName(route, lang)} section="lines">
+  <PageHeading title={routeName(route, lang)} intro={s.line.intro}>
+    <p class="mt-2 text-sm text-subtle-foreground">{s.line.length(formatNumber(route.length_km, lang))}</p>
+  </PageHeading>
+  <LineIsland client:load lang={lang} base={dataBase()} routeId={route.id} />
+  <nav class="mt-12" aria-label={s.line.other}>
+    <h2 class="text-lg font-semibold">{s.line.other}</h2>
+    <ul class="mt-3 flex flex-wrap gap-2">
+      {others.map((r) => (
+        <li><a href={localize(lang, `/line/${r.id}`)} class="inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground">{routeName(r, lang)}</a></li>
+      ))}
+    </ul>
+  </nav>
+</Layout>

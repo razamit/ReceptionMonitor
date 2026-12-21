@@ -1,0 +1,52 @@
+---
+import { Map as MapIcon, Route, ChartColumn, TrainFront, Languages } from 'lucide-react';
+import { localize, otherLangPath, t } from '../../i18n/index.ts';
+import type { Lang } from '../../lib/data/types.ts';
+
+interface Props { lang: Lang; path: string; section: 'map' | 'lines' | 'operators' | 'ride' }
+const { lang, path, section } = Astro.props;
+const s = t(lang);
+const items = [
+  { id: 'map', href: localize(lang, '/'), label: s.nav.map, Icon: MapIcon },
+  { id: 'lines', href: localize(lang, '/line/'), label: s.nav.lines, Icon: Route },
+  { id: 'operators', href: localize(lang, '/operators'), label: s.nav.operators, Icon: ChartColumn },
+  { id: 'ride', href: localize(lang, '/ride'), label: s.nav.ride, Icon: TrainFront },
+] as const;
+---
+<header class="border-b border-border bg-background">
+  <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
+    <a href={localize(lang, '/')} class="me-auto flex items-center gap-2 font-semibold tracking-tight">
+      <span class="flex size-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+        <TrainFront aria-hidden className="size-4" />
+      </span>
+      <span>{s.siteName}</span>
+    </a>
+    <a
+      href={otherLangPath(lang, path)}
+      hreflang={lang === 'he' ? 'en' : 'he'}
+      lang={lang === 'he' ? 'en' : 'he'}
+      aria-label={s.nav.languageLabel}
+      class="order-2 flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm text-muted-foreground transition-colors hover:text-foreground sm:order-3"
+    >
+      <Languages aria-hidden className="size-4" /> {s.nav.language}
+    </a>
+    <nav aria-label={s.nav.menu} class="order-3 -mx-1 w-full overflow-x-auto sm:order-2 sm:w-auto">
+      <ul class="flex gap-1">
+        {items.map(({ id, href, label, Icon }) => (
+          <li>
+            <a
+              href={href}
+              aria-current={section === id ? 'page' : undefined}
+              class:list={[
+                'flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm whitespace-nowrap transition-colors',
+                section === id ? 'bg-accent-soft font-medium text-accent' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              ]}
+            >
+              <Icon aria-hidden className="size-4" /> {label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+</header>

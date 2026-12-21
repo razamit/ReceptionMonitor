@@ -1,0 +1,10 @@
+---
+import LinePage from '../../views/LinePage.astro';
+import { buildRoutes } from '../../lib/buildGeometry.ts';
+
+export function getStaticPaths() {
+  return buildRoutes().map((route) => ({ params: { route: route.id }, props: { route } }));
+}
+const { route } = Astro.props;
+---
+<LinePage lang="he" route={route} />

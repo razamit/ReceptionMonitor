@@ -1,0 +1,51 @@
+---
+import '../styles/global.css';
+import Header from '../components/layout/Header.astro';
+import Footer from '../components/layout/Footer.astro';
+import FakeBanner from '../components/layout/FakeBanner.astro';
+import { localize, t } from '../i18n/index.ts';
+import { usingFixtures } from '../lib/data/client.ts';
+import type { Lang } from '../lib/data/types.ts';
+
+interface Props {
+  lang: Lang;
+  /** Language-neutral path of this page, such as "/operators". */
+  path: string;
+  title: string;
+  description?: string;
+  section: 'map' | 'lines' | 'operators' | 'ride';
+  wide?: boolean;
+}
+const { lang, path, title, description, section, wide = false } = Astro.props;
+const s = t(lang);
+const fixtures = usingFixtures();
+---
+<!doctype html>
+<html lang={lang} dir={s.dir}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} · {s.siteName}</title>
+    <meta name="description" content={description ?? s.tagline} />
+    <link rel="alternate" hreflang="he" href={localize('he', path)} />
+    <link rel="alternate" hreflang="en" href={localize('en', path)} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {fixtures && <meta name="robots" content="noindex" />}
+  </head>
+  <body class="min-h-screen bg-background">
+    {fixtures && <FakeBanner lang={lang} />}
+    <Header lang={lang} path={path} section={section} />
+    <main class:list={['mx-auto px-4 sm:px-6', 'max-w-7xl']}>
+      <slot />
+    </main>
+    <Footer lang={lang} />
+    <script>
+      // Light motion: reveal marked blocks as they scroll into view.
+      const els = document.querySelectorAll('[data-reveal]');
+      const io = new IntersectionObserver((entries) => {
+        for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-visible'); io.unobserve(e.target); }
+      }, { rootMargin: '0px 0px -10% 0px' });
+      els.forEach((el) => io.observe(el));
+    </script>
+  </body>
+</html>

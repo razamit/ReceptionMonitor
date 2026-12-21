@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:receptionmonitor:public:v1:ride",
+  "title": "rides/<ride_id>.json: one released ride",
+  "description": "Samples are columnar. Columns come only from the public sample fields of plan section 2: no lat, lon or cell_id. Values follow schema/v1/sample.schema.json; absent values are null.",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "public_ride": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Public ride record, plan section 4: no device, build, operator brand or hour beside a ride.",
+      "properties": {
+        "ride_id": {
+          "$ref": "urn:receptionmonitor:public:v1:common#/$defs/ride_id"
+        },
+        "route_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "from_station": {
+          "type": "string"
+        },
+        "to_station": {
+          "type": "string"
+        },
+        "period": {
+          "$ref": "urn:receptionmonitor:public:v1:common#/$defs/period"
+        },
+        "day_part": {
+          "enum": [
+            "morning",
+            "midday",
+            "evening",
+            "night"
+          ]
+        },
+        "network_group": {
+          "$ref": "urn:receptionmonitor:public:v1:common#/$defs/network_group"
+        },
+        "platform": {
+          "enum": [
+            "android",
+            "ios"
+          ]
+        },
+        "trust": {
+          "enum": [
+            "attested",
+            "unattested"
+          ]
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "geom_version": {
+          "type": "string"
+        },
+        "duration_s": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "test_bytes_down": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "test_bytes_up": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "ride_id",
+        "route_id",
+        "line_ids",
+        "from_station",
+        "to_station",
+        "period",
+        "day_part",
+        "network_group",
+        "platform",
+        "trust",
+        "schema_version",
+        "geom_version",
+        "duration_s",
+        "sample_count",
+        "test_bytes_down",
+        "test_bytes_up"
+      ]
+    }
+  },
+  "properties": {
+    "format_version": {
+      "const": 1
+    },
+    "fake": {
+      "type": "boolean",
+      "description": "True for generated sample data. The site shows a banner."
+    },
+    "notice": {
+      "type": "string"
+    },
+    "ride": {
+      "$ref": "#/$defs/public_ride"
+    },
+    "samples": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "t_offset_s",
+              "line_id",
+              "track_km",
+              "segment_id",
+              "loc_source",
+              "accuracy_m",
+              "speed_mps",
+              "rat",
+              "in_service",
+              "data_state",
+              "transport",
+              "display_override",
+              "rsrp",
+              "rsrq",
+              "rssi",
+              "sinr",
+              "cqi",
+              "timing_advance",
+              "nr_ss_rsrp",
+              "nr_ss_rsrq",
+              "nr_ss_sinr",
+              "pci",
+              "tac",
+              "arfcn",
+              "band",
+              "bandwidth_khz",
+              "neighbour_count",
+              "cell_info_age_ms",
+              "latency_ms",
+              "probe_ok",
+              "probe_err",
+              "conn_reused",
+              "connect_ms",
+              "colo",
+              "asn_group",
+              "down_kbps",
+              "down_bytes",
+              "down_ms",
+              "up_kbps",
+              "up_bytes",
+              "up_ms",
+              "test_err",
+              "battery_pct",
+              "charging",
+              "screen_on"
+            ]
+          },
+          "contains": {
+            "const": "t_offset_s"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      "required": [
+        "columns",
+        "rows"
+      ]
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "t_offset_s": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "kind": {
+            "enum": [
+              "dropout_start",
+              "dropout_end",
+              "rat_change",
+              "cell_change"
+            ]
+          },
+          "line_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "track_km": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "t_offset_s",
+          "kind",
+          "line_id",
+          "track_km"
+        ]
+      }
+    }
+  },
+  "required": [
+    "format_version",
+    "fake",
+    "ride",
+    "samples",
+    "events"
+  ]
+}

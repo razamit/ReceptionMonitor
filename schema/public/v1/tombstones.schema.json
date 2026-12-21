@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:receptionmonitor:public:v1:tombstones",
+  "title": "tombstones.json: IDs of deleted rides",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format_version": {
+      "const": 1
+    },
+    "fake": {
+      "type": "boolean",
+      "description": "True for generated sample data. The site shows a banner."
+    },
+    "notice": {
+      "type": "string"
+    },
+    "ride_ids": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:receptionmonitor:public:v1:common#/$defs/ride_id"
+      }
+    }
+  },
+  "required": [
+    "format_version",
+    "fake",
+    "ride_ids"
+  ]
+}

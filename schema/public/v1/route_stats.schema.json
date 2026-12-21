@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:receptionmonitor:public:v1:route_stats",
+  "title": "route_stats.json: per route, period, network group, platform and trust",
+  "description": "Medians over rides of each ride's own median. connected_share is the share of samples with working data; nr_share the share on 5G.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format_version": {
+      "const": 1
+    },
+    "fake": {
+      "type": "boolean",
+      "description": "True for generated sample data. The site shows a banner."
+    },
+    "notice": {
+      "type": "string"
+    },
+    "geom_version": {
+      "type": "string"
+    },
+    "columns": {
+      "const": [
+        "route_id",
+        "period",
+        "network_group",
+        "platform",
+        "trust",
+        "rides",
+        "rsrp_p50",
+        "latency_ms_p50",
+        "down_kbps_p50",
+        "up_kbps_p50",
+        "connected_share_p50",
+        "nr_share_p50",
+        "dropouts_per_100km_p50"
+      ]
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 13,
+        "maxItems": 13,
+        "prefixItems": [
+          {
+            "type": "string"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/period"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/network_group"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/platform_filter"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/trust_filter"
+          },
+          {
+            "type": "integer",
+            "minimum": 1
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "format_version",
+    "fake",
+    "geom_version",
+    "columns",
+    "rows"
+  ]
+}

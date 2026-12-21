@@ -1,0 +1,60 @@
+/*
+ * Design tokens: the one place for colours, fonts, sizes and radii. The Paper review
+ * (W16) may change these values; components only use the names.
+ * Rules: neutral palette, one accent #2563EB, Inter and Heebo, no dark mode, no text
+ * under 14px, radius at most rounded-2xl (16px), no heavy shadows.
+ */
+@theme {
+  --font-sans: "Inter Variable", "Heebo Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-hebrew: "Heebo Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: #ffffff;
+  --color-surface: #fafafa;
+  --color-muted: #f4f4f5;
+  --color-border: #e4e4e7;
+  --color-border-strong: #d4d4d8;
+  --color-foreground: #18181b;
+  --color-muted-foreground: #52525b;
+  --color-subtle-foreground: #71717a;
+
+  --color-accent: #2563eb;
+  --color-accent-hover: #1d4ed8;
+  --color-accent-soft: #eff6ff;
+  --color-accent-foreground: #ffffff;
+
+  --color-notice: #fffbeb;
+  --color-notice-border: #fde68a;
+  --color-notice-foreground: #78350f;
+
+  /* Data scale: one blue in five steps, worst (0) to best (4). No red or green. */
+  --color-data-0: #bfdbfe;
+  --color-data-1: #93c5fd;
+  --color-data-2: #60a5fa;
+  --color-data-3: #2563eb;
+  --color-data-4: #1e3a8a;
+  /* "Not enough data": grey, drawn hatched or dashed. */
+  --color-data-none: #a1a1aa;
+  --color-data-none-bg: #f4f4f5;
+  /* Tunnels on the line view. */
+  --color-tunnel: #e4e4e7;
+
+  --text-sm: 14px;
+  --text-sm--line-height: 1.45;
+  --text-base: 16px;
+  --text-base--line-height: 1.6;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+  --text-4xl: 36px;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+
+  --shadow-sm: 0 1px 2px rgb(24 24 27 / 0.05);
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}

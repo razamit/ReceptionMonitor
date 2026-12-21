@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:receptionmonitor:public:v1:common",
+  "title": "Shared definitions of the public files",
+  "$defs": {
+    "meta": {
+      "type": "object",
+      "properties": {
+        "format_version": {
+          "const": 1
+        },
+        "fake": {
+          "type": "boolean",
+          "description": "True for generated sample data. The site shows a banner."
+        },
+        "notice": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "format_version",
+        "fake"
+      ]
+    },
+    "network_group": {
+      "enum": [
+        "partner_hot",
+        "cellcom",
+        "pelephone",
+        "jawwal",
+        "ooredoo_ps",
+        "other"
+      ]
+    },
+    "period": {
+      "type": "string",
+      "pattern": "^(all|\\d{4}-\\d{2}|\\d{4}-W\\d{2})$"
+    },
+    "ride_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "relpath": {
+      "type": "string",
+      "pattern": "^(?!/)(?!.*\\.\\.)(?![a-z]+:)[A-Za-z0-9_./{}-]+$"
+    },
+    "trust_filter": {
+      "enum": [
+        "attested",
+        "all"
+      ]
+    },
+    "platform_filter": {
+      "enum": [
+        "all",
+        "android",
+        "ios"
+      ]
+    },
+    "nullable_number": {
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  }
+}
