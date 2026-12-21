@@ -5,6 +5,9 @@
   store) build and test on Linux. Apple-only code (`Sources/ReceptionRecorder/Apple/`,
   `AppleStorageProtection`) sits behind `#if canImport(...) && os(iOS)`.
   `ReceptionFakes` holds the fakes the tests use (clock, location, radio, device, store).
+  `ReceptionNetTest` runs the latency and throughput tests beside a recording: an
+  HTTP/1.1 client over a cellular-only `NWConnection` (`Transport/NWByteConnection.swift`,
+  Apple only), a portable `URLSession` client, the Budget Manager and the scheduler.
 - `App/ReceptionMonitor/`: the SwiftUI app: plain screens, Info.plist, purpose strings
   in English and Hebrew, and a draft `PrivacyInfo.xcprivacy`.
 - `project.yml`: XcodeGen spec. The generated `.xcodeproj` is not committed.
@@ -21,6 +24,16 @@ docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v "$PWD":/src -w /src swift:6
 The tests read the shared fixtures in `schema/fixtures/v1`. With `RC_EXPORT_DIR` set,
 `builtChunkValidatesAndExports` also writes a Swift-built chunk, finish and delete for
 `node schema/scripts/validate.mjs`.
+
+Probes against a local `wrangler dev` of `worker/` (run `npm ci` in `worker/` once):
+
+```
+ios/ReceptionCore/scripts/wrangler-probes.sh
+```
+
+The test endpoint is the `RM_NETTEST_ENDPOINT` build setting in `project.yml`
+(placeholder `https://rm-test.rzailabs.com` until the hostname is chosen). On a phone
+the tests require cellular, so a LAN `http://` endpoint only works on the simulator.
 
 ## On the Mac
 
