@@ -80,7 +80,14 @@ public final class URLSessionNetTestClient: NetTestClient, @unchecked Sendable {
         request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
         let outcome = await run(request, body: body, deadlineS: cutS)
         let counted = outcome.headers["x-received-bytes"].flatMap(Int.init)
-        return transfer(outcome, okStatus: 204, bytes: counted ?? Int(outcome.sentBytes))
+        var result = transfer(outcome, okStatus: 204, bytes: counted ?? Int(outcome.sentBytes))
+        // Only the Worker's answer confirms bytes; `countOfBytesSent` may count bytes still
+        // in the send buffer (review W20 finding 1).
+        if outcome.failure != nil || outcome.status != 204 {
+            result.bytes = 0
+            result.bytesConfirmed = false
+        }
+        return result
     }
 
     // MARK: Helpers

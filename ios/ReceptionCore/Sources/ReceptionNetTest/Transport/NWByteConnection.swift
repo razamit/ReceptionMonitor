@@ -2,6 +2,7 @@
 import Foundation
 import Network
 import Security
+import ReceptionModel
 
 /// Makes `NWConnection`s that may use the cellular interface only (plan section 3), so
 /// the tests measure the mobile network even when the phone joined the train Wi-Fi.
@@ -9,13 +10,16 @@ import Security
 public struct CellularConnectionFactory: ByteConnectionFactory {
     /// False only for the simulator and local debugging, where there is no cellular path.
     public var requireCellular: Bool
+    /// Connections that were ready on another interface and so were refused.
+    public let offCellular = OffCellularLog()
 
     public init(requireCellular: Bool = true) {
         self.requireCellular = requireCellular
     }
 
     public func makeConnection(host: String, port: Int, useTLS: Bool) -> ByteConnection {
-        NWByteConnection(host: host, port: port, useTLS: useTLS, requireCellular: requireCellular)
+        NWByteConnection(host: host, port: port, useTLS: useTLS, requireCellular: requireCellular,
+                         offCellular: offCellular)
     }
 }
 
@@ -24,6 +28,9 @@ public struct CellularConnectionFactory: ByteConnectionFactory {
 /// - `requiredInterfaceType = .cellular`: the system never routes it over Wi-Fi. Without a
 ///   cellular path the connection goes to `.waiting`; that is reported at once as
 ///   `noNetwork` (the tests run in bad coverage too, and a failed test is a result).
+///   When it is ready, its path is checked again: a ready path without cellular is
+///   cancelled, failed as `noNetwork` and written to the `OffCellularLog`, so a Wi-Fi
+///   measurement can never pass as a cellular one.
 /// - Expensive and constrained (Low Data Mode) paths are allowed: cellular is expensive
 ///   by definition.
 /// - TLS offers ALPN `http/1.1` only, since the client speaks HTTP/1.1.
@@ -33,8 +40,12 @@ public final class NWByteConnection: ByteConnection, @unchecked Sendable {
     private let lock = NSLock()
     private var openContinuation: CheckedContinuation<Void, Error>?
     private var cancelled = false
+    private let requireCellular: Bool
+    private let offCellular: OffCellularLog?
 
-    public init(host: String, port: Int, useTLS: Bool, requireCellular: Bool) {
+    public init(host: String, port: Int, useTLS: Bool, requireCellular: Bool, offCellular: OffCellularLog? = nil) {
+        self.requireCellular = requireCellular
+        self.offCellular = offCellular
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
         let parameters: NWParameters
@@ -50,6 +61,10 @@ public final class NWByteConnection: ByteConnection, @unchecked Sendable {
         parameters.prohibitConstrainedPaths = false
         let nwPort = NWEndpoint.Port(rawValue: UInt16(clamping: port)) ?? .https
         connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: parameters)
+    }
+
+    deinit {
+        connection.cancel()
     }
 
     public func open() async throws {
@@ -109,7 +124,13 @@ public final class NWByteConnection: ByteConnection, @unchecked Sendable {
     private func handle(_ state: NWConnection.State) {
         switch state {
         case .ready:
-            resumeOpen(throwing: nil)
+            if requireCellular, connection.currentPath?.usesInterfaceType(.cellular) != true {
+                offCellular?.record(Self.transport(of: connection.currentPath))
+                resumeOpen(throwing: .noNetwork)
+                connection.cancel()
+            } else {
+                resumeOpen(throwing: nil)
+            }
         case .waiting(let error):
             resumeOpen(throwing: Self.openFailure(error, waiting: true))
             connection.cancel()
@@ -144,6 +165,12 @@ public final class NWByteConnection: ByteConnection, @unchecked Sendable {
         case .tls: return .tls
         default: return .closed
         }
+    }
+
+    /// The interface a refused path was on, in `transport` terms.
+    static func transport(of path: NWPath?) -> Transport {
+        guard let path else { return .none }
+        return path.usesInterfaceType(.wifi) ? .wifi : .other
     }
 
     static func openFailure(_ error: NWError, waiting: Bool) -> ConnectionFailure {

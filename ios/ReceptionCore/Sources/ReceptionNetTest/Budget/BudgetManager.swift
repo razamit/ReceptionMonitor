@@ -6,13 +6,15 @@ import Foundation
 /// window plus the test's planned bytes stay within the cap. Probes are never stopped by
 /// the cap, but their bytes count.
 ///
-/// Pure value type; the `NetTestManager` owns one per recording.
+/// Pure value type. The `NetTestManager` keeps one for its whole life on absolute
+/// monotonic time, so stopping and starting a recording does not reset the cap.
 public struct BudgetManager: Sendable, Equatable {
     public static let windowS: Double = 3600
     /// Allowance per request for request and response heads in a throughput test's plan.
     public static let headAllowanceBytes = 1024
 
-    public let capBytesPerHour: Int
+    /// The profile's cap; the manager sets it at each start, the entries stay.
+    public var capBytesPerHour: Int
     private var entries: [Entry] = []
     public private(set) var totalBytes = 0
 

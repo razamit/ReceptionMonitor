@@ -18,6 +18,17 @@ final class CancelScope: @unchecked Sendable {
         if late { connection.cancel() }
     }
 
+    /// Takes `connection` out of the scope so a later cancel (a deadline timer that already
+    /// woke) cannot reach it. Returns false when the scope was already cancelled; the
+    /// connection is then cancelled or about to be, and must not be kept.
+    func detach(_ connection: ByteConnection) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !cancelled else { return false }
+        connections.removeAll { $0 === connection }
+        return true
+    }
+
     /// Cancels every attached connection. `byDeadline` marks the cancel as a timeout.
     func cancel(byDeadline: Bool) {
         lock.lock()

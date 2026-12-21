@@ -13,7 +13,10 @@ import ReceptionModel
 /// - Download and upload each use their own connection and close it after, so a cut test
 ///   never leaves the probe connection half read.
 /// - 204 (probe), 200 (download) and 204 (upload) pass. 429 and 5xx are endpoint trouble
-///   (`endpoint`), other statuses are `http`.
+///   (`endpoint`), other statuses are `http`, judged before any body is read.
+/// - A download passes only with a body of exactly the requested size.
+/// - An upload's bytes are those the Worker confirmed; a cut or failed upload reports 0
+///   bytes and no kbps (`TransferResult.bytesConfirmed`).
 ///
 /// Calls are meant to run one at a time (the `NetTestManager` does that).
 public actor HTTP1NetTestClient: NetTestClient {
@@ -72,7 +75,9 @@ public actor HTTP1NetTestClient: NetTestClient {
         }
         switch outcome {
         case .passed(let record, let keep):
-            if let keep, !scope.isCancelled { kept = keep } else { keep?.connection.cancel() }
+            // Detach under the scope's lock: a deadline timer that woke just now must not
+            // cancel the connection after it is kept (review W20 finding 4).
+            if let keep, scope.detach(keep.connection) { kept = keep } else { keep?.connection.cancel() }
             return ProbeResult(record: record, wireBytes: wire)
         case .failed(let error):
             scope.cancel(byDeadline: false)
@@ -108,16 +113,18 @@ public actor HTTP1NetTestClient: NetTestClient {
             return .failed(Self.probeError(error))
         }
         let latencyS = watch.elapsed
+        guard head.status == 204 else {
+            // Endpoint or proxy trouble, judged from the status line alone: the body of a
+            // 429 or 5xx is not read, so a large or endless one cannot turn it into a
+            // network failure. The next probe starts on a new connection.
+            stream.connection.cancel()
+            return .failed(Self.statusError(head.status))
+        }
         do {
             try await stream.discardBody(head.framing(), limit: 64 * 1024)
         } catch {
             stream.connection.cancel()
             return .failed(Self.probeError(error))
-        }
-        guard head.status == 204 else {
-            // Endpoint or proxy trouble: start the next probe on a new connection.
-            stream.connection.cancel()
-            return .failed(Self.statusError(head.status))
         }
         let keep = head.allowsReuse && !stream.hasBufferedBytes
         if !keep { stream.connection.cancel() }
@@ -146,7 +153,13 @@ public actor HTTP1NetTestClient: NetTestClient {
                 try await stream.send(request)
                 let head = try await stream.readHead()
                 guard head.status == 200 else { return Self.statusError(head.status).testError }
-                try await stream.discardBody(head.framing()) { progress.body = $0 }
+                let framing = try head.framing()
+                // A body of the wrong size is not the test object (a proxy or portal page).
+                if case .length(let length) = framing, length != bytes { return .http }
+                // Reading stops at the requested size, so a longer body cannot run past
+                // the planned budget.
+                try await stream.discardBody(framing, limit: bytes) { progress.body = $0 }
+                guard progress.body == bytes else { return .http }
                 progress.markDone()
                 return nil
             } catch {
@@ -181,9 +194,10 @@ public actor HTTP1NetTestClient: NetTestClient {
                 }
                 let head = try await stream.readHead()
                 guard head.status == 204 else { return Self.statusError(head.status).testError }
-                if let counted = head.value("x-received-bytes").flatMap(Int.init), counted >= 0 {
-                    progress.body = counted
-                }
+                // The Worker answers after reading the whole body, so the answer confirms
+                // it; its own count wins when present.
+                let counted = head.value("x-received-bytes").flatMap(Int.init).flatMap { $0 >= 0 ? $0 : nil }
+                progress.confirm(counted ?? progress.body)
                 progress.markDone()
                 return nil
             } catch {
@@ -191,8 +205,11 @@ public actor HTTP1NetTestClient: NetTestClient {
             }
         }
         stream.connection.cancel()
+        // Without the Worker's answer only the handed over count is known, and that may
+        // still have sat in the send buffer at the cut (review W20 finding 1): report
+        // no bytes and no kbps. The handed over bytes still count for the budget.
         return progress.result(error: Self.finalError(error, scope: scope, bytes: progress.body),
-                               wireBytes: stream.wireBytes)
+                               wireBytes: stream.wireBytes, confirmedOnly: true)
     }
 
     private func newStream() -> HTTP1Stream {
@@ -230,12 +247,18 @@ enum EndpointPaths {
 final class TransferProgress: @unchecked Sendable {
     private let lock = NSLock()
     private var bodyBytes = 0
+    private var confirmedBytes: Int?
     private var sentAt: ContinuousClock.Instant?
     private var doneAt: ContinuousClock.Instant?
 
     var body: Int {
         get { lock.lock(); defer { lock.unlock() }; return bodyBytes }
         set { lock.lock(); bodyBytes = newValue; lock.unlock() }
+    }
+
+    /// The peer confirmed `bytes` body bytes (upload).
+    func confirm(_ bytes: Int) {
+        lock.lock(); confirmedBytes = bytes; lock.unlock()
     }
 
     func markRequestSent() {
@@ -247,18 +270,20 @@ final class TransferProgress: @unchecked Sendable {
     }
 
     /// Milliseconds from the request to the end (or to now, after a cut); 0 when the
-    /// request was never sent.
-    func result(error: TestError?, wireBytes: Int) -> TransferResult {
+    /// request was never sent. With `confirmedOnly` (upload) the bytes are the confirmed
+    /// count, or 0 and unconfirmed when the peer never confirmed any.
+    func result(error: TestError?, wireBytes: Int, confirmedOnly: Bool = false) -> TransferResult {
         lock.lock()
         let sent = sentAt
         let end = doneAt ?? .now
-        let bytes = bodyBytes
+        let bytes = confirmedOnly ? (confirmedBytes ?? 0) : bodyBytes
+        let confirmed = !confirmedOnly || confirmedBytes != nil
         lock.unlock()
         var ms = 0
         if let sent {
             let d = end - sent
             ms = wholeMs(Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18)
         }
-        return TransferResult(bytes: bytes, ms: ms, error: error, wireBytes: wireBytes)
+        return TransferResult(bytes: bytes, ms: ms, error: error, wireBytes: wireBytes, bytesConfirmed: confirmed)
     }
 }
