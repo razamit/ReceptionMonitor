@@ -2,7 +2,7 @@
 -- data contract forbids even if an RPC has a bug.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(38);
 
 -- Geometry: every imported version matches its manifest and W02's chainage.
 select is_empty($$
@@ -58,6 +58,12 @@ select has_index('app', 'rides', 'rides_status_batch', 'rides index on (status, 
 
 select ok((select value from app.config where key = 'accepted_geom_versions') ? '2026-12-20.1',
           'config accepts geometry 2026-12-20.1');
+select ok((select value from app.config where key = 'accepted_geom_versions') ? '2026-12-20.2'
+          and (select value #>> '{}' from app.config where key = 'current_geom_version') = '2026-12-20.2',
+          'config accepts geometry 2026-12-20.2 and makes it current');
+select ok((select count(*) from app.junctions where geom_version = '2026-12-20.2')
+          > (select count(*) from app.junctions where geom_version = '2026-12-20.1'),
+          'geometry 2026-12-20.2 has the junction that 2026-12-20.1 missed');
 select is((select count(*) from app.operators where network_group not in (select network_group from app.network_groups))::int, 0,
           'every operator maps to a known network group');
 
@@ -75,8 +81,10 @@ values (gen_random_uuid(), $3, $1, $2, current_date, 1, '2026-12-20.1', $5, '1.0
 
 select lives_ok($$ execute ins_ride('processed', null, sha256('a'::bytea), '2027-01-05T07:00:00+02:00', 'android') $$,
   'a valid finished Android ride is accepted');
-select lives_ok($$ execute ins_ride('open', now() + interval '24 hours', sha256('b'::bytea), '2027-01-05T07:00:00+02:00', 'ios') $$,
+select lives_ok($$ execute ins_ride('open', date_trunc('hour', now()) + interval '25 hours', sha256('b'::bytea), '2027-01-05T07:00:00+02:00', 'ios') $$,
   'a valid open iOS ride is accepted');
+select throws_ok($$ execute ins_ride('open', now() + interval '24 hours 1 second', sha256('b2'::bytea), '2027-01-05T07:00:00+02:00', 'ios') $$,
+  '23514', null, 'open_until is stored on the hour, not as the upload time');
 select throws_ok($$ execute ins_ride('processed', now(), sha256('c'::bytea), '2027-01-05T07:00:00+02:00', 'android') $$,
   '23514', null, 'a finished ride cannot keep a time beside its ID (open_until)');
 select throws_ok($$ execute ins_ride('open', null, sha256('d'::bytea), '2027-01-05T07:00:00+02:00', 'android') $$,
@@ -85,6 +93,8 @@ select throws_ok($$ execute ins_ride('processed', null, 'short'::bytea, '2027-01
   '23514', null, 'secret_hash must be a 32 byte SHA-256');
 select throws_ok($$ execute ins_ride('processed', null, sha256('e'::bytea), '2027-01-05T07:30:00+02:00', 'android') $$,
   '23514', null, 'started_hour must be on the hour');
+select throws_ok($$ execute ins_ride('processed', null, sha256('e2'::bytea), '2027-01-05T07:00:00.4+02:00', 'android') $$,
+  '23514', null, 'started_hour must be on the hour to the microsecond');
 select throws_ok($$ execute ins_ride('rejected', null, sha256('f'::bytea), '2027-01-05T07:00:00+02:00', 'android') $$,
   '23514', null, 'rejected rides are stubs, not ride rows');
 
@@ -107,6 +117,42 @@ select throws_ok($$
     'ios', '1.0.0', '17', 1, 'light', 1, 'Apple', 'iPhone15,2', '42502', 'user', 'cellcom',
     '2027-01-05T07:00:00+02:00', 60, 1, 0, 0) $$,
   '23503', null, 'a ride must name an imported geometry version');
+
+-- Review findings 4, 5 and 8 (W05 fix round).
+select throws_ok($$
+  update app.rides set attestation_kind = 'play_integrity', attestation_token = repeat('t', 100)
+  where ride_id = (select ride_id from app.rides where status = 'processed' and secret_hash = sha256('a'::bytea)) $$,
+  '23514', null, 'a finished ride cannot keep its attestation token');
+select lives_ok($$
+  update app.rides set attestation_kind = 'play_integrity', attestation_token = repeat('t', 100)
+  where secret_hash = sha256('b'::bytea) $$,
+  'an open ride may hold its attestation token until finish');
+select throws_ok($$
+  update app.rides set attestation_kind = null where secret_hash = sha256('b'::bytea) $$,
+  '23514', null, 'a token needs its kind');
+select throws_ok($$
+  insert into app.ride_stubs (ride_id, kind, expires_at) values (gen_random_uuid(), 'rejected', now() + interval '24 hours 1 second') $$,
+  '23514', null, 'a stub expiry is stored on the hour');
+select throws_ok($$
+  insert into app.samples (ride_id, idx, t_offset_s, lat, lon, loc_source, rat, in_service, data_state, transport)
+  select ride_id, 0, 0, 32.794123456789, 35.00231, 'interpolated', 'LTE', true, 'connected', 'cellular'
+  from app.rides where secret_hash = sha256('a'::bytea) $$,
+  '23514', null, 'a sample position has at most 5 decimals');
+select lives_ok($$
+  insert into app.samples (ride_id, idx, t_offset_s, lat, lon, loc_source, rat, in_service, data_state, transport)
+  select ride_id, 0, 0, 32.79412, 35.00231, 'interpolated', 'LTE', true, 'connected', 'cellular'
+  from app.rides where secret_hash = sha256('a'::bytea) $$,
+  'a sample position with 5 decimals is accepted');
+select throws_ok($$
+  insert into app.ride_events (ride_id, idx, kind, t_offset_s, from_value, to_value)
+  select ride_id, 0, 'rat_change', 0, repeat('x', 100000), 'NR' from app.rides where secret_hash = sha256('a'::bytea) $$,
+  '23514', null, 'an event value is short, never free text');
+select throws_ok($$ insert into app.field_stats (field, value, ride_count) values ('device_model', 'SM-S921B', 5) $$,
+  '23514', null, 'field_stats names a value only with at least 20 rides');
+select throws_ok($$ insert into app.field_stats (field, value, ride_count) values ('device_model', 'SM-S921B', 21) $$,
+  '23514', null, 'field_stats counts are multiples of 5');
+select lives_ok($$ insert into app.field_stats (field, value, ride_count) values ('device_model', 'other', 5) $$,
+  'field_stats folds small values into other');
 
 select * from finish();
 rollback;

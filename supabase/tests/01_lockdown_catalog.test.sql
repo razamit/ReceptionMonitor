@@ -3,7 +3,7 @@
 -- views and functions that W06, W07 and W24 add later.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(25);
 
 -- Roles that must never reach app or api. service_role is the ingest function: it gets
 -- EXECUTE on W06's RPCs only, never a table. exporter reads api views only.
@@ -61,7 +61,7 @@ select is_empty($$
   select r.role, c.oid::regclass, p.priv
   from outsiders r
   cross join pg_class c
-  cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p(priv)
+  cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN']) p(priv)
   where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p', 'v', 'm', 'f')
     and has_table_privilege(r.role, c.oid, p.priv)
 $$, 'anon, authenticated, service_role and exporter hold no privilege on any relation in app');
@@ -94,7 +94,7 @@ select is_empty($$
   select r.role, c.oid::regclass, p.priv
   from outsiders r
   cross join pg_class c
-  cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p(priv)
+  cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN']) p(priv)
   where r.role <> 'exporter'
     and c.relnamespace = 'api'::regnamespace
     and (has_table_privilege(r.role, c.oid, p.priv) or has_any_column_privilege(r.role, c.oid, 'SELECT, INSERT, UPDATE, REFERENCES'))
@@ -109,9 +109,9 @@ $$, 'exporter can SELECT every relation in api');
 
 select is_empty($$
   select c.oid::regclass, p.priv from pg_class c
-  cross join unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p(priv)
+  cross join unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN']) p(priv)
   where c.relnamespace = 'api'::regnamespace and has_table_privilege('exporter', c.oid, p.priv)
-$$, 'exporter cannot write, truncate, reference or trigger on any relation in api');
+$$, 'exporter cannot write, truncate, reference, trigger or maintain any relation in api');
 
 -- 15 api holds views only: no table that could hold data outside RLS
 select is_empty($$
@@ -124,9 +124,7 @@ select is_empty($$
   select r.role, p.oid::regprocedure from outsiders r cross join pg_proc p
   where p.pronamespace in ('app'::regnamespace, 'api'::regnamespace)
     and has_function_privilege(r.role, p.oid, 'EXECUTE')
-    -- W06 lists its three RPCs here when it grants them to service_role:
-    -- and not (r.role = 'service_role' and p.oid::regprocedure::text in (...))
-$$, 'no outsider can execute a function in app or api');
+$$, 'no outsider can execute a function in app or api (W06 RPCs live in schema rpc, see 05)');
 
 -- 17 a null proacl means the default ACL, which lets PUBLIC execute
 select is_empty($$
@@ -142,10 +140,20 @@ select is_empty($$
     and (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb or rolreplication)
 $$, 'anon, authenticated and exporter are not superuser, BYPASSRLS, CREATEROLE, CREATEDB or REPLICATION');
 
-select ok((select not rolcanlogin from pg_roles where rolname = 'exporter'),
-          'exporter cannot log in until the owner sets a password out of band');
+-- Locally exporter has no login. On the hosted project the owner enables it out of band
+-- with a connection limit (README), so the suite passes there too; a plain LOGIN fails.
+select ok((select not rolcanlogin or rolconnlimit between 1 and 4 from pg_roles where rolname = 'exporter'),
+          'exporter cannot log in, or only with the connection limit the owner sets out of band');
 
--- 20 no outsider inherits a stronger role
+-- 20 nobody is a member of exporter except postgres, which created it (ADMIN only, no
+-- INHERIT, no SET). A member such as authenticator could switch to exporter.
+select is_empty($$
+  select m.member::regrole, m.inherit_option, m.set_option from pg_auth_members m
+  where m.roleid = 'exporter'::regrole
+    and not (m.member = 'postgres'::regrole and not m.inherit_option and not m.set_option)
+$$, 'no role but postgres (ADMIN only) is a member of exporter');
+
+-- 21 no outsider inherits a stronger role
 select is_empty($$
   select r.role, s.rolname from outsiders r cross join pg_roles s
   where r.role <> s.rolname
@@ -153,7 +161,7 @@ select is_empty($$
     and pg_has_role(r.role, s.rolname, 'USAGE')
 $$, 'anon, authenticated, service_role and exporter inherit no other of these roles');
 
--- 21 ownership: every object in app and api belongs to postgres
+-- 22 ownership: every object in app and api belongs to postgres
 select is_empty($$
   select c.oid::regclass, c.relowner::regrole from pg_class c
   where c.relnamespace in ('app'::regnamespace, 'api'::regnamespace) and c.relowner <> 'postgres'::regrole
@@ -164,7 +172,7 @@ select is_empty($$
   where p.pronamespace in ('app'::regnamespace, 'api'::regnamespace) and p.proowner <> 'postgres'::regrole
 $$, 'every function in app and api is owned by postgres');
 
--- 23 api views run with their owner's rights; security_invoker would need exporter
+-- 24 api views run with their owner's rights; security_invoker would need exporter
 -- privileges on app
 select is_empty($$
   select c.oid::regclass from pg_class c
@@ -172,12 +180,13 @@ select is_empty($$
     and coalesce(c.reloptions, '{}') @> array['security_invoker=true']
 $$, 'no api view uses security_invoker, so exporter needs no privilege on app');
 
--- 24 functions in app run with a fixed search_path when they are SECURITY DEFINER
+-- 25 SECURITY DEFINER functions in app and api pin an empty search_path. A list such as
+-- `public, pg_temp` would let an object created in public shadow a built-in.
 select is_empty($$
   select p.oid::regprocedure from pg_proc p
   where p.pronamespace in ('app'::regnamespace, 'api'::regnamespace) and p.prosecdef
-    and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')
-$$, 'every SECURITY DEFINER function in app and api pins its search_path');
+    and not coalesce(p.proconfig, '{}') @> array['search_path=""']
+$$, 'every SECURITY DEFINER function in app and api sets search_path to empty');
 
 select * from finish();
 rollback;
