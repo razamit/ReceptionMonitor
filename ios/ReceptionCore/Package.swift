@@ -12,15 +12,21 @@ let package = Package(
         .library(name: "ReceptionModel", targets: ["ReceptionModel"]),
         .library(name: "ReceptionRecorder", targets: ["ReceptionRecorder"]),
         .library(name: "ReceptionFakes", targets: ["ReceptionFakes"]),
+        .library(name: "ReceptionNetTest", targets: ["ReceptionNetTest"]),
     ],
     targets: [
         .target(name: "ReceptionModel"),
         .target(name: "ReceptionRecorder", dependencies: ["ReceptionModel"]),
         .target(name: "ReceptionFakes", dependencies: ["ReceptionModel", "ReceptionRecorder"]),
+        .target(name: "ReceptionNetTest", dependencies: ["ReceptionModel", "ReceptionRecorder"]),
         .testTarget(name: "ReceptionModelTests", dependencies: ["ReceptionModel"]),
         .testTarget(
             name: "ReceptionRecorderTests",
             dependencies: ["ReceptionModel", "ReceptionRecorder", "ReceptionFakes"]
+        ),
+        .testTarget(
+            name: "ReceptionNetTestTests",
+            dependencies: ["ReceptionModel", "ReceptionRecorder", "ReceptionFakes", "ReceptionNetTest"]
         ),
     ]
 )

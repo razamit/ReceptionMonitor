@@ -33,8 +33,13 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_STRICT_CONCURRENCY: complete
+        # Test endpoint (W08 Worker). Placeholder until the owner picks the hostname;
+        # override per build, such as http://192.168.1.10:8787 for a local wrangler dev.
+        RM_NETTEST_ENDPOINT: "https://rm-test.rzailabs.com"
     dependencies:
       - package: ReceptionCore
         product: ReceptionModel
       - package: ReceptionCore
         product: ReceptionRecorder
+      - package: ReceptionCore
+        product: ReceptionNetTest
