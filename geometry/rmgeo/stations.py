@@ -8,6 +8,9 @@ from .chainage import LineRef
 from .line_router import feature_point
 
 ON_LINE_MAX_M = 150.0
+# A station that is not a listed stop of a line is placed on it only when this close,
+# so a station on a parallel line nearby does not get a zone on the wrong line.
+NOT_A_STOP_MAX_M = 40.0
 END_OFFSET_MAX_M = 40.0
 PLATFORM_SEARCH_M = 400.0
 PLATFORM_LINE_MAX_M = 30.0
@@ -32,8 +35,10 @@ def _nearest_station(point, placed) -> str:
                                                  placed[s]["y"] - point[1]))
 
 
-def place_on_lines(placed: dict, refs: dict[str, LineRef], platforms) -> list[dict]:
-    """One record per (station, line) pair where the station lies within 150 m."""
+def place_on_lines(placed: dict, refs: dict[str, LineRef], platforms,
+                   stops: dict[str, set] | None = None) -> list[dict]:
+    """One record per (station, line) pair where the station lies within 150 m and is
+    a listed stop of the line, or lies within 40 m of it."""
     plats = _platform_points(platforms)
     owner = {p["id"]: _nearest_station(p["centroid"], placed) for p in plats}
     out = []
@@ -41,6 +46,9 @@ def place_on_lines(placed: dict, refs: dict[str, LineRef], platforms) -> list[di
         for lid, ref in refs.items():
             m, dist = ref.project(st["x"], st["y"])
             if dist > ON_LINE_MAX_M:
+                continue
+            is_stop = stops is None or sid in stops.get(lid, ())
+            if not is_stop and dist > NOT_A_STOP_MAX_M:
                 continue
             at_end = m <= 1.0 or m >= ref.length_m - 1.0
             if at_end and dist > END_OFFSET_MAX_M:
