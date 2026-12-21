@@ -1,0 +1,84 @@
+{
+  "$comment": "Shared parameters for both apps, the reference models and the server. Source: plan section 3 (measurement), section 4 (filter F1 to F11, checks C1 to C5) and section 5 (limits). Changing a filter value means a new filter_version.",
+  "params_version": 1,
+  "filter": {
+    "filter_version": 1,
+    "tick_s": 5,
+    "f1_max_accuracy_m": 50,
+    "f1_max_fix_age_s": 5,
+    "f1_reject_mock": true,
+    "f2_corridor_m": 100,
+    "f2_tunnel_portal_m": 150,
+    "f3_off_fixes_to_end_run": 2,
+    "f3_max_on_gap_s": 1200,
+    "f4_min_fixes": 3,
+    "f4_max_fix_gap_s": 15,
+    "f4_min_speed_mps": 8,
+    "f4_min_advance_m": 60,
+    "f5_station_stop_split_s": 600,
+    "f5_min_progress_m": 2000,
+    "f5_min_peak_speed_mps": 15,
+    "f6_zone_margin_m": 300,
+    "f6_min_stations": 2,
+    "f6_max_overshoot_m": 300,
+    "f7_max_track_m": 20000,
+    "f7_max_open_m": 3000,
+    "f7_mean_speed_fixes": 12,
+    "f7_brake_mps2": 0.5,
+    "f7_max_extension_s": 1200,
+    "f8_line_switch_m": 15,
+    "f9_coord_decimals": 5,
+    "f10_min_ticks": 60,
+    "f10_min_length_m": 5000
+  },
+  "server_checks": {
+    "c1_max_track_distance_m": 10,
+    "c2_max_age_days": 30,
+    "c3_max_overshoot_m": 300,
+    "c4_max_speed_mps": 60,
+    "c4_min_progress_m": 5000,
+    "c4_max_stop_s": 1200,
+    "c5_mcc": "425"
+  },
+  "recording": {
+    "end_after_no_fix_once_fixed_s": 900,
+    "end_after_no_fix_from_start_s": 1800,
+    "max_recording_s": 18000,
+    "raw_tick_retention_days": 7,
+    "battery_stop_tests_pct": 20,
+    "battery_stop_ride_pct": 10
+  },
+  "budgets": {
+    "light": {
+      "probe_every_s": 15,
+      "probe_timeout_s": 3,
+      "down_bytes": 1048576,
+      "down_cut_s": 5,
+      "up_bytes": 262144,
+      "up_cut_s": 5,
+      "throughput_every_s": 300,
+      "hard_cap_bytes_per_hour": 18000000
+    },
+    "detailed": {
+      "probe_every_s": 10,
+      "probe_timeout_s": 3,
+      "down_bytes": 4194304,
+      "down_cut_s": 8,
+      "up_bytes": 1048576,
+      "up_cut_s": 8,
+      "throughput_every_s": 240,
+      "hard_cap_bytes_per_hour": 80000000
+    },
+    "throughput_when_roaming": false
+  },
+  "upload": {
+    "max_chunks": 8,
+    "max_samples_per_chunk": 500,
+    "max_samples_per_ride": 3600,
+    "max_chunk_gzip_bytes": 102400,
+    "max_chunk_json_bytes": 614400,
+    "retry_backoff_s": [60, 300, 1800, 7200, 86400],
+    "keep_if_only_429_503_network_days": 30,
+    "give_up_after_other_5xx_days": 14
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "t_offset_s": 2400,
+  "lat": 31.80211,
+  "lon": 35.10442,
+  "loc_source": "interpolated",
+  "rat": "NONE",
+  "in_service": false,
+  "data_state": "disconnected",
+  "transport": "none",
+  "probe_ok": false,
+  "down_bytes": 0,
+  "down_ms": 5000,
+  "test_err": "no_network"
+}

@@ -1,0 +1,18 @@
+{
+  "chunk-count-zero.json": {
+    "keyword": "minimum",
+    "instancePath": "/chunk_count"
+  },
+  "chunk-count-9.json": {
+    "keyword": "maximum",
+    "instancePath": "/chunk_count"
+  },
+  "missing-sample-count.json": {
+    "keyword": "required",
+    "instancePath": ""
+  },
+  "extra-field.json": {
+    "keyword": "additionalProperties",
+    "instancePath": ""
+  }
+}

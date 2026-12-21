@@ -1,0 +1,5 @@
+{
+  "status": "conflict",
+  "conflict": "seq_content",
+  "retry_after_s": 60
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:receptionmonitor:v1:delete",
+  "title": "POST /ingest/v1/delete request body",
+  "description": "Answers 200 also when the ride is already gone. Also posted by the deletion form on the privacy page.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ride_id", "ride_secret"],
+  "properties": {
+    "ride_id": { "$ref": "urn:receptionmonitor:v1:common#/$defs/ride_id" },
+    "ride_secret": { "$ref": "urn:receptionmonitor:v1:common#/$defs/ride_secret" }
+  }
+}

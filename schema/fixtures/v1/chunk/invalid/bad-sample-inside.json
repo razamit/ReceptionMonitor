@@ -1,0 +1,28 @@
+{
+  "ride_id": "6f1c0c1e-8f0a-4b7e-9d53-2a4c1e7b9f10",
+  "ride_secret": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA",
+  "seq": 1,
+  "samples": [
+    {
+      "t_offset_s": 5,
+      "lat": 31.78872,
+      "lon": 35.20291,
+      "loc_source": "gps",
+      "accuracy_m": 8,
+      "speed_mps": 0,
+      "rat": "LTE+",
+      "in_service": true,
+      "data_state": "connected",
+      "transport": "wifi",
+      "latency_ms": 61.5,
+      "probe_ok": true,
+      "conn_reused": false,
+      "connect_ms": 140,
+      "colo": "TLV",
+      "asn_group": "pelephone",
+      "battery_pct": 54,
+      "charging": true,
+      "screen_on": true
+    }
+  ]
+}

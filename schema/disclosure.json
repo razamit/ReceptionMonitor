@@ -1,0 +1,1350 @@
+{
+  "$comment": "Maps every field the phone sends (schemas ride, sample, chunk, finish and delete in schema/v1/) to a consent line (plan section 4, item 3), its purpose, where it goes, whether it is public, and the Play data safety and Apple privacy label types. CI fails when a schema field has no entry or an entry names no schema field (scripts/check-disclosure.mjs). Lines with in_outline false are not yet in the section 4 outline; W31 must cover them. Store types are a first draft for W29.",
+  "disclosure_version": 1,
+  "destinations": {
+    "public": "in the public ride files and dumps after release",
+    "public_as": "published only in the transformed form named in public",
+    "aggregate_only": "only in field_stats summary tables, never beside a ride",
+    "server": "stored on our server, never published",
+    "server_hashed": "stored on our server only as a SHA-256 hash",
+    "transport_only": "used to handle the call; not stored as such"
+  },
+  "consent_lines": {
+    "tick.position": {
+      "text": "Every 5 seconds: your position along the rail line with GPS accuracy and speed.",
+      "in_outline": true
+    },
+    "tick.time": {
+      "text": "Every 5 seconds: the seconds since the start of the kept part of the ride (not the clock time).",
+      "in_outline": false
+    },
+    "tick.network": {
+      "text": "Every 5 seconds: network type and connection state.",
+      "in_outline": true
+    },
+    "tick.signal": {
+      "text": "Every 5 seconds, on Android: the signal strength and quality.",
+      "in_outline": true
+    },
+    "tick.cell": {
+      "text": "Every 5 seconds, on Android: the identifiers of the serving cell, its band and channel.",
+      "in_outline": true
+    },
+    "tick.tests": {
+      "text": "Every 5 seconds: the results of latency and speed tests, with the network and the Cloudflare site that carried them.",
+      "in_outline": true
+    },
+    "tick.battery": {
+      "text": "Every 5 seconds: battery level, charging and screen state.",
+      "in_outline": true
+    },
+    "ride.device": {
+      "text": "Once per ride: phone maker and model, OS major version, app version.",
+      "in_outline": true
+    },
+    "ride.operator": {
+      "text": "Once per ride: the operator of the network and, on Android, the SIM's operator, roaming and whether a second SIM is active (on iPhone the operator you pick).",
+      "in_outline": true
+    },
+    "ride.start_hour": {
+      "text": "Once per ride: the hour the ride started.",
+      "in_outline": true
+    },
+    "ride.length": {
+      "text": "Once per ride: its length.",
+      "in_outline": true
+    },
+    "ride.budget": {
+      "text": "Once per ride: the measurement budget.",
+      "in_outline": true
+    },
+    "ride.id": {
+      "text": "Once per ride: a random ride ID.",
+      "in_outline": true
+    },
+    "ride.secret": {
+      "text": "Once per ride: a random deletion code that only your phone and the hashed copy on our server know.",
+      "in_outline": false
+    },
+    "ride.technical": {
+      "text": "Once per ride: version numbers of the data format, the rail map, the privacy filter and the consent text you agreed to.",
+      "in_outline": false
+    },
+    "ride.track_fit": {
+      "text": "Once per ride: how far, as a median and a high value in metres, the GPS fixes lay to the side of the track, so car rides beside the line can be told apart.",
+      "in_outline": false
+    },
+    "ride.attestation": {
+      "text": "Once per ride, when available: a check from Google Play or Apple that the upload comes from the real app.",
+      "in_outline": false
+    },
+    "upload.structure": {
+      "text": "With each upload: the part number and counts that let the server reassemble the ride.",
+      "in_outline": false
+    }
+  },
+  "not_collected": [
+    "name",
+    "phone number",
+    "email",
+    "account",
+    "device ID (IMEI, Android ID, IDFV)",
+    "advertising ID",
+    "contacts",
+    "IP address (seen by Supabase and Cloudflare, not stored by us)",
+    "raw GPS trace",
+    "clock time of the ride beyond the starting hour"
+  ],
+  "fields": [
+    {
+      "field": "ride_id",
+      "schemas": [
+        "chunk",
+        "finish",
+        "delete"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.id",
+      "purpose": "Links the chunks of one ride and lets the rider find and delete it. Random per ride, not tied to the phone.",
+      "destination": "server",
+      "public": "yes",
+      "play_data_type": "none",
+      "apple_data_type": "none",
+      "none_reason": "random per-ride identifier, not tied to a device, account or person"
+    },
+    {
+      "field": "ride_secret",
+      "schemas": [
+        "chunk",
+        "finish",
+        "delete"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.secret",
+      "purpose": "Proves the caller made the ride before appending, finishing or deleting it.",
+      "destination": "server_hashed",
+      "public": "no",
+      "play_data_type": "none",
+      "apple_data_type": "none",
+      "none_reason": "random per-ride code, stored only as a SHA-256 hash"
+    },
+    {
+      "field": "seq",
+      "schemas": [
+        "chunk"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "upload.structure",
+      "purpose": "Orders the chunks of a ride.",
+      "destination": "transport_only",
+      "public": "no",
+      "play_data_type": "none",
+      "apple_data_type": "none",
+      "none_reason": "not user data: a technical value about the upload or the app"
+    },
+    {
+      "field": "ride",
+      "schemas": [
+        "chunk"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "upload.structure",
+      "purpose": "Container of the ride header in chunk 0.",
+      "destination": "transport_only",
+      "public": "no",
+      "play_data_type": "none",
+      "apple_data_type": "none",
+      "none_reason": "not user data: a technical value about the upload or the app"
+    },
+    {
+      "field": "samples",
+      "schemas": [
+        "chunk"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "upload.structure",
+      "purpose": "Container of the samples of a chunk.",
+      "destination": "transport_only",
+      "public": "no",
+      "play_data_type": "none",
+      "apple_data_type": "none",
+      "none_reason": "not user data: a technical value about the upload or the app"
+    },
+    {
+      "field": "chunk_count",
+      "schemas": [
+        "finish"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "upload.structure",
+      "purpose": "Lets the server see that no chunk is missing.",
+      "destination": "transport_only",
+      "public": "no",
+      "play_data_type": "none",
+      "apple_data_type": "none",
+      "none_reason": "not user data: a technical value about the upload or the app"
+    },
+    {
+      "field": "sample_count",
+      "schemas": [
+        "finish",
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.length",
+      "purpose": "Lets the server check the ride is complete; part of the public ride record.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "schema_version",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.technical",
+      "purpose": "Data format version.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "none",
+      "apple_data_type": "none",
+      "none_reason": "not user data: a technical value about the upload or the app"
+    },
+    {
+      "field": "geom_version",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.technical",
+      "purpose": "Rail map version the filter used; needed to re-check positions.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "none",
+      "apple_data_type": "none",
+      "none_reason": "not user data: a technical value about the upload or the app"
+    },
+    {
+      "field": "platform",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.device",
+      "purpose": "Android or iPhone, since the two record different fields.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "Diagnostics: Other Diagnostic Data"
+    },
+    {
+      "field": "app_version",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.device",
+      "purpose": "Finds rides recorded by a faulty app version.",
+      "destination": "aggregate_only",
+      "public": "aggregate",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "Diagnostics: Other Diagnostic Data"
+    },
+    {
+      "field": "os_version",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.device",
+      "purpose": "OS major version, to explain differences in radio values.",
+      "destination": "aggregate_only",
+      "public": "aggregate",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "Diagnostics: Other Diagnostic Data"
+    },
+    {
+      "field": "filter_version",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.technical",
+      "purpose": "Privacy filter version; a bad version can be pulled from publication.",
+      "destination": "aggregate_only",
+      "public": "aggregate",
+      "play_data_type": "none",
+      "apple_data_type": "none",
+      "none_reason": "not user data: a technical value about the upload or the app"
+    },
+    {
+      "field": "budget_profile",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.budget",
+      "purpose": "Light or detailed test budget, which changes test sizes.",
+      "destination": "aggregate_only",
+      "public": "aggregate",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "consent_version",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.technical",
+      "purpose": "Which consent text the rider agreed to.",
+      "destination": "server",
+      "public": "no",
+      "play_data_type": "none",
+      "apple_data_type": "none",
+      "none_reason": "not user data: a technical value about the upload or the app"
+    },
+    {
+      "field": "device_maker",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.device",
+      "purpose": "Phones differ in reception; compared in summary tables.",
+      "destination": "aggregate_only",
+      "public": "aggregate",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "Diagnostics: Other Diagnostic Data"
+    },
+    {
+      "field": "device_model",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.device",
+      "purpose": "Phones differ in reception; compared in summary tables.",
+      "destination": "aggregate_only",
+      "public": "aggregate",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "Diagnostics: Other Diagnostic Data"
+    },
+    {
+      "field": "operator_mccmnc",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.operator",
+      "purpose": "The network the phone used, the core of the per-operator comparison.",
+      "destination": "public_as",
+      "public": "as network_group beside a ride; brand in summary tables",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "Diagnostics: Other Diagnostic Data"
+    },
+    {
+      "field": "operator_name",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.operator",
+      "purpose": "Operator name as the phone shows it, to check the code.",
+      "destination": "aggregate_only",
+      "public": "aggregate",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "Diagnostics: Other Diagnostic Data"
+    },
+    {
+      "field": "operator_source",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.operator",
+      "purpose": "Whether the operator came from the phone or from the rider's pick.",
+      "destination": "aggregate_only",
+      "public": "aggregate",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "Diagnostics: Other Diagnostic Data"
+    },
+    {
+      "field": "sim_mccmnc",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "ride.operator",
+      "purpose": "Shows virtual operators that ride on another network.",
+      "destination": "aggregate_only",
+      "public": "aggregate",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "none",
+      "none_reason": "Android only; the iPhone app never sends it"
+    },
+    {
+      "field": "roaming",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "ride.operator",
+      "purpose": "Roaming phones use other routes and are compared apart.",
+      "destination": "aggregate_only",
+      "public": "aggregate",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "none",
+      "none_reason": "Android only; the iPhone app never sends it"
+    },
+    {
+      "field": "multi_sim",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "ride.operator",
+      "purpose": "A phone with two active SIMs can attribute the cell to the wrong one.",
+      "destination": "aggregate_only",
+      "public": "aggregate",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "none",
+      "none_reason": "Android only; the iPhone app never sends it"
+    },
+    {
+      "field": "started_hour",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.start_hour",
+      "purpose": "Reception changes with load over the day. Published only as week and part of the day.",
+      "destination": "public_as",
+      "public": "as period and day_part",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "Diagnostics: Other Diagnostic Data"
+    },
+    {
+      "field": "duration_s",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.length",
+      "purpose": "Length of the kept part of the ride.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "test_bytes_down",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.budget",
+      "purpose": "Data the tests used, shown to the rider and in the ride record.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "test_bytes_up",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.budget",
+      "purpose": "Data the tests used, shown to the rider and in the ride record.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "lateral_p50_m",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.track_fit",
+      "purpose": "Tells a train from a car on a road beside the track (plan section 13, item 11).",
+      "destination": "server",
+      "public": "no",
+      "play_data_type": "Location: Approximate location",
+      "apple_data_type": "Location: Coarse Location"
+    },
+    {
+      "field": "lateral_p90_m",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.track_fit",
+      "purpose": "Tells a train from a car on a road beside the track (plan section 13, item 11).",
+      "destination": "server",
+      "public": "no",
+      "play_data_type": "Location: Approximate location",
+      "apple_data_type": "Location: Coarse Location"
+    },
+    {
+      "field": "attestation",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.attestation",
+      "purpose": "Container of the attestation token.",
+      "destination": "transport_only",
+      "public": "no",
+      "play_data_type": "none",
+      "apple_data_type": "none",
+      "none_reason": "not user data: a technical value about the upload or the app"
+    },
+    {
+      "field": "attestation.kind",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.attestation",
+      "purpose": "Which attestation service made the token.",
+      "destination": "server",
+      "public": "as trust level",
+      "play_data_type": "none",
+      "apple_data_type": "none",
+      "none_reason": "not user data: a technical value about the upload or the app"
+    },
+    {
+      "field": "attestation.token",
+      "schemas": [
+        "ride"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "ride.attestation",
+      "purpose": "Shows the ride came from the real app; sets the trust level that decides whether it counts in default statistics.",
+      "destination": "transport_only",
+      "public": "as trust level",
+      "play_data_type": "none",
+      "apple_data_type": "none",
+      "none_reason": "verified and dropped; holds no user data"
+    },
+    {
+      "field": "t_offset_s",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.time",
+      "purpose": "Orders the samples and gives speeds and durations.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "lat",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.position",
+      "purpose": "Position on the track centerline, to place the sample on a rail segment.",
+      "destination": "public_as",
+      "public": "as line_id, track_km and segment_id",
+      "play_data_type": "Location: Precise location",
+      "apple_data_type": "Location: Precise Location"
+    },
+    {
+      "field": "lon",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.position",
+      "purpose": "Position on the track centerline, to place the sample on a rail segment.",
+      "destination": "public_as",
+      "public": "as line_id, track_km and segment_id",
+      "play_data_type": "Location: Precise location",
+      "apple_data_type": "Location: Precise Location"
+    },
+    {
+      "field": "loc_source",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.position",
+      "purpose": "Whether the position came from GPS or was placed along the track.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "Location: Precise location",
+      "apple_data_type": "Location: Precise Location"
+    },
+    {
+      "field": "accuracy_m",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.position",
+      "purpose": "GPS accuracy, to weigh the position.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "Location: Precise location",
+      "apple_data_type": "Location: Precise Location"
+    },
+    {
+      "field": "speed_mps",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.position",
+      "purpose": "Train speed, which affects reception.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "Location: Precise location",
+      "apple_data_type": "Location: Precise Location"
+    },
+    {
+      "field": "rat",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.network",
+      "purpose": "Network type: 2G, 3G, 4G or 5G.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "Diagnostics: Other Diagnostic Data"
+    },
+    {
+      "field": "in_service",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.network",
+      "purpose": "Whether the phone had service.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "Diagnostics: Other Diagnostic Data"
+    },
+    {
+      "field": "data_state",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.network",
+      "purpose": "Whether mobile data was connected; counts dropouts.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "Diagnostics: Other Diagnostic Data"
+    },
+    {
+      "field": "transport",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.network",
+      "purpose": "The phone's default network, such as train Wi-Fi.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "Diagnostics: Other Diagnostic Data"
+    },
+    {
+      "field": "display_override",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.network",
+      "purpose": "What the phone shows for 4G+ and 5G NSA.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "rsrp",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.signal",
+      "purpose": "Signal strength and quality, the core reception measure.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "rsrq",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.signal",
+      "purpose": "Signal strength and quality, the core reception measure.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "rssi",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.signal",
+      "purpose": "Signal strength and quality, the core reception measure.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "sinr",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.signal",
+      "purpose": "Signal strength and quality, the core reception measure.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "cqi",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.signal",
+      "purpose": "Signal strength and quality, the core reception measure.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "timing_advance",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.signal",
+      "purpose": "Signal strength and quality, the core reception measure.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "nr_ss_rsrp",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.signal",
+      "purpose": "Signal strength and quality, the core reception measure.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "nr_ss_rsrq",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.signal",
+      "purpose": "Signal strength and quality, the core reception measure.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "nr_ss_sinr",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.signal",
+      "purpose": "Signal strength and quality, the core reception measure.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "pci",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.cell",
+      "purpose": "Which cell and frequency served the phone, to explain coverage gaps.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "arfcn",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.cell",
+      "purpose": "Which cell and frequency served the phone, to explain coverage gaps.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "band",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.cell",
+      "purpose": "Which cell and frequency served the phone, to explain coverage gaps.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "bandwidth_khz",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.cell",
+      "purpose": "Which cell and frequency served the phone, to explain coverage gaps.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "neighbour_count",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.cell",
+      "purpose": "Which cell and frequency served the phone, to explain coverage gaps.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "cell_info_age_ms",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.cell",
+      "purpose": "Which cell and frequency served the phone, to explain coverage gaps.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "tac",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.cell",
+      "purpose": "Tracking area of the serving cell.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "Location: Approximate location",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "cell_id",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android"
+      ],
+      "consent_line": "tick.cell",
+      "purpose": "Serving cell ID, to find cell changes and handovers. Kept on the server until reviewed.",
+      "destination": "server",
+      "public": "no",
+      "play_data_type": "Location: Approximate location",
+      "apple_data_type": "none",
+      "none_reason": "Android only"
+    },
+    {
+      "field": "latency_ms",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.tests",
+      "purpose": "Round trip time to the test endpoint.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "probe_ok",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.tests",
+      "purpose": "Whether the latency probe succeeded.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "probe_err",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.tests",
+      "purpose": "Why a probe failed.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "conn_reused",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.tests",
+      "purpose": "Whether the probe reused a connection.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "connect_ms",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.tests",
+      "purpose": "Connection setup time after a reconnect.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "colo",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.tests",
+      "purpose": "Cloudflare site that answered.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "asn_group",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.tests",
+      "purpose": "Network that carried the probe, as a group, never the raw ASN.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "down_kbps",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.tests",
+      "purpose": "Download and upload speed test results.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "down_bytes",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.tests",
+      "purpose": "Download and upload speed test results.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "down_ms",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.tests",
+      "purpose": "Download and upload speed test results.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "up_kbps",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.tests",
+      "purpose": "Download and upload speed test results.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "up_bytes",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.tests",
+      "purpose": "Download and upload speed test results.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "up_ms",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.tests",
+      "purpose": "Download and upload speed test results.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "test_err",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.tests",
+      "purpose": "Download and upload speed test results.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Other app performance data",
+      "apple_data_type": "Diagnostics: Performance Data"
+    },
+    {
+      "field": "battery_pct",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.battery",
+      "purpose": "Battery level; tests stop when low.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "Diagnostics: Other Diagnostic Data"
+    },
+    {
+      "field": "charging",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.battery",
+      "purpose": "Charging state, which affects throttling.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "Diagnostics: Other Diagnostic Data"
+    },
+    {
+      "field": "screen_on",
+      "schemas": [
+        "sample"
+      ],
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "consent_line": "tick.battery",
+      "purpose": "Screen state, which changes how often the phone refreshes cell data.",
+      "destination": "public",
+      "public": "yes",
+      "play_data_type": "App info and performance: Diagnostics",
+      "apple_data_type": "Diagnostics: Other Diagnostic Data"
+    }
+  ]
+}

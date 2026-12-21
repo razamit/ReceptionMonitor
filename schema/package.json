@@ -1,0 +1,21 @@
+{
+  "name": "receptionmonitor-schema",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ReceptionMonitor data contract: JSON Schemas, fixtures and checks",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "validate": "node scripts/validate.mjs",
+    "check:disclosure": "node scripts/check-disclosure.mjs",
+    "fixtures": "node scripts/make-fixtures.mjs"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  }
+}

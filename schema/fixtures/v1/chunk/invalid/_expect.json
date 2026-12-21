@@ -1,0 +1,54 @@
+{
+  "seq0-without-ride.json": {
+    "keyword": "required",
+    "instancePath": ""
+  },
+  "seq1-with-ride.json": {
+    "keyword": "not",
+    "instancePath": ""
+  },
+  "seq-8.json": {
+    "keyword": "maximum",
+    "instancePath": "/seq"
+  },
+  "empty-samples.json": {
+    "keyword": "minItems",
+    "instancePath": "/samples"
+  },
+  "501-samples.json": {
+    "keyword": "maxItems",
+    "instancePath": "/samples"
+  },
+  "ride-id-uppercase.json": {
+    "keyword": "pattern",
+    "instancePath": "/ride_id"
+  },
+  "ride-id-uuid-v1.json": {
+    "keyword": "pattern",
+    "instancePath": "/ride_id"
+  },
+  "secret-padded.json": {
+    "keyword": "pattern",
+    "instancePath": "/ride_secret"
+  },
+  "secret-short.json": {
+    "keyword": "pattern",
+    "instancePath": "/ride_secret"
+  },
+  "secret-bad-last-char.json": {
+    "keyword": "pattern",
+    "instancePath": "/ride_secret"
+  },
+  "unknown-field.json": {
+    "keyword": "additionalProperties",
+    "instancePath": ""
+  },
+  "bad-sample-inside.json": {
+    "keyword": "enum",
+    "instancePath": "/samples/0/rat"
+  },
+  "bad-header-inside.json": {
+    "keyword": "additionalProperties",
+    "instancePath": "/ride"
+  }
+}

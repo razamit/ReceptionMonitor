@@ -1,0 +1,98 @@
+{
+  "server-field-status.json": {
+    "keyword": "additionalProperties",
+    "instancePath": ""
+  },
+  "server-field-trust.json": {
+    "keyword": "additionalProperties",
+    "instancePath": ""
+  },
+  "schema-version-2.json": {
+    "keyword": "const",
+    "instancePath": "/schema_version"
+  },
+  "platform-unknown.json": {
+    "keyword": "enum",
+    "instancePath": "/platform"
+  },
+  "os-version-minor.json": {
+    "keyword": "pattern",
+    "instancePath": "/os_version"
+  },
+  "started-hour-minutes.json": {
+    "keyword": "pattern",
+    "instancePath": "/started_hour"
+  },
+  "started-hour-utc.json": {
+    "keyword": "pattern",
+    "instancePath": "/started_hour"
+  },
+  "started-hour-other-zone.json": {
+    "keyword": "pattern",
+    "instancePath": "/started_hour"
+  },
+  "ios-with-sim.json": {
+    "keyword": "not",
+    "instancePath": ""
+  },
+  "ios-with-roaming.json": {
+    "keyword": "not",
+    "instancePath": ""
+  },
+  "ios-source-api.json": {
+    "keyword": "const",
+    "instancePath": "/operator_source"
+  },
+  "ios-play-integrity.json": {
+    "keyword": "const",
+    "instancePath": "/attestation/kind"
+  },
+  "android-source-user.json": {
+    "keyword": "const",
+    "instancePath": "/operator_source"
+  },
+  "android-no-roaming.json": {
+    "keyword": "required",
+    "instancePath": ""
+  },
+  "duration-over-5h.json": {
+    "keyword": "maximum",
+    "instancePath": "/duration_s"
+  },
+  "sample-count-zero.json": {
+    "keyword": "minimum",
+    "instancePath": "/sample_count"
+  },
+  "sample-count-over.json": {
+    "keyword": "maximum",
+    "instancePath": "/sample_count"
+  },
+  "lateral-p50-only.json": {
+    "keyword": "not",
+    "instancePath": ""
+  },
+  "missing-device-model.json": {
+    "keyword": "required",
+    "instancePath": ""
+  },
+  "device-model-control-char.json": {
+    "keyword": "pattern",
+    "instancePath": "/device_model"
+  },
+  "mccmnc-short.json": {
+    "keyword": "pattern",
+    "instancePath": "/operator_mccmnc"
+  },
+  "null-operator-name.json": {
+    "keyword": "type",
+    "instancePath": "/operator_name"
+  },
+  "attestation-extra-field.json": {
+    "keyword": "additionalProperties",
+    "instancePath": "/attestation"
+  },
+  "geom-version-format.json": {
+    "keyword": "pattern",
+    "instancePath": "/geom_version"
+  }
+}

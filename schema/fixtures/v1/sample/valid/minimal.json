@@ -1,0 +1,10 @@
+{
+  "t_offset_s": 10,
+  "lat": 32,
+  "lon": 34.8,
+  "loc_source": "interpolated",
+  "rat": "LTE",
+  "in_service": true,
+  "data_state": "unknown",
+  "transport": "other"
+}

@@ -1,0 +1,10 @@
+{
+  "missing-secret.json": {
+    "keyword": "required",
+    "instancePath": ""
+  },
+  "extra-field.json": {
+    "keyword": "additionalProperties",
+    "instancePath": ""
+  }
+}

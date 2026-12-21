@@ -1,0 +1,91 @@
+{
+  "$comment": "Israeli and Palestinian PLMNs under MCC 425, with the radio network each one rides on. Android sends operator_mccmnc of the registered network and sim_mccmnc of the SIM; iOS riders pick a brand from picker_brands. network_group is what a public ride carries. Rows marked verified false were not confirmed from an operator or regulator page; fix them before W06 C5 relies on them.",
+  "operators_version": 1,
+  "retrieved": "2026-12-21",
+  "network_groups": {
+    "partner_hot": {
+      "name": "Partner and HOT Mobile shared network (PHI)",
+      "note": "Partner and HOT Mobile share radio access through the joint venture PHI Networks (MNC 28).",
+      "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)",
+      "verified": false
+    },
+    "cellcom": {
+      "name": "Cellcom network (with Golan and We4G, C.M.G Networks)",
+      "note": "C.M.G Networks (MNC 29) is the joint venture of Cellcom, Golan Telecom and Xphone; Golan's MNC 08 now belongs to Cellcom.",
+      "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)",
+      "verified": false
+    },
+    "pelephone": {
+      "name": "Pelephone network",
+      "note": "Hosts Rami Levy and Cellact. Whether Rami Levy is still hosted by Pelephone was not confirmed for 2026.",
+      "source": "https://en.wikipedia.org/wiki/Pelephone",
+      "verified": false
+    },
+    "jawwal": {
+      "name": "Jawwal (Palestine)",
+      "note": "Palestinian operator under MCC 425. Kept as its own group, plan section 4 check C5.",
+      "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)",
+      "verified": false
+    },
+    "ooredoo_ps": {
+      "name": "Ooredoo Palestine (formerly Wataniya Mobile)",
+      "note": "Palestinian operator under MCC 425.",
+      "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)",
+      "verified": false
+    },
+    "other": {
+      "name": "Other or unknown network",
+      "note": "Any PLMN not listed, foreign networks while roaming, and virtual operators whose host was not confirmed.",
+      "source": null,
+      "verified": true
+    }
+  },
+  "plmns": [
+    { "mccmnc": "42501", "brand": "Partner", "operator": "Partner Communications Company Ltd.", "kind": "mno", "status": "operational", "network_group": "partner_hot", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42502", "brand": "Cellcom", "operator": "Cellcom Israel Ltd.", "kind": "mno", "status": "operational", "network_group": "cellcom", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42503", "brand": "Pelephone", "operator": "Pelephone Communications Ltd.", "kind": "mno", "status": "operational", "network_group": "pelephone", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42504", "brand": "Voye", "operator": "Voye Global Connectivity Ltd. (formerly Globalsim)", "kind": "mvno", "status": "operational", "network_group": "other", "host_note": "host network not confirmed", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42505", "brand": "Jawwal", "operator": "Palestine Cellular Communications Ltd.", "kind": "mno", "status": "operational", "network_group": "jawwal", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42506", "brand": "Ooredoo", "operator": "Wataniya Palestine Mobile Telecommunications (Ooredoo Palestine)", "kind": "mno", "status": "operational", "network_group": "ooredoo_ps", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42507", "brand": "HOT Mobile", "operator": "HOT Mobile Ltd.", "kind": "mno", "status": "operational", "network_group": "partner_hot", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42508", "brand": "Golan Telecom", "operator": "Cellcom Israel Ltd. (formerly Golan Telecom)", "kind": "mno", "status": "operational", "network_group": "cellcom", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42509", "brand": "We4G", "operator": "Wecom Mobile Ltd. (formerly Xphone)", "kind": "mno", "status": "operational", "network_group": "cellcom", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42510", "brand": null, "operator": "Voicenter Ltd.", "kind": "unknown", "status": "unknown", "network_group": "other", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42511", "brand": "Merkaziya", "operator": "Merkaziya Ltd. (formerly 365 Telecom)", "kind": "mvno", "status": "operational", "network_group": "other", "host_note": "host network not confirmed", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42512", "brand": "Free Telecom", "operator": "Free Telecom", "kind": "mvno", "status": "operational", "network_group": "pelephone", "host_note": "launched on Pelephone in 2010 (telecoms.com); current host not confirmed", "source": "https://telecoms.com/21742/israel-prepares-for-mvnos/", "verified": false },
+    { "mccmnc": "42513", "brand": null, "operator": "Ituran Cellular Communications", "kind": "unknown", "status": "withdrawn", "network_group": "other", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42514", "brand": "Pelephone", "operator": "Pelephone Communications Ltd. (formerly Alon Cellular, YouPhone)", "kind": "mvno", "status": "unknown", "network_group": "pelephone", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42515", "brand": "Cellcom", "operator": "Cellcom Israel Ltd. (formerly Home Cellular)", "kind": "mvno", "status": "unknown", "network_group": "cellcom", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42516", "brand": "Rami Levy", "operator": "Rami Levy Communications Ltd.", "kind": "mvno", "status": "operational", "network_group": "pelephone", "source": "https://en.wikipedia.org/wiki/Rami_Levy_Communications", "verified": false },
+    { "mccmnc": "42517", "brand": "Sipme", "operator": "Gale Phone", "kind": "mvno", "status": "withdrawn", "network_group": "other", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42518", "brand": "Cellact", "operator": "Cellact Communications Ltd.", "kind": "mvno", "status": "operational", "network_group": "pelephone", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42519", "brand": "019 Mobile", "operator": "Telzar 019 Ltd.", "kind": "mvno", "status": "operational", "network_group": "other", "host_note": "host network not confirmed", "source": "https://www.gsma.com/membership/m/019-mobile", "verified": false },
+    { "mccmnc": "42520", "brand": "Bezeq", "operator": "Bezeq The Israeli Telecommunication Corp Ltd.", "kind": "unknown", "status": "unknown", "network_group": "other", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42521", "brand": null, "operator": "Xphone 018 Ltd. (formerly B.I.P. Communications)", "kind": "unknown", "status": "unknown", "network_group": "other", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42522", "brand": null, "operator": "Maskyoo Telephonia Ltd.", "kind": "unknown", "status": "unknown", "network_group": "other", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42523", "brand": null, "operator": "Beezz Communication Solutions Ltd.", "kind": "unknown", "status": "unknown", "network_group": "other", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42524", "brand": "012 Mobile", "operator": "Partner Communications Company Ltd.", "kind": "mvno", "status": "operational", "network_group": "partner_hot", "host_note": "owned by Partner; host assumed Partner, not confirmed", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42525", "brand": "IMOD", "operator": "Israel Ministry of Defense", "kind": "mno", "status": "operational", "network_group": "other", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42526", "brand": "Annatel", "operator": "LB Annatel Ltd.", "kind": "mvno", "status": "operational", "network_group": "other", "host_note": "host network not confirmed", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42527", "brand": null, "operator": "Paycall Ltd. (formerly BITIT)", "kind": "unknown", "status": "unknown", "network_group": "other", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42528", "brand": null, "operator": "PHI Networks (Partner and HOT Mobile joint venture)", "kind": "shared_ran", "status": "unknown", "network_group": "partner_hot", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42529", "brand": null, "operator": "C.M.G Networks (Cellcom, Golan Telecom and Xphone joint venture)", "kind": "shared_ran", "status": "unknown", "network_group": "cellcom", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false },
+    { "mccmnc": "42530", "brand": "SIMpracy", "operator": "SIMPRACY Ltd.", "kind": "mvno", "status": "unknown", "network_group": "other", "host_note": "host network not confirmed", "source": "https://en.wikipedia.org/wiki/Mobile_Network_Codes_in_ITU_region_4xx_(Asia)", "verified": false }
+  ],
+  "picker_brands": [
+    {"brand": "Partner", "mccmnc": "42501"},
+    {"brand": "Cellcom", "mccmnc": "42502"},
+    {"brand": "Pelephone", "mccmnc": "42503"},
+    {"brand": "HOT Mobile", "mccmnc": "42507"},
+    {"brand": "Golan Telecom", "mccmnc": "42508"},
+    {"brand": "We4G", "mccmnc": "42509"},
+    {"brand": "012 Mobile", "mccmnc": "42524"},
+    {"brand": "Rami Levy", "mccmnc": "42516"},
+    {"brand": "Free Telecom", "mccmnc": "42512"},
+    {"brand": "019 Mobile", "mccmnc": "42519"},
+    {"brand": "Cellact", "mccmnc": "42518"},
+    {"brand": "Annatel", "mccmnc": "42526"},
+    {"brand": "Jawwal", "mccmnc": "42505"},
+    {"brand": "Ooredoo", "mccmnc": "42506"}
+  ]
+}
