@@ -1,8 +1,8 @@
 import ReceptionModel
 
 /// Decides whether a fix counts as "on track" for the end rules. The recorder has no
-/// rail geometry; until W19 plugs in the corridor check (F2), `UsableFixJudge` counts
-/// any fix that passes F1.
+/// rail geometry: the app passes `CorridorFixJudge` (ReceptionPrivacy, F1 and F2), and
+/// `UsableFixJudge` (F1 only) is the default when none is given.
 public protocol TrackFixJudge: Sendable {
     func isOnTrack(_ fix: LocationFix) -> Bool
 }

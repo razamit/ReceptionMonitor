@@ -1,5 +1,4 @@
 import Foundation
-import ReceptionModel
 @testable import ReceptionPrivacy
 
 /// Loads the privacy fixture format of `schema/fixtures/privacy/README.md` and compares a
@@ -75,22 +74,9 @@ enum PrivacyCases {
                     expected: raw["expected"] as! [String: Any], raw: raw)
     }
 
-    /// JSON to plain values with `JSONDecoder`. Linux `JSONSerialization` is not correctly
-    /// rounded (it read 32.792808127333224 as 32.79280812733324), which flips ties that
-    /// the model decides in the last bit. Whole numbers become `Int`.
+    /// JSON to plain values, correctly rounded (see `PlainJSON`).
     static func parse(_ data: Data) throws -> Any {
-        plain(try JSONDecoder().decode(JSONValue.self, from: data))
-    }
-
-    private static func plain(_ v: JSONValue) -> Any {
-        switch v {
-        case .null: return NSNull()
-        case let .bool(b): return b
-        case let .number(x): return x == x.rounded() && abs(x) < 9e15 ? Int(x) as Any : x as Any
-        case let .string(s): return s
-        case let .array(a): return a.map(plain)
-        case let .object(o): return o.mapValues(plain)
-        }
+        try PlainJSON.parse(data)
     }
 
     static func recording(_ r: [String: Any]) -> FilterRecording {
