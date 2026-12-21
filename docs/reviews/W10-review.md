@@ -127,3 +127,32 @@ source here).
     NetMonster workaround (own `requestCellInfoUpdate`, NetMonster's mapper only) is
     sound; it also skips NetMonster's postprocessors, which plan section 12 already
     lists as a device risk.
+
+## Re-check (fix round, merge b70c22d)
+
+Read `git diff b70c22d^1 b70c22d -- android docs/DECISIONS.md`, main sources in full,
+tests by name only. Gradle was not run in this re-check (memory), so the new tests are
+not confirmed by me.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| Blocker 1, listener age | fixed | `RadioReadingBuilder.kt:59` drops listener signal older than `maxSignalAgeMs` (10 s); `:90, :117` make `cell_info_age_ms` the oldest stamp behind the values sent. Decision 21 |
+| 2, 1 h cell set, values out of service | fixed | `:46` cap `maxCellSetAgeMs` (30 s); `:54-59` no cell or signal values when not in service |
+| 3, set without timestamps | fixed | `stampOf` (`:131-132`) falls back to `receivedAtMs`, also for a timestamp later than arrival |
+| 4, one refusal loses all listeners | fixed | one callback per kind (`ListenerRegistration.each`), `Log.w` per refusal, `listenerRefusals` and `refusedListeners`, retry every `listenerRetryMs` |
+| 5, data SIM | fixed | `getActiveDataSubscriptionId` on API 30+, else default. Decision 20 |
+| 6, LTE SINR units | fixed | `LteSinrUnit.toDb` on the listener path; negative tenths remain a documented limit on both paths |
+
+New blockers from the fix: none found.
+
+Notes for S2, not blockers:
+
+- The signal listener fires only on change. With a steady signal its timestamp passes
+  10 s and the value is dropped, screen on included. Where the listener is the only NR
+  source (NSA with no NR cell in the list), `nr_ss_*` will often be absent. That is a
+  loss, not a wrong value. Measure how often in S2 before changing the limit.
+- On Android 11 the display listener is refused by design, so the retry logs a warning
+  and raises `listenerRefusals` once a minute for the whole ride. Read the counter per
+  kind (`refusedListeners`), not as a total.
+- Should-fix 7 (timeout budget) and the notes were not part of this re-check, except
+  note 11 (`neighbour_count` on an empty list), which is fixed at `:114`.
