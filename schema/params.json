@@ -26,10 +26,13 @@
     "f7_mean_speed_fixes": 12,
     "f7_brake_mps2": 0.5,
     "f7_max_extension_s": 1200,
+    "f7_max_fit_speed_mps": 50,
     "f8_line_switch_m": 15,
     "f9_coord_decimals": 5,
+    "f9_lateral_decimals": 1,
     "f10_min_ticks": 60,
-    "f10_min_length_m": 5000
+    "f10_min_length_m": 5000,
+    "f10_max_ticks": 3600
   },
   "server_checks": {
     "c1_max_track_distance_m": 10,
