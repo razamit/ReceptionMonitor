@@ -7,7 +7,7 @@ decision 12. It stores nothing and logs nothing.
 
 | Route | Answer |
 |---|---|
-| `GET /ping` | `204`, empty body. `X-Asn-Group`: the network that carried the request (from `request.cf.asn`, mapped in `src/asn-groups.ts` to an Israeli mobile network group, or `other`). `X-Colo`: the Cloudflare site that answered (three letters, or `unknown`). The raw ASN is never returned. |
+| `GET /ping` | `204`, empty body. `X-Asn-Group`: the network that carried the request (from `request.cf.asn`, mapped in `src/asn-groups.ts` to an Israeli mobile network group, or `other`). `X-Colo`: the Cloudflare site that answered (three letters, or `unknown`; the apps must omit `colo` from the sample when it is `unknown`, since the sample schema accepts three capital letters only). The raw ASN is never returned. |
 | `GET /down-1m.bin` | `200`, 1,048,576 random bytes. Static asset |
 | `GET /down-4m.bin` | `200`, 4,194,304 random bytes. Static asset |
 | `POST /up` | Reads the body and discards it. `204` with `X-Received-Bytes` up to 1,048,576 bytes; `413` above that (by `Content-Length`, or as soon as a streamed body passes the limit); `400` for a malformed `Content-Length` |
@@ -60,8 +60,9 @@ Plan W08 S2. Nothing here has been run yet.
    covers Workers trace events. Do not attach a Tail Worker.
 5. **Rate limiting rule** (Security, WAF, Rate limiting rules), so one curl loop cannot
    burn the day's 100,000 Worker requests and stop every probe:
-   - Expression:
-     `(http.host eq "rm-test.rzailabs.com" and http.request.uri.path in {"/ping" "/up"})`
+   - Expression (the whole host except the two static files, so a loop on a missing
+     path such as `/x` cannot burn the quota either):
+     `(http.host eq "rm-test.rzailabs.com" and not http.request.uri.path in {"/down-1m.bin" "/down-4m.bin"})`
    - Counting by IP, period 10 seconds, action Block, duration 10 seconds (the free
      plan's fixed values; not verified that the free plan allows this exact rule).
    - Threshold: start at 50 requests per 10 seconds. Mobile networks put many phones
@@ -83,5 +84,6 @@ Plan W08 S2. Nothing here has been run yet.
 ## Network groups
 
 `src/asn-groups.ts` holds the ASN list. The group names must match `network_group` in
-`schema/operators.json` (W01). ASN holders were read from RIPEstat on 2026-12-21;
+`schema/operators.json` (W01); a test in `test/routes.test.ts` reads that file and
+fails on any other name. ASN holders were read from RIPEstat on 2026-12-21;
 whether each network's mobile traffic leaves through those ASNs is not verified.

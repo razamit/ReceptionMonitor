@@ -60,7 +60,11 @@
     "instancePath": "/colo"
   },
   "asn-group-raw-asn.json": {
-    "keyword": "pattern",
+    "keyword": "enum",
+    "instancePath": "/asn_group"
+  },
+  "asn-group-unknown.json": {
+    "keyword": "enum",
     "instancePath": "/asn_group"
   },
   "rsrp-too-high.json": {

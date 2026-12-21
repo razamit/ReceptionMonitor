@@ -10,8 +10,8 @@ export async function handleUpload(request: Request): Promise<Response> {
 
   const declared = request.headers.get("Content-Length");
   if (declared !== null) {
+    if (!/^[0-9]{1,15}$/.test(declared)) return empty(400);
     const length = Number(declared);
-    if (!Number.isSafeInteger(length) || length < 0) return empty(400);
     if (length > UPLOAD_LIMIT_BYTES) return empty(413);
   }
 

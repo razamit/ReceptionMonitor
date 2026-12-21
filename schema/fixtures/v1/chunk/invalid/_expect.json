@@ -47,6 +47,10 @@
     "keyword": "enum",
     "instancePath": "/samples/0/rat"
   },
+  "ios-with-android-sample.json": {
+    "keyword": "not",
+    "instancePath": "/samples/0"
+  },
   "bad-header-inside.json": {
     "keyword": "additionalProperties",
     "instancePath": "/ride"

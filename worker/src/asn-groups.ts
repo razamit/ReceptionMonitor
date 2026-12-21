@@ -10,13 +10,15 @@
 
 export const OTHER_GROUP = "other";
 
-const ASN_TO_GROUP: ReadonlyMap<number, string> = new Map([
+// Partner and HOT Mobile share one radio network, so both map to partner_hot.
+// 47956 (XFone 018) is left to "other" until a field ride shows that We4G mobile
+// data leaves through it; operators.json puts We4G under cellcom.
+export const ASN_TO_GROUP: ReadonlyMap<number, string> = new Map([
   [1680, "cellcom"], // NV-ASN, Cellcom Fixed Line Communication L.P
-  [12400, "partner"], // PARTNER-AS, Partner Communications Ltd.
-  [9116, "partner"], // GOLDENLINES-ASN, Partner Communications Ltd.
+  [12400, "partner_hot"], // PARTNER-AS, Partner Communications Ltd.
+  [9116, "partner_hot"], // GOLDENLINES-ASN, Partner Communications Ltd.
   [16116, "pelephone"], // Pelephone Communications Ltd.
-  [21450, "hot_mobile"], // MIRS-AS, HOT Mobile Ltd.
-  [47956, "xfone"], // XFONE, XFone 018 Ltd
+  [21450, "partner_hot"], // MIRS-AS, HOT Mobile Ltd.
   [29310, "jawwal"], // JAWWAL
 ]);
 

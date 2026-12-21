@@ -32,3 +32,25 @@ jobs:
           test -z "$(git status --porcelain -- fixtures)"
       - name: Schema, fixture and data file tests
         run: npm test
+
+  worker:
+    name: Test endpoint Worker
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      # npm 9 crashes while installing vitest 4; npm 11 does not.
+      - run: npx -y npm@11 ci
+      - name: No console calls in the Worker source
+        run: npm run check:nolog
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Route tests
+        run: npm test
