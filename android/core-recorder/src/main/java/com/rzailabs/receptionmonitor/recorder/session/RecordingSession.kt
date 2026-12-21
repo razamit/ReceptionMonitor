@@ -57,9 +57,11 @@ class RecordingSession(
     suspend fun run(): EndReason = coroutineScope {
         val fixJob = launch { sources.location.fixes().collect { latestFix.set(it) } }
         try {
+            sources.radio.start()
             loop()
         } finally {
             fixJob.cancel()
+            sources.radio.stop()
         }
     }
 

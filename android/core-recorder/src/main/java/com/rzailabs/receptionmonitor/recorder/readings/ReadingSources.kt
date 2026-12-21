@@ -12,7 +12,13 @@ import com.rzailabs.receptionmonitor.model.ThroughputReading
  * without radio values, never a late tick.
  */
 interface RadioSampler {
+    /** Called once when the recording starts, before the first tick. */
+    suspend fun start() {}
+
     suspend fun sample(): RadioSample?
+
+    /** Called once when the recording ends, also when it is cancelled. */
+    suspend fun stop() {}
 
     companion object {
         /** Until W10: no radio values. */

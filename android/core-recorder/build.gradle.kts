@@ -37,6 +37,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
+    implementation(libs.netmonster.core)
     ksp(libs.androidx.room.compiler)
 
     testImplementation(libs.junit)
@@ -45,4 +46,10 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.androidx.room.testing)
+    testImplementation(libs.json.schema.validator)
+}
+
+tasks.withType<Test>().configureEach {
+    // The shared data contract lives in the repo's schema/ folder (plan section 2).
+    systemProperty("schemaDir", rootProject.file("../schema").absolutePath)
 }
