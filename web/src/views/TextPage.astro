@@ -1,0 +1,17 @@
+---
+// A text page rendered from markdown: method, data, privacy, about, klita, app.
+// The markdown carries its own h1; frontmatter gives the title and description.
+import Layout from '../layouts/Layout.astro';
+import type { Lang } from '../lib/data/types.ts';
+
+interface Props { lang: Lang; path: string; title: string; description?: string }
+const { lang, path, title, description } = Astro.props;
+---
+<Layout lang={lang} path={path} title={title} description={description}>
+  <div class="grid gap-10 pt-10 pb-6 sm:pt-14 lg:grid-cols-[minmax(0,48rem)_1fr]">
+    <article class="prose min-w-0" data-testid="text-page">
+      <slot />
+    </article>
+  </div>
+  <slot name="after" />
+</Layout>

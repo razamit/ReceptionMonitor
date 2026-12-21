@@ -1,0 +1,35 @@
+---
+// Text pages in both languages. Page text lives in src/content/pages/<lang>/<slug>.md;
+// the privacy policy is the W31 draft in docs/store/privacy/<lang>.md, used as is.
+import TextPage from './TextPage.astro';
+import Downloads from './Downloads.astro';
+import DeleteIsland from '../components/delete/DeleteIsland.tsx';
+import { ingestBase } from '../lib/delete/DeleteRideManager.ts';
+import { t } from '../i18n/index.ts';
+import type { Lang } from '../lib/data/types.ts';
+
+export type Slug = 'method' | 'data' | 'privacy' | 'about' | 'klita' | 'app';
+interface Props { lang: Lang; slug: Slug }
+const { lang, slug } = Astro.props;
+const s = t(lang);
+
+type Md = { Content: any; frontmatter: Record<string, unknown> };
+const pages = import.meta.glob<Md>('../content/pages/*/*.md', { eager: true });
+const policies = import.meta.glob<Md>('../../../docs/store/privacy/*.md', { eager: true });
+const mod = slug === 'privacy'
+  ? policies[`../../../docs/store/privacy/${lang}.md`]
+  : pages[`../content/pages/${lang}/${slug}.md`];
+if (!mod) throw new Error(`missing text page ${lang}/${slug}`);
+const { Content, frontmatter } = mod;
+const title = (frontmatter.title as string | undefined) ?? s.pages[slug];
+const description = frontmatter.description as string | undefined;
+---
+<TextPage lang={lang} path={`/${slug}`} title={title} description={description}>
+  <Content />
+  {slug === 'privacy' && (
+    <section id="delete" class="not-prose mt-12" aria-label={s.del.title}>
+      <DeleteIsland client:load lang={lang} ingestBase={ingestBase()} />
+    </section>
+  )}
+  {slug === 'data' && <Downloads lang={lang} />}
+</TextPage>

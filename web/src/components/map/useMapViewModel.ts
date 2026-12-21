@@ -51,6 +51,7 @@ export function useMapViewModel(base: string, lang: Lang) {
   return {
     status: base0.status === 'error' || stats.status === 'error' ? 'error' : ready && index ? 'ready' : 'loading',
     index: ready?.index ?? null,
+    geometry: ready?.geometry ?? null,
     groups,
     choices: { group: activeGroup, rat, metric, period, trust },
     set: { group: setGroup, rat: setRat, metric: setMetric, period: setPeriod, trust: setTrust },

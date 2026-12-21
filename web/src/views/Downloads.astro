@@ -1,0 +1,33 @@
+---
+// Links to the public files of the current release, relative to PUBLIC_DATA_BASE.
+import { Download } from 'lucide-react';
+import { dataBase } from '../lib/data/client.ts';
+import { t } from '../i18n/index.ts';
+import type { Lang } from '../lib/data/types.ts';
+
+interface Props { lang: Lang }
+const s = t(Astro.props.lang);
+const base = dataBase().replace(/\/?$/, '/');
+const files = [
+  { label: s.downloads.index, path: 'index.json' },
+  { label: s.downloads.segmentStats, path: 'segment_stats/all/attested.json' },
+  { label: s.downloads.segmentStatsAll, path: 'segment_stats/all/all.json' },
+  { label: s.downloads.routeStats, path: 'route_stats.json' },
+  { label: s.downloads.rides, path: 'rides/index.json' },
+  { label: s.downloads.tombstones, path: 'tombstones.json' },
+];
+---
+<section class="not-prose mt-12 rounded-2xl border border-border p-5" aria-labelledby="downloads-title" data-testid="downloads">
+  <h2 id="downloads-title" class="text-lg font-semibold tracking-tight">{s.downloads.title}</h2>
+  <p class="mt-1 text-sm text-muted-foreground">{s.downloads.intro}</p>
+  <ul class="mt-4 divide-y divide-border">
+    {files.map((f) => (
+      <li class="flex flex-wrap items-center justify-between gap-2 py-3">
+        <span class="text-sm">{f.label}</span>
+        <a href={base + f.path} download class="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm transition-colors hover:bg-muted" dir="ltr">
+          <Download aria-hidden="true" className="size-4" /> <code>{f.path}</code>
+        </a>
+      </li>
+    ))}
+  </ul>
+</section>

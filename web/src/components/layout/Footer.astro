@@ -1,16 +1,28 @@
 ---
-import { t } from '../../i18n/index.ts';
+import { localize, t } from '../../i18n/index.ts';
 import type { Lang } from '../../lib/data/types.ts';
 
-interface Props { lang: Lang }
-const s = t(Astro.props.lang);
+interface Props { lang: Lang; path?: string }
+const { lang, path } = Astro.props;
+const s = t(lang);
+const links = (['method', 'data', 'privacy', 'about', 'klita', 'app'] as const).map((id) => ({
+  id, href: localize(lang, `/${id}`), label: s.pages[id],
+}));
+const linkClass = 'underline decoration-border-strong underline-offset-4 transition-colors hover:text-foreground';
 ---
 <footer class="mt-24 border-t border-border">
-  <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-8 text-sm text-muted-foreground sm:px-6">
+  <div class="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 text-sm text-muted-foreground sm:px-6">
+    <nav aria-label={s.pages.nav}>
+      <ul class="flex flex-wrap gap-x-5 gap-y-2">
+        {links.map((l) => (
+          <li><a href={l.href} class={linkClass} aria-current={path === `/${l.id}` ? 'page' : undefined}>{l.label}</a></li>
+        ))}
+      </ul>
+    </nav>
     <p>{s.footer.geometry} {s.footer.data}</p>
     <p>
-      <a class="underline decoration-border-strong underline-offset-4 hover:text-foreground" href="https://github.com/razamit/ReceptionMonitor">{s.footer.code}</a>
-      <span aria-hidden> · </span>{s.footer.disclaimer}
+      <a class={linkClass} href="https://github.com/razamit/ReceptionMonitor">{s.footer.code}</a>
+      <span aria-hidden="true"> · </span>{s.footer.disclaimer}
     </p>
   </div>
 </footer>

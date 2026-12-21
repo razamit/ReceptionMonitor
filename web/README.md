@@ -19,6 +19,17 @@ Environment (build time):
 
 - `PUBLIC_DATA_BASE`: base URL of the public files, for example the R2 bucket. Unset means fixtures.
 - `PUBLIC_BASEMAP_STYLE`: MapLibre style URL. Default: OpenFreeMap Positron (OSM data, no key).
+- `PUBLIC_INGEST_BASE`: base of the ingest function; the deletion form posts to
+  `<base>/ingest/v1/delete`. Default: the local Supabase stack, `http://127.0.0.1:54321/functions/v1`.
+
+The origins of these three go into the Content Security Policy that Astro writes on every
+page (`src/lib/site/csp.mjs`). `netlify.toml` adds the header-only rules, caching and
+redirects; the smoke test server (`scripts/serve-dist.mjs`) applies the same file.
+
+Text pages (`/method`, `/data`, `/privacy`, `/about`, `/klita`, `/app`, and `/en/...`) are
+markdown in `src/content/pages/<lang>/`. The privacy page renders the W31 policy draft from
+`../docs/store/privacy/<lang>.md`; HTML comments (REVIEW notes) are stripped at build time.
+`npm run test:smoke` also runs axe (WCAG 2.1 A and AA) on every page type in both languages.
 
 Layout: `src/lib/data/` is the data layer (no UI), `src/lib/map/` map helpers,
 `src/components/<page>/` one island per page with a `use<Page>ViewModel` hook and plain
