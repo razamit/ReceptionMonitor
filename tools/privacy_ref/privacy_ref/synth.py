@@ -132,10 +132,11 @@ class Ticks:
 EQ_STEP_M = 20
 
 
-def equator_bundle(geom_version, tunnel_from=50000.0, c_m=40000.0, length_km=60):
+def equator_bundle(geom_version, tunnel_from=50000.0, c_m=40000.0, length_km=60, extra=()):
     """Line 's' going east along the equator from 35.0 E with stations A, D, E, F, B, C
     and the underground terminus U (km 58). E and F are clipped zones that meet at
-    km 10.5, nearer to F's m (meeting point rule)."""
+    km 10.5, nearer to F's m (meeting point rule). extra: more (id, m, underground)
+    stations with 400 m zones, listed after U."""
     kx = scales(0.0)[0]
     n = length_km * 1000 // EQ_STEP_M
     verts = [[35.0 + (k * EQ_STEP_M) / kx, 0.0, float(k * EQ_STEP_M)] for k in range(n + 1)]
@@ -152,7 +153,7 @@ def equator_bundle(geom_version, tunnel_from=50000.0, c_m=40000.0, length_km=60)
                    "tunnels_m": [[25010.0, 26000.0], [tunnel_from, length]]}],
         "stations": [st("A", 1000.0), st("D", 7000.0), st("E", 10000.0, [9600.0, 10500.0]),
                      st("F", 10900.0, [10500.0, 11300.0]), st("B", 30000.0), st("C", c_m),
-                     st("U", 58000.0, under=True)],
+                     st("U", 58000.0, under=True)] + [st(sid, mm, under=u) for sid, mm, u in extra],
         "junctions": [],
     }
 

@@ -17,8 +17,8 @@ C_AT = {"synthetic.2": 37000.0}
 
 def bundle_json(name):
     if name in EQ_VARIANTS:
-        tunnel_from, c_m = EQ_VARIANTS[name]
-        return equator_bundle(name, tunnel_from, c_m)
+        tunnel_from, c_m, *extra = EQ_VARIANTS[name]
+        return equator_bundle(name, tunnel_from, c_m, extra=extra[0] if extra else ())
     return straight_bundle(name, VARIANTS[name], c_m=C_AT.get(name, 40000.0))
 
 
@@ -396,3 +396,4 @@ def build(c):
 
 
 from .edge_exact import EQ as EQ_VARIANTS  # noqa: E402  registers the exact cases
+from . import edge_round2  # noqa: E402,F401  registers the second fix round cases

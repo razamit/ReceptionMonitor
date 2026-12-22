@@ -25,6 +25,13 @@ their last moving fix and only real fixes touch a station (SPEC F5 step 3, F6). 
 ride now ends at Ben Gurion Airport. NI-4's span moved to the leg's range for another
 reason, given in SPEC section 5 and docs/reports/W04.md, "Second fix round".
 
+## S4 rerun (2026-12-22)
+`gen/platform_cases.py` on seed bases 9,100,000, 52,300,000 and 77,700,000: 500 of 500
+each with invariants, ground truth and NI-4, after NI-4's span was widened over F5 splits
+and back to F8a's line memory start (SPEC section 5; the leg range alone failed seeds
+9120000 and 77735000 with correct rides). The old draws of p00119, p00182, p00267 and
+p00497 pass too.
+
 ## Scope left
 p00119 is an edge fixture (`e-recheck-p00119-navon-airport-then-home-on-lod-line`).
 Rerun NI-4 on both platforms after they port the round; recheck the Android seeds

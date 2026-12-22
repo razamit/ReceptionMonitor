@@ -502,21 +502,31 @@ What can be proven, with `ride_id` and secret fixed by the test:
   or tunnel) to another such position with the same `fix_t_ms`, does not change the
   whole result.
 
-- **NI-4, the leg is enough.** For each kept ride, the span is its leg's range (F5
-  step 3: first to last train fix, widened to F by F7), widened to the whole F7
-  stretch at either end when F7 applied there. The recording cut to that span (same
-  `t_ms`, `wall_ms_at_t0` and fixes) gives exactly that ride, with every `tick` lowered
-  by the span's first index. So nothing outside the train stretch changes a ride,
-  except through F7's stretch and the F1 duplicate check (timing). The model checks it
-  on every generated case with a ride and on every re-check case
-  (`privacy_ref.properties.ni4`). Until the second fix round the span ran from the
-  start station visit to the end station visit. That property was right: it failed on
-  p00119 (ticket 0023) because the ride really depended on a home fix after the end
-  station. With train stretches the ride no longer does, but it does depend on the
-  train fixes of its own leg before the start station visit (a stop at the start
-  station only joins the train when the moving fixes before it are seen), so the span
-  is the leg. The leg holds only train fixes and train steps; the ground truth below
-  checks that no sample comes from off the train.
+- **NI-4, the leg is enough.** For each kept ride, the span starts from its leg's
+  range (F5 step 3: first to last train fix, widened to F by F7) and is widened three
+  ways. (1) When the leg's split range starts at an F5 split, the span starts at the
+  first fix of the last F4 group that ends before the split range; when it ends at a
+  split, the span ends at the last fix of the first group that ends after it. Where a
+  split falls depends on the groups on both sides (a reversal split can end a leg on a
+  fix of the next group). (2) The span then starts at the latest on fix of the run, at
+  or before that start, that F8a places where the nearest track rule alone (no
+  previous line) places it: F8a's line memory runs from there. (3) It covers the whole
+  F7 stretch at either end when F7 applied there. The recording cut to that span (same
+  `t_ms`, `wall_ms_at_t0` and fixes) gives that ride, with every `tick` lowered by the
+  span's first index, as one of its rides (the cut can also hold a ride of a
+  neighbouring group). So nothing outside these train fixes changes a ride, except
+  through F7's stretch and the F1 duplicate check (timing). The model checks it on every
+  generated case with a ride, every re-check case and every grid trace
+  (`privacy_ref.properties.ni4`). Until the second fix round the span ran from the start
+  station visit to the end station visit. That property was right: it failed on p00119
+  (ticket 0023) because the ride really depended on a home fix after the end station.
+  With train stretches the ride no longer does, but it does depend on the train fixes
+  of its own leg before the start station visit (a stop at the start station only
+  joins the train when the moving fixes before it are seen). The leg range alone was
+  too tight on fresh seeds: seed 9120000 (line memory near Tel Aviv HaHagana), 77735000
+  (an outlier at a reversal split), 52463000 (the split's other group). The leg holds
+  only train fixes and train steps; the ground truth below checks that no sample comes
+  from off the train.
 
 The replacements must keep `fix_t_ms` and the F1 verdict because F1's duplicate check
 compares each fix with the last accepted one; that is timing, not position.
@@ -572,5 +582,7 @@ From the re-check of `docs/reviews/W04-review.md` (R1 to R4). `filter_version` s
 4. F7 step 2: no F7 when the leg stopped at or passed a station near the target. R3: a
    bus or car after Paatei Modiin was extended to Modiin Center.
 5. F7 step 3: any usable fix ends the stretch. R3: the bus above the tunnel.
-6. Section 5: NI-4's span is the leg's range; the re-check traces are edge cases
-   (`e-recheck-*`).
+6. Section 5: NI-4's span is the leg's range, widened over an F5 split to the group
+   on its other side, back to F8a's line memory start and to the F7 stretches; the
+   cut's rides must hold the ride. The re-check traces and grids are edge cases
+   (`e-recheck-*`, `e-grid-*`).

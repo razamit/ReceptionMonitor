@@ -7,7 +7,7 @@ import math
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-from .classify import FilterError, classify, make_runs, validate
+from .classify import FilterError, classify, make_runs, place, validate
 from .ends import clip, f7, positions
 from .legs import moving_groups, split_legs
 
@@ -53,6 +53,7 @@ def _filter(rec, bundle, p, max_recording_s, hits, debug):
     legs = []
     for run in runs:
         groups = moving_groups(run, infos, p, hits)
+        run.groups = groups
         legs.extend(split_legs(run, groups, infos, bundle, p, hits))
 
     taken_until = -1
@@ -124,13 +125,25 @@ def _ride(leg, infos, bundle, p, wall_ms_at_t0, hits):
         ride["lateral_p50_m"] = round(nearest_rank(lateral, 50), ld)
         ride["lateral_p90_m"] = round(nearest_rank(lateral, 90), ld)
     ride["samples"] = samples
-    return ride, "kept", _cut_span(leg)
+    return ride, "kept", _cut_span(leg, infos, bundle, p)
 
 
-def _cut_span(leg):
-    """NI-4's span for one ride: the leg's range (its train stretch, from its first to
-    its last train fix, F7's outward chain included), widened to the F7 stretches."""
+def _cut_span(leg, infos, bundle, p):
+    """NI-4's span for one ride (SPEC.md section 5): the leg's range (its train stretch,
+    F7's outward chain included), widened over a split at either end of its split range
+    to the whole F4 group on the other side (where an F5 split falls depends on both
+    groups), then back to the latest on fix of the run at or before that start which
+    F8a places where the nearest track rule alone would (the line memory starts there),
+    then to the F7 stretches."""
+    run = leg.run
     lo, hi = leg.first, leg.last
+    before = [g for g in run.groups if g.fixes[-1] < leg.split_first]
+    after = [g for g in run.groups if g.fixes[-1] > leg.split_last]
+    if before:
+        lo = min(lo, before[-1].fixes[0])
+    if after:
+        hi = max(hi, after[0].fixes[-1])
+    lo = max(k for k in run.fixes if k <= lo and place(infos[k], bundle, None, p) == infos[k].pos)
     if leg.ext_start:
         lo = min(lo, leg.ext_start["stretch"][0])
     if leg.ext_end:
