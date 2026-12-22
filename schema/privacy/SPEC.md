@@ -1,6 +1,8 @@
 # Privacy filter specification, filter_version 1
 
-Status: written for W04 (plan section 4). The Android filter (W11), the iOS filter (W19)
+Status: written for W04 (plan section 4); W04 fix round 2026-12-22 (review
+`docs/reviews/W04-review.md`) changed F2, F6 and F7, see "Changes in the W04 fix round"
+at the end. The Android filter (W11), the iOS filter (W19)
 and the Python reference model (`tools/privacy_ref/`) implement this text. Where the
 three disagree, this text decides; where this text is unclear, the reference model's
 output on the fixture set in `schema/fixtures/privacy/` decides until the text is fixed.
@@ -107,19 +109,29 @@ A fix is usable when all of these hold, otherwise the tick has no fix:
 - `fix_t_ms` is greater than the `fix_t_ms` of the last earlier tick whose fix was
   usable (this drops duplicate and out-of-order fixes).
 
-A `speed_mps` that is absent or below 0 counts as 0 for F4, F5 and F7, and is not sent.
+A `speed_mps` that is absent or below 0 is missing. It counts as 0 for F4 and F5 (plan F1:
+not moving). F7 never counts it as 0: it uses the speeds of moving fixes only, which are
+all present, and derives a missing speed from P where it needs one (F7 step 1). A
+missing speed is not sent.
 
 ### F2 Corridor
 
 For a usable fix with nearest track at distance `d` and position `(line, m)`:
 
-1. If `m` lies inside a tunnel range of that line and more than `f2_tunnel_portal_m`
-   [150] from each portal of the range, the tick has **no fix**. A portal is a range end
-   more than 1 m from both ends of the line: a range that runs to a line end (the
-   Jerusalem Navon and Modiin Center termini) has no portal there.
-2. Else if `d <= f2_corridor_m` [100], the fix is **on**.
-3. Else if `d > f2_corridor_m + acc_m`, the fix is **off**.
+1. If `d > f2_corridor_m + acc_m` [100], the fix is **off**, wherever its nearest track
+   point is, tunnels included. A fix that far from every centerline cannot be the train.
+2. Else if `m` lies inside a tunnel range of that line and more than `f2_tunnel_portal_m`
+   [150] from each portal of the range, the tick has **no fix**: a train in a tunnel has
+   none, so this one comes from the ground above it. A portal is a range end more than
+   1 m from both ends of the line: a range that runs to a line end (the Jerusalem Navon
+   and Modiin Center termini) has no portal there.
+3. Else if `d <= f2_corridor_m`, the fix is **on**.
 4. Else the tick has **no fix**.
+
+Before the fix round, rule 2 came first, so a walk through the city above a tunnel
+(Jerusalem Navon, Tunnel 3) was "no fix" however far from the track, never ended a run
+and fed F7's stretch. Now such a walk is off, and two off fixes end the run (F3). A walk
+right above the tunnel, within 100 m plus accuracy of it, is still "no fix".
 
 Every tick is therefore exactly one of on, off or no fix. The position of an off fix is
 never used again; only its class is.
@@ -202,15 +214,25 @@ the largest speed among its moving fixes is at least `f5_min_peak_speed_mps` [15
 Checked for each kept leg at its end (arrival), then at its start (departure), legs in
 time order. Shown for the arrival; the departure is the mirror image.
 
-1. **Outermost fix**: the leg's last on fix F, position `(L, m)`. Its heading on L is
-   `orientation(L) * d`, where d is the direction of the leg's last moving group. When
-   L has no orientation, F7 does not apply.
+1. **Outermost fix, still on the train**: G is the leg's last moving fix and F the leg's
+   last on fix (F = G, or F comes after G). F7 applies only when every on fix of the
+   leg after G, F included, moves at `f4_min_speed_mps` [8] or more: its `speed_mps`,
+   or when that is missing, `|P(k) - P(previous on fix)|` divided by the time between
+   the two in seconds. A rider who got off and stood on the platform or walked away has
+   slow fixes there, so F7 does not apply and F6 ends the ride at that station. The
+   group of G is the moving group that holds G and in which G is not the first fix (for
+   a departure: not the last; this picks the group before a reversal's turning fix).
+   F's position is `(L, m)`; its heading on L is `orientation(L) * d`, where d is that
+   group's direction. When L has no orientation, F7 does not apply.
 2. **Reach**: for every underground station, the shortest graph path from F that leaves
-   F along L in its heading (for a departure: against the heading of the leg's first
-   moving group) to the station's `(line, m)`. It qualifies when the path is at most
-   `f7_max_track_m` [20000] m long and its open length (length minus the tunnel ranges
-   it covers) is at most `f7_max_open_m` [3000] m. The nearest qualifying station is
-   used (bundle order on a tie). None: F7 does not apply.
+   F along L in its heading (for a departure: against it, with G the leg's first
+   moving fix) to the station's `(line, m)`. It qualifies when the path is at most
+   `f7_max_track_m` [20000] m long, its open length (length minus the tunnel ranges it
+   covers) is at most `f7_max_open_m` [3000] m, and neither F's position nor any
+   stretch of the path lies in a zone (ends included) of another station. A train stops
+   at the stations on its way, so a path through one could hide a rider who got off
+   there (Paatei Modiin, whose zone is within reach of Modiin Center). The nearest
+   qualifying station is used (bundle order on a tie). None: F7 does not apply.
 3. **Stretch**: the ticks right after F that have no fix (class "no fix", F2), up to the
    first tick with an on or off fix or the end of the recording. For a departure, the
    ticks right before the first on fix, back to the previous on or off fix, the
@@ -218,10 +240,12 @@ time order. Shown for the arrival; the departure is the mirror image.
    `T` = `t_ms` of the stretch's outermost tick minus `t_ms` of F, in seconds (0 when the
    stretch is empty). The stretch ends where the recording ends or where the rider is
    seen again, so the train was at the station by then.
-4. **Speed**: v = mean `speed_mps` of the last `f7_mean_speed_fixes` [12] on fixes of the
-   leg (all of them when fewer), missing speeds as 0. With `a = f7_brake_mps2` [0.5] and
-   `dist` the path length, the profile lasts `D = dist / v + v / (2a)` (infinite when
-   v = 0).
+4. **Speed**: v = mean `speed_mps` of the leg's last `f7_mean_speed_fixes` [12] moving
+   fixes (for a departure its first 12; all of them when fewer). Moving fixes all have a
+   speed of at least 8 m/s, so no missing speed enters the mean; before the fix round a
+   missing speed counted as 0 and stretched the profile past the arrival. With
+   `a = f7_brake_mps2` [0.5] and `dist` the path length, the profile lasts
+   `D = dist / v + v / (2a)`.
 5. **Decide**:
    - If `D <= f7_max_extension_s` [1200] and `T >= D`: apply with v and D.
    - Else, if `T < D` (the recording ends or the rider reappears before the profile
@@ -238,7 +262,11 @@ time order. Shown for the arrival; the departure is the mirror image.
    `tau <= D`, F7 does not apply.
 
 When F7 applies, the station counts as touched (F6) even if no extension tick lands in
-its zone.
+its zone, provided the outermost extension tick is at most `f6_max_overshoot_m` [300]
+from that zone (F6 step 2). Otherwise F6 runs as if F7 had not set the station.
+
+The legs list reports `f7_end` or `f7_start` whenever F7 applied, also when F6 then did
+not use its station.
 
 Re-check note 2 (Stop pressed early) is handled by the fit in step 5. The old rule
 dropped F7 whenever the recording ended first, and F6 then clipped at the station before
@@ -285,7 +313,12 @@ Over the positioned ticks of a leg, in tick order:
    last tick in any station, `b` the first tick in Sn, and the last kept tick is the last
    positioned tick before `b`; more than 300 m short of Sn's zone moves Sn inward.
    When F7 applied at the end and no tick lies in its station, `b` is the tick after the
-   last extension tick and Sn is that station. Same for the start.
+   last extension tick and Sn is that station, but only when that last extension tick
+   is at most `f6_max_overshoot_m` [300] short of the station's zone. When it is
+   farther (a tick gap before the profile ends), F7 does not set Sn and this step runs
+   as written above, over all positioned ticks. Same for the start, with the first
+   extension tick and "past". So every kept ride meets the server's C3 (invariant 3);
+   before the fix round this check was skipped when F7 set the station.
 3. The leg is dropped (`one_station`) when no S1 or Sn is found, S1 = Sn, or no tick lies
    between `a` and `b`. Otherwise it keeps the positioned ticks strictly between them.
 
@@ -296,7 +329,9 @@ end of any of the station's zones (0 inside a zone).
 
 Each kept leg becomes one ride. For each kept tick, in order, a sample:
 
-- `tick` (index), `t_offset_s = floor((t_ms - t_ms of the first kept tick) / 1000)`;
+- `tick` (index), `t_offset_s = floor((t_ms - t_ms of the first kept tick) / 1000)`.
+  `tick` stays on the phone (it is for the fixtures and the summary screen): it counts
+  ticks from Start, so it would show how long before the ride Start was pressed;
 - `lat`, `lon` of its position, rounded to `f9_coord_decimals` [5];
 - `loc_source`: `gps` for an on fix tick, `interpolated` for other F8 ticks between two
   fixes, `extrapolated` for F7 ticks;
@@ -353,6 +388,22 @@ The rider's summary screen is built from `legs` and `rides`.
 - **Generated cases**: the reference model generates them (`tools/privacy_ref`); the
   platforms run only their own filter and compare. No port of the model lives in
   platform test code.
+- **Exact cases** (`e-*-at`): cases that sit exactly on a threshold, on the equator
+  bundles `synthetic.eq1` to `eq4`. There every segment's middle latitude is 0, so
+  `sin` and `cos` in the distance formula are exactly 0 and 1, and the fixes that
+  matter sit exactly on a vertex (whole chainage, 20 m apart) moved only in latitude:
+  `d` and `m` are then exact in IEEE doubles. Evaluate the section 2 formulas in the
+  order written (left to right, `w^1.5` as a power, no fused multiply-add) or these
+  cases can fail by one bit. They fix every equality: `acc_m = 50` and `d = 100` are
+  usable and on, `d = 100 + acc_m` is not off, 150 m from a portal is not inside a
+  tunnel, a P change of exactly 60 m or 2,000 m is enough, a zone end belongs to the
+  zone, exactly 300 m is not too far, F7's 20,000 m, 3,000 m, `D = 1200`, `T = D`,
+  `tau = D`, `v' = 50`, `T^2 = 2 dist / a` and `T = 1200` all apply, and exactly
+  5,000 m is long enough.
+- **Real geometry cases** (`e-real-*`): hand-made rides on the phone bundle for the
+  cases behind review finding 1 and the F2 change: a rider who gets off at Paatei
+  Modiin and walks on, waits, or loses the fix, with and without iOS speeds, the
+  mirror, and walks above the Jerusalem and Tel Aviv tunnels.
 
 ### Invariants (property tests on each platform)
 
@@ -361,7 +412,10 @@ The rider's summary screen is built from `legs` and `rides`.
 2. Every sample point is within 1 m of the bundle centerline.
 3. Every ride's first sample is at most 300 m past a station zone and its last at most
    300 m short of another station's zone (the server's C3).
-4. No sample comes from a tick outside its leg's range or F7 extension.
+4. No sample comes from a tick outside its leg's range or F7 extension: `gps` and
+   `interpolated` samples lie in the leg's core range, and an `extrapolated` sample
+   only in a leg that reports `f7_start` or `f7_end`. (A departure extension of a leg
+   after a reversal split lies inside that leg's range, before its first on fix.)
 5. A recording with no moving group gives no ride.
 6. Determinism: the same recording gives the same result, byte for byte.
 
@@ -399,10 +453,50 @@ What can be proven, with `ride_id` and secret fixed by the test:
   or tunnel) to another such position with the same `fix_t_ms`, does not change the
   whole result.
 
+- **NI-4, the station visits are enough.** For each kept ride, the span runs from the
+  first tick of the start station visit (the run of consecutive positioned ticks in S1
+  that ends at `a`, F6 step 1) to the last tick of the end station visit (from `b`
+  on), widened to the whole F7 stretch at either end when F7 applied there. The
+  recording cut to that span (same `t_ms`, `wall_ms_at_t0` and fixes) gives exactly
+  that ride, with every `tick` lowered by the span's first index. So nothing before the
+  start station or after the end station changes a ride, except through F7's stretch
+  and the F1 duplicate check (timing). The model checks it on every generated case with
+  a ride (`privacy_ref.properties.ni4`); before the fix round 2 of 154 fixture rides
+  failed it, both F7 at Ben Gurion Airport.
+
 The replacements must keep `fix_t_ms` and the F1 verdict because F1's duplicate check
 compares each fix with the last accepted one; that is timing, not position.
+
+### Ground truth (generator only)
+
+The generator labels every tick (train, tunnel, platform, walk, home, indoors,
+vehicle). On every generated case no kept sample may come from a walk, home or indoors
+tick, an extrapolated sample only from a train, tunnel or platform tick, and both
+stations of a ride must have a zone on the drawn journey. A ride that keeps vehicle
+samples is the known limitation of plan section 4 (a car in the corridor to another
+station, with the walk to the car): walk ticks and the station check are allowed there.
+The labels are not in the fixture files; the platforms check the expected outputs.
 
 So a home, a workplace or a walk that stays more than 100 m plus accuracy from the
 track, or sits above a tunnel, cannot change what is uploaded except by ending a run.
 What a dropped stretch inside the corridor can change is stated above and in plan
 section 4, "What this means in practice".
+
+## Changes in the W04 fix round (2026-12-22)
+
+From the full review (`docs/reviews/W04-review.md`) and the Android filter author.
+`filter_version` stays 1: no filter has shipped.
+
+1. F7 step 1: F7 applies only while every on fix after the leg's last moving fix moves
+   at 8 m/s or more (missing speed: derived from P). Blocker 1: a rider who got off at
+   Paatei Modiin and walked on, or stood on the platform, was extended to Modiin
+   Center.
+2. F7 step 2: the path and F must not lie in another station's zone.
+3. F7 step 4: v averages the leg's moving fixes only, so a missing speed never counts
+   as 0 (should-fix 2).
+4. F2 rule 1: a fix more than 100 m plus accuracy from every centerline is off even
+   when its nearest track point is deep in a tunnel (Android author's case near Navon).
+5. F6 step 2: when F7 sets the end or start station, the 300 m rule still applies to
+   the outermost extension tick (should-fix 5).
+6. Section 5: exact cases, real geometry cases, invariant 4 wording, NI-4 and the
+   generator's ground truth.

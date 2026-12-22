@@ -11,6 +11,7 @@ cd tools/privacy_ref
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest -q tests          # model tests
 .venv/bin/python -m gen.make_fixtures        # regenerate schema/fixtures/privacy/
+.venv/bin/python -m gen.make_fixtures --check   # full comparison (about 6 min); CI must run it
 ```
 
 - `privacy_ref/geo.py`: distance formula, bundle, track graph, steps.
@@ -20,7 +21,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 - `privacy_ref/model.py`: `filter_recording`, F9, F10, F11.
 - `privacy_ref/edge_cases.py`: one case just under and one just over every threshold,
   on the synthetic straight track of `privacy_ref/synth.py`.
-- `privacy_ref/properties.py`: invariants and the non-interference replacements.
-- `gen/`: the seeded trace generator and the fixture writer.
+- `privacy_ref/edge_exact.py`: cases exactly on each threshold (equator bundles, where
+  the formula is exact) and cases for rules found unkilled by the review's mutants.
+- `privacy_ref/properties.py`: invariants, ground truth, NI-1 to NI-4.
+- `gen/`: the seeded trace generator and the fixture writer; `gen/edge_real.py` holds
+  hand-made cases on the real bundle, `gen/near_underground.py` the "left the train near
+  an underground station" part.
 
 The geometry version is a parameter: `RM_GEOM_VERSION`, else `schema/geometry/LATEST`.

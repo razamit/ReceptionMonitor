@@ -3,48 +3,48 @@
  "params_version": 1,
  "geom_version": "2026-12-20.2",
  "generated": 300,
- "edge": 62,
- "redrawn_for_margin": 9,
+ "edge": 109,
+ "redrawn_for_margin": 10,
  "coverage": {
   "F1": {
    "pass": 281,
-   "fail": 249
+   "fail": 252
   },
   "F2": {
-   "pass": 280,
-   "fail": 198
+   "pass": 279,
+   "fail": 190
   },
   "F3": {
-   "pass": 280,
-   "fail": 62
+   "pass": 278,
+   "fail": 58
   },
   "F4": {
-   "pass": 265,
-   "fail": 280
+   "pass": 261,
+   "fail": 278
   },
   "F5": {
-   "pass": 250,
+   "pass": 247,
    "fail": 83
   },
   "F6": {
-   "pass": 206,
-   "fail": 65
+   "pass": 207,
+   "fail": 60
   },
   "F7": {
-   "pass": 56,
-   "fail": 249
+   "pass": 51,
+   "fail": 247
   },
   "F8": {
-   "pass": 192,
-   "fail": 137
+   "pass": 190,
+   "fail": 144
   },
   "F9": {
-   "pass": 131,
-   "fail": 157
+   "pass": 132,
+   "fail": 156
   },
   "F10": {
-   "pass": 131,
-   "fail": 85
+   "pass": 132,
+   "fail": 84
   },
   "F11": {
    "pass": 288,
@@ -352,6 +352,21 @@
   "g0297",
   "g0298",
   "g0299",
+  "e-real-pm-walk-900m",
+  "e-real-pm-walk-300m",
+  "e-real-pm-walk-150m",
+  "e-real-pm-no-walk-155s-then-off",
+  "e-real-pm-walk-900m-ios-speed-missing",
+  "e-real-pm-walk-300m-ios-speed-every-4th-missing",
+  "e-real-pm-dark-arrival-then-indoors",
+  "e-real-pm-walk-900m-ios-no-speed-after-arrival",
+  "e-real-pm-dark-last-10s-in-zone",
+  "e-real-pm-mirror-walk-then-train",
+  "e-real-navon-walk-out-through-city",
+  "e-real-navon-walk-above-tunnel-in-corridor",
+  "e-real-navon-city-walk-then-departure",
+  "e-real-jerusalem-tunnel3-walk-above",
+  "e-real-tel-aviv-ayalon-tunnel-walk-above",
   "e-f1-accuracy_50-under",
   "e-f1-accuracy_50-over",
   "e-f1-age_5000ms-under",
@@ -413,6 +428,38 @@
   "e-f11-geom_version-over",
   "e-f11-filter_version-over",
   "e-f11-tick_order-over",
-  "e-f11-bad_fix-over"
+  "e-f11-bad_fix-over",
+  "e-f2-corridor_100m-at",
+  "e-f2-tunnel_portal_150m-at",
+  "e-f2-off_band_100_plus_acc-at",
+  "e-f4-advance_60m-at",
+  "e-f5-progress_2000m-at",
+  "e-f4-off_fix_between-under",
+  "e-f4-off_fix_between-over",
+  "e-f1-fix_from_future-under",
+  "e-f1-fix_from_future-over",
+  "e-f6-overshoot_start_300m-at",
+  "e-f6-overshoot_end_300m-at",
+  "e-f6-zone_end_inclusive-at",
+  "e-f6-meeting_point_nearer_m-at",
+  "e-f6-f7_end_within_300m-under",
+  "e-f6-f7_end_within_300m-over",
+  "e-f7-track_20000m-at",
+  "e-f7-open_3000m-at",
+  "e-f7-extension_1200s-at",
+  "e-f7-stretch_equals_profile-at",
+  "e-f7-tick_at_profile_end-at",
+  "e-f7-fit_speed_50-at",
+  "e-f7-fit_root_zero-at",
+  "e-f7-fit_cap_1200s-at",
+  "e-f7-fit_cap_1200s_-over",
+  "e-f7-departure_after_arrival_extension-over",
+  "e-f10-min_length_5000m-at",
+  "e-f2-far_above_tunnel-under",
+  "e-f2-far_above_tunnel-over",
+  "e-f7-speed_of_moving_fixes_arrival-over",
+  "e-f7-speed_of_moving_fixes_departure-over",
+  "e-f6-f7_start_within_300m-under",
+  "e-f6-f7_start_within_300m-over"
  ]
 }

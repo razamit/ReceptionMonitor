@@ -5,8 +5,10 @@
 Generated cases: seeded traces on the real phone bundle. A trace whose result changes
 when every threshold moves by a small margin is redrawn, so floating point cannot flip
 a result; the exact boundaries are the edge cases. Every generated case is checked
-against the invariants, a third of them against NI-1 to NI-3, and the set must hit every
-rule F1 to F11 on both outcomes in at least 10 traces. --check regenerates in memory and
+against the invariants and the generator's ground truth (no sample from a tick labelled
+walk, home or indoors), every case with a ride against NI-1 to NI-4, and the set must
+hit every rule F1 to F11 on both outcomes in at least 10 traces. Every 20th case (from
+case 3) is the "left the train near an underground station" part. --check regenerates in memory and
 compares with the files on disk."""
 
 from __future__ import annotations
@@ -21,8 +23,9 @@ from privacy_ref import edge_cases
 from privacy_ref.geo import Bundle
 from privacy_ref.model import filter_recording
 from privacy_ref.paths import SCHEMA, bundle_path, latest_geom_version, load_params
-from privacy_ref.properties import check_invariants, ni1, ni2, ni3
+from privacy_ref.properties import check_invariants, ground_truth, ni1, ni2, ni3, ni4
 
+from . import edge_real
 from .codec import encode_case
 from .scenarios import World, build_trace
 
@@ -36,7 +39,7 @@ MARGINS = {"f1_max_accuracy_m": 0.05, "f1_max_fix_age_s": 0.002, "f2_corridor_m"
 COVERAGE = {
     "F1": ({"F1+"}, {"F1-"}), "F2": ({"F2+"}, {"F2-", "F2-band", "F2-tunnel"}),
     "F3": ({"F3+"}, {"F3-off", "F3-gap", "F3-nopath"}), "F4": ({"F4+"}, {"F4-", "F4-slow"}),
-    "F5": ({"F5+"}, {"F5-"}), "F6": ({"F6+"}, {"F6-"}), "F7": ({"F7+"}, {"F7-reach", "F7-time"}),
+    "F5": ({"F5+"}, {"F5-"}), "F6": ({"F6+"}, {"F6-"}), "F7": ({"F7+"}, {"F7-reach", "F7-time", "F7-moving"}),
     "F8": ({"F8-interp"}, {"F8-drop"}), "F9": ({"F9+"}, {"F9-"}), "F10": ({"F10+"}, {"F10-"}),
     "F11": ({"F11+"}, {"F11-"}),
 }
@@ -79,13 +82,14 @@ def generated(world, bundle, params, count, log):
     for i in range(count):
         for attempt in range(10):
             seed = 1000 * i + attempt
-            rec, parts = build_trace(world, seed, long=(i % 100 == 7))
+            truth = {}
+            rec, parts = build_trace(world, seed, long=(i % 100 == 7), truth=truth, special=(i % 20 == 3))
             if i % 25 == 11:
                 kind = CORRUPTIONS[(i // 25) % len(CORRUPTIONS)]
                 corrupt(rec, random.Random(seed), kind)
                 parts.append(f"corrupt:{kind}")
-            hits = set()
-            res = filter_recording(rec, bundle, params, hits)
+            hits, debug = set(), []
+            res = filter_recording(rec, bundle, params, hits, debug)
             base = dumps(res)
             if dumps(filter_recording(rec, bundle, loose)) == base and \
                     dumps(filter_recording(rec, bundle, strict)) == base:
@@ -95,10 +99,13 @@ def generated(world, bundle, params, count, log):
             raise SystemExit(f"case {i}: no trace clear of the margins after 10 draws")
         if res["status"] != "ok" and not any(x.startswith("corrupt:") for x in parts):
             raise SystemExit(f"case {i} seed {seed}: model error {res.get('error')} on a clean trace")
-        bad = check_invariants(rec, bundle, params, res)
+        bad = check_invariants(rec, bundle, params, res) + ground_truth(res, truth)
         if bad:
-            raise SystemExit(f"case {i} seed {seed}: invariants {bad}")
-        if res["rides"] and i % 3 == 0:
+            raise SystemExit(f"case {i} seed {seed}: invariants {bad[:5]}")
+        if res["rides"]:
+            bad = ni4(rec, bundle, params, res, debug)
+            if bad:
+                raise SystemExit(f"case {i} seed {seed}: {bad}")
             rng = random.Random(seed)
             for name, var in (("NI-1", ni1(rec, bundle, params, res, rng)),
                               ("NI-2", ni2(rec, bundle, params, rng)),
@@ -118,8 +125,14 @@ def generated(world, bundle, params, count, log):
     return cases, coverage, redrawn
 
 
-def edge(params):
+def edge(params, bundle, geom):
     out = []
+    for c in edge_real.CASES:
+        rec, check = edge_real.build(c, bundle, geom)
+        res = filter_recording(rec, bundle, params)
+        assert check(res), c["id"]
+        out.append({"case_id": f"e-{c['id']}", "kind": "edge", "rule": c["rule"], "side": "real",
+                    "geometry": geom, "recording": rec, "expected": res})
     for c in edge_cases.CASES:
         rec, b, check = edge_cases.build(c)
         res = filter_recording(rec, b, params)
@@ -143,9 +156,9 @@ def main(argv=None):
     short = [r for r, (y, n) in coverage.items() if y < 10 or n < 10]
     if short:
         raise SystemExit(f"coverage below 10 traces on both outcomes: {short} {coverage}")
-    cases = gen_cases + edge(params)
+    cases = gen_cases + edge(params, bundle, geom)
     files = {f"cases/{c['case_id']}.json": encode_case(c) for c in cases}
-    for name in edge_cases.VARIANTS:
+    for name in edge_cases.bundle_names():
         files[f"geometry/{name}.json"] = json.dumps(edge_cases.bundle_json(name), separators=(",", ":"))
     manifest = {"filter_version": params["filter"]["filter_version"],
                 "params_version": params["params_version"], "geom_version": geom,

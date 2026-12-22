@@ -20,7 +20,7 @@ _BUNDLES = {}
 
 def _bundle(name):
     if name not in _BUNDLES:
-        path = DIR / "geometry" / f"{name}.json" if name in edge_cases.VARIANTS else bundle_path(name)
+        path = DIR / "geometry" / f"{name}.json" if name in edge_cases.bundle_names() else bundle_path(name)
         _BUNDLES[name] = Bundle.load(path)
     return _BUNDLES[name]
 

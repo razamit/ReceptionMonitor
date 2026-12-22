@@ -49,6 +49,7 @@ class Leg:
     groups: list = field(default_factory=list)
     outcome: str = "kept"
     fixes: list = field(default_factory=list)  # on fix ticks in the range
+    moving: list = field(default_factory=list)  # moving fix ticks in the range
     ext_end: dict | None = None
     ext_start: dict | None = None
 
@@ -127,6 +128,7 @@ def split_legs(run, groups, infos, bundle, p, hits):
         leg.fixes = [k for k in run.fixes if first <= k <= last]
         leg.groups = [g for g in groups if any(first <= k <= last for k in g.fixes)]
         moving = sorted({k for g in groups for k in g.fixes if first <= k <= last})
+        leg.moving = moving
         if not moving or abs(run.P[moving[-1]] - run.P[moving[0]]) < p["f5_min_progress_m"]:
             leg.outcome = "no_progress"
             hits.add("F5-")
