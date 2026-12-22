@@ -67,6 +67,8 @@ public struct TrackGeometry: Sendable {
     let stations: [Station]
     let junctions: [Junction]
     let graph: TrackGraph
+    /// F7's near stations per target (see `nearStations(to:maxTrackM:maxOpenM:)`).
+    let nearCache = NearStationCache()
 
     public init(bundle: PhoneBundle) throws {
         geomVersion = bundle.geom_version

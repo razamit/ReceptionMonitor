@@ -54,6 +54,9 @@ struct StationClipper: Sendable {
     func clip(_ placed: [PlacedTick], start: Extension?, end: Extension?) -> Clip? {
         guard !placed.isEmpty else { return nil }
         let st = placed.map { geometry.station(at: $0.pos) }
+        // Only a real fix or an F7 tick names S1 and Sn; an interpolated tick never does
+        // (W04 second fix round). `a` and `b` are still found over every placed tick.
+        let touch = placed.indices.map { placed[$0].source == .interpolated ? nil : st[$0] }
         let n = placed.count
 
         // Start: S1 and a (index of the last tick in S1; -1 is "before the first tick").
@@ -68,13 +71,13 @@ struct StationClipper: Sendable {
             a = firstExt - 1
             startByF7 = true
         } else {
-            guard let j = st.firstIndex(where: { $0 != nil }), let s = st[j] else { return nil }
+            guard let j = touch.firstIndex(where: { $0 != nil }), let s = touch[j] else { return nil }
             s1 = s
             a = st.lastIndex(of: s)!
             while true {
                 guard a + 1 < n else { return nil }
                 if geometry.distance(from: placed[a + 1].pos, toStation: s1) <= params.f6MaxOvershootM { break }
-                guard let j = ((a + 1)..<n).first(where: { st[$0] != nil }), let s = st[j] else { return nil }
+                guard let j = ((a + 1)..<n).first(where: { touch[$0] != nil }), let s = touch[j] else { return nil }
                 s1 = s
                 a = st.lastIndex(of: s)!
             }
@@ -89,13 +92,13 @@ struct StationClipper: Sendable {
             b = lastExt + 1
             endByF7 = true
         } else {
-            guard let j = ((a + 1)..<n).last(where: { st[$0] != nil }), let s = st[j] else { return nil }
+            guard let j = ((a + 1)..<n).last(where: { touch[$0] != nil }), let s = touch[j] else { return nil }
             sn = s
             b = ((a + 1)..<n).first(where: { st[$0] == s })!
             while true {
                 guard b - 1 > a else { return nil }
                 if geometry.distance(from: placed[b - 1].pos, toStation: sn) <= params.f6MaxOvershootM { break }
-                guard let j = ((a + 1)..<b).last(where: { st[$0] != nil }), let s = st[j] else { return nil }
+                guard let j = ((a + 1)..<b).last(where: { touch[$0] != nil }), let s = touch[j] else { return nil }
                 sn = s
                 b = ((a + 1)..<n).first(where: { st[$0] == s })!
             }

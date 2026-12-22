@@ -14,6 +14,9 @@ struct Extension: Sendable {
     let ticks: [(tick: Int, pos: TrackPos)]
     /// The whole no-fix stretch next to the outermost fix, ends included (NI-4's span).
     let stretch: ClosedRange<Int>
+    /// Step 1's chain, outward from G to F (indices into the run's fixes). When F7
+    /// applies these are on fixes of the leg, and its range ends (starts) at F.
+    let chain: [Int]
 }
 
 /// F7 underground station: extends a leg end through a tunnel to an underground station.
@@ -23,30 +26,44 @@ struct UndergroundExtender: Sendable {
 
     enum End { case arrival, departure }
 
+    /// - Parameter usable: per tick, whether F1 accepts its fix (the stretch stops there).
     /// - Parameter floor: for a departure, the last tick taken by the previous leg's
     ///   arrival extension; the stretch does not reach back to it.
-    func extend(_ leg: Leg, run: Run, end: End, ticks: [Tick], classes: [TickClass], floor: Int?) -> Extension? {
-        // Step 1: G is the leg's last moving fix (departure: first); the chain runs from G
-        // outward over the leg's later (earlier) on fixes to the outermost fix F.
-        guard let g = end == .arrival ? leg.moving.last : leg.moving.first,
+    func extend(_ leg: Leg, run: Run, end: End, ticks: [Tick], classes: [TickClass], usable: [Bool],
+                floor: Int?) -> Extension? {
+        // Step 1: only the last (first) train stretch of its split range. G is the leg's
+        // last moving fix (departure: first); the chain runs from G outward over the run's
+        // later (earlier) on fixes inside the split range to the outermost fix F.
+        guard end == .arrival ? leg.outerLast : leg.outerFirst,
+              let g = end == .arrival ? leg.moving.last : leg.moving.first,
               let groupDir = end == .arrival ? leg.arrivalGroupDir : leg.departureGroupDir
         else { return nil }
-        let outward = end == .arrival ? leg.onFixes.filter { $0 > g } : leg.onFixes.filter { $0 < g }.reversed()
+        let outward: [Int] = end == .arrival
+            ? run.fixes.indices.filter { $0 > g && run.fixes[$0].tick <= leg.splitLastTick }
+            : run.fixes.indices.filter { $0 < g && run.fixes[$0].tick >= leg.splitFirstTick }.reversed()
         let chain = [g] + outward
-        guard stillMoving(chain, run: run) else { return nil }
+        guard stillMoving(chain, run: run, classes: classes) else { return nil }
         let anchor = run.fixes[chain[chain.count - 1]]
         guard let orientation = run.orientation[anchor.pos.line] else { return nil }
         let heading = end == .arrival ? orientation * groupDir : -(orientation * groupDir)
         guard heading != 0, let reach = reach(from: anchor.pos, heading: heading) else { return nil }
+        // Step 2, station before the target: a fix of the leg or of the chain in a zone of
+        // a station near the target stops F7 (no other target is tried).
+        let nearTarget = geometry.nearStations(to: reach.station, maxTrackM: params.f7MaxTrackM,
+                                               maxOpenM: params.f7MaxOpenM)
+        if !nearTarget.isEmpty, (leg.onFixes + chain).contains(where: { k in
+            geometry.station(at: run.fixes[k].pos).map(nearTarget.contains) ?? false
+        }) { return nil }
 
-        // Step 3, stretch: the no-fix ticks next to the anchor.
+        // Step 3, stretch: the ticks next to the anchor without a fix F1 accepts. Any usable
+        // fix ends it, whatever its F2 class (the rider is seen again).
         var stretch: [Int] = []
         if end == .arrival {
             var i = anchor.tick + 1
-            while i < ticks.count, classes[i] == .noFix { stretch.append(i); i += 1 }
+            while i < ticks.count, !usable[i] { stretch.append(i); i += 1 }
         } else {
             var i = anchor.tick - 1
-            while i >= 0, classes[i] == .noFix, floor.map({ i > $0 }) ?? true { stretch.append(i); i -= 1 }
+            while i >= 0, !usable[i], floor.map({ i > $0 }) ?? true { stretch.append(i); i -= 1 }
             stretch.reverse()
         }
         let tau = { (i: Int) in abs(Double(ticks[i].tMs - anchor.tMs)) / 1000 }
@@ -84,17 +101,23 @@ struct UndergroundExtender: Sendable {
             out.append((i, reach.step.position(at: s, start: anchor.pos)))
         }
         guard !out.isEmpty, let lo = stretch.first, let hi = stretch.last else { return nil }
-        return Extension(station: reach.station, mode: mode, ticks: out, stretch: lo...hi)
+        return Extension(station: reach.station, mode: mode, ticks: out, stretch: lo...hi, chain: chain)
     }
 
-    /// F7 step 1: every on fix after G, going outward, moves at `f4_min_speed_mps` or more:
-    /// its reported speed or, when that is missing, its P change from the fix before it in
-    /// the chain divided by the seconds between them. A rider who stood on the platform or
-    /// walked away fails this, so F7 does not extend a ride for a rider who left the train.
-    private func stillMoving(_ chain: [Int], run: Run) -> Bool {
+    /// F7 step 1: every on fix after G, going outward, comes at most `f4_max_fix_gap_s`
+    /// after the chain fix before it, with no off fix between the two, and moves at
+    /// `f4_min_speed_mps` or more: its reported speed or, when that is missing, its P
+    /// change from the fix before it in the chain divided by the seconds between them. A
+    /// rider who stood on the platform or walked away fails this, so F7 does not extend a
+    /// ride for a rider who left the train; nor does a fix after a long gap.
+    private func stillMoving(_ chain: [Int], run: Run, classes: [TickClass]) -> Bool {
         for n in chain.indices.dropFirst() {
             let prev = run.fixes[chain[n - 1]], cur = run.fixes[chain[n]]
-            let speed = cur.fix.speed ?? abs(cur.p - prev.p) / (abs(Double(cur.tMs - prev.tMs)) / 1000)
+            let seconds = abs(Double(cur.tMs - prev.tMs)) / 1000
+            if seconds > params.f4MaxFixGapS { return false }
+            let lo = min(prev.tick, cur.tick), hi = max(prev.tick, cur.tick)
+            if lo + 1 < hi, classes[(lo + 1)..<hi].contains(.off) { return false }
+            let speed = cur.fix.speed ?? abs(cur.p - prev.p) / seconds
             if speed < params.f4MinSpeedMps { return false }
         }
         return true
@@ -111,8 +134,7 @@ struct UndergroundExtender: Sendable {
                 guard let step = geometry.graph.path(from: pos, to: TrackPos(line: z.line, m: z.m), heading: heading),
                       step.length <= params.f7MaxTrackM
                 else { continue }
-                let tunnel = step.stretches.reduce(0) { $0 + geometry.tunnelLength(line: $1.line, from: $1.from, to: $1.to) }
-                guard step.length - tunnel <= params.f7MaxOpenM,
+                guard geometry.withinReach(step, maxTrackM: params.f7MaxTrackM, maxOpenM: params.f7MaxOpenM),
                       !touchesOtherZone(pos, step: step, target: i)
                 else { continue }
                 if best == nil || step.length < best!.step.length { best = (i, step) }

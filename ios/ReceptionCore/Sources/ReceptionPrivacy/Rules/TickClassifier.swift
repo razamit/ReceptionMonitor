@@ -51,12 +51,28 @@ struct TickClassifier: Sendable {
 
     /// F1 then F2 for every tick, in order (F1's duplicate check needs the order).
     func classify(_ ticks: [Tick]) -> [TickClass] {
+        classifyAll(ticks).classes
+    }
+
+    /// F1 then F2, with whether F1 accepts each tick's fix (F7's stretch stops at any
+    /// usable fix, whatever its F2 class).
+    func classifyAll(_ ticks: [Tick]) -> (classes: [TickClass], usable: [Bool]) {
         var lastUsedFixT: Double?
-        return ticks.map { tick in
-            guard let fix = tick.fix, usable(fix, tick: tick, lastUsedFixT: lastUsedFixT) else { return .noFix }
+        var classes: [TickClass] = []
+        var ok: [Bool] = []
+        classes.reserveCapacity(ticks.count)
+        ok.reserveCapacity(ticks.count)
+        for tick in ticks {
+            guard let fix = tick.fix, usable(fix, tick: tick, lastUsedFixT: lastUsedFixT) else {
+                classes.append(.noFix)
+                ok.append(false)
+                continue
+            }
             lastUsedFixT = fix.fixTMs
-            return corridor(fix)
+            classes.append(corridor(fix))
+            ok.append(true)
         }
+        return (classes, ok)
     }
 
     /// F1: accuracy, age, mock, and a fix time after the last usable fix.
