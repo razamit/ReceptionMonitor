@@ -16,6 +16,7 @@ each failure names its case_id.
 from __future__ import annotations
 
 import argparse
+import collections
 import json
 import subprocess
 import sys
@@ -133,6 +134,7 @@ def main():
         sources = [(a.kind, generated(a.kind, a.count, a.seed, a.offset))]
     db = RpcDb()
     total = failed = 0
+    tags = collections.Counter()
     for kind, cases in sources:
         for header, case in cases:
             cfg = case.get("config") or header["config"]
@@ -144,6 +146,7 @@ def main():
             else:
                 problems = run_events(db, case, case["events"])
             total += 1
+            tags.update(case.get("tags", []))
             if problems:
                 failed += 1
                 print(f"FAIL {case['case_id']}: " + "; ".join(problems[:5]))
@@ -152,6 +155,9 @@ def main():
     # Leave no test clock behind: pgTAP files insert their own.
     db.conn.execute("delete from app.test_clock")
     print(f"{a.kind}: {total - failed}/{total} cases pass")
+    if tags:
+        # The situations the cases reached (plan section 5, call sequences), with counts.
+        print("tags: " + ", ".join(f"{k} {v}" for k, v in sorted(tags.items())))
     return 1 if failed else 0
 
 
