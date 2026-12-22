@@ -1,6 +1,7 @@
 # 0028: a line gets the wrong direction when it runs beside another before their junction
 
-Status: open. Owner: W04 (spec, model), then W11 and W19. Found by the fresh-seed runs of the
+Status: spec and model rule done (S1, W04 report section "Ticket 0028"); junction table,
+reversal tests, fresh seeds and mutants open. Owner: W04, then W11 and W19. Found by the fresh-seed runs of the
 third W04 fix round.
 
 ## Symptom

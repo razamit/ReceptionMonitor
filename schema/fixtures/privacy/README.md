@@ -26,6 +26,8 @@ cd tools/privacy_ref
   a crawl on open track (F5 step 3, track stop), which must stay whole; the controls that
   must still be cut (600 s, a crawl over a junction, a home inside a station zone); and
   the generated traces of ticket 0024.
+- `cases/e-junction-*.json`: rides over junctions where two lines run side by side (ticket
+  0028): clean rides on whole routes and the three seeds that failed NI-4.
 - `cases/e-trackwalk-<NNN>-<station>-<kind>-v<speed>-<seconds>s-<metres>m.json`: a train to
   a station, then a walk beside the track, with a car or the next train after it in most
   kinds. Every 23rd trace of the walk grid (`gen/edge_track_walk.py`, which lists the

@@ -569,7 +569,7 @@
 [2825285,32.054163722745166,34.78423881172016,15.9,2825024,0.0,false],
 [2830693,32.054163939470875,34.78429984572971,16.2,2830193,0.0,false]
 ]},
-"expected":{"legs":[{"f7_start":{"mode":"profile","station":"jerusalem-navon"},"first_tick":138,"last_tick":407,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"f7_start":{"mode":"profile","station":"jerusalem-navon"},"first_tick":138,"last_tick":409,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":1379,"from_station":"jerusalem-navon","lateral_p50_m":5.8,"lateral_p90_m":15.8,"sample_count":277,"started_hour":"2026-07-10T18:00:00+03:00","to_station":"tel-aviv-hahagana","samples":[
 [128,0,31.78974,35.1987,"extrapolated","a1",53461.37,null,null],
 [129,4,31.79035,35.19794,"extrapolated","a1",53362.17,null,null],

@@ -236,7 +236,7 @@
 [1160000,32.794274544359574,35.022001683058456,8.0,1160000,0.0,false],
 [1165000,32.794274544359574,35.022001683058456,8.0,1165000,0.0,false]
 ]},
-"expected":{"legs":[{"first_tick":15,"last_tick":125,"outcome":"kept"},{"first_tick":158,"last_tick":173,"outcome":"no_progress"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":15,"last_tick":173,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":495,"from_station":"yokneam","lateral_p50_m":6.0,"lateral_p90_m":6.0,"sample_count":100,"started_hour":"2026-12-22T08:00:00+02:00","to_station":"hamifratz-central","samples":[
 [20,0,32.68282,35.12008,"gps","emek",15531.4,8.0,25.8],
 [21,5,32.68332,35.11873,"gps","emek",15393.4,8.0,28.8],

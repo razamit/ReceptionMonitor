@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 A_WGS84 = 6378137.0
 E2_WGS84 = 0.00669437999014
+JUNCTION_WAY_M = 50.0  # how far to each side a line's direction at a junction is taken
 
 
 def scales(lat_mid_deg: float) -> tuple[float, float]:
@@ -30,6 +31,13 @@ def project_on_segment(lat, lon, lat_a, lon_a, lat_b, lon_b):
     t = 0.0 if bb == 0.0 else min(1.0, max(0.0, (x * bx + y * by) / bb))
     dx, dy = x - t * bx, y - t * by
     return math.sqrt(dx * dx + dy * dy), t
+
+
+def point_distance(p, q):
+    """Straight distance in metres between two points (lat, lon), by the SPEC formula."""
+    kx, ky = scales((p[0] + q[0]) / 2.0)
+    dx, dy = (q[1] - p[1]) * kx, (q[0] - p[0]) * ky
+    return math.sqrt(dx * dx + dy * dy)
 
 
 def sign(x: float) -> int:
@@ -219,8 +227,14 @@ class Bundle:
         return (self.by_id[node[0]].index, node[1])
 
     def shortest(self, start, targets, first_dir=0, max_len=math.inf):
-        """Dijkstra from start to each target position. first_dir +1 or -1 forces the
-        first move along the start line. Returns {target: (length, pieces)}."""
+        """Shortest path from start to each target position. first_dir +1 or -1 forces the
+        first move along the start line. Returns {target: (length, stretches)}."""
+        return {tgt: (length, _stretches(visits))
+                for tgt, (length, visits) in self._paths(start, targets, first_dir, max_len).items()}
+
+    def _paths(self, start, targets, first_dir=0, max_len=math.inf):
+        """Dijkstra. Returns {target: (length, visits)}: a visit (line, from_m, to_m) for
+        every line the path is on, in travel order, also one of length zero."""
         extra = {}
         for line, m in [start] + list(targets):
             extra.setdefault(line, set()).add(m)
@@ -246,36 +260,58 @@ class Bundle:
         out = {}
         for tgt in targets:
             if tgt in dist and dist[tgt] <= max_len and (tgt != start or first_dir == 0):
-                out[tgt] = (dist[tgt], self._pieces(start, tgt, prev))
+                out[tgt] = (dist[tgt], self._visits(start, tgt, prev))
         return out
 
     @staticmethod
-    def _pieces(start, tgt, prev):
+    def _visits(start, tgt, prev):
         nodes = [tgt]
         while nodes[-1] != start:
             nodes.append(prev[nodes[-1]])
         nodes.reverse()
-        pieces = []
-        for (l1, m1), (l2, m2) in zip(nodes, nodes[1:]):
-            if l1 != l2:
-                continue  # junction edge, length 0
-            if pieces and pieces[-1][0] == l1 and sign(pieces[-1][2] - pieces[-1][1]) == sign(m2 - m1):
-                pieces[-1] = (l1, pieces[-1][1], m2)
+        visits = []
+        for line, m in nodes:
+            if visits and visits[-1][0] == line:
+                visits[-1] = (line, visits[-1][1], m)
             else:
-                pieces.append((l1, m1, m2))
-        return pieces
+                visits.append((line, m, m))
+        return visits
 
     def step(self, a, b):
-        """Step from position a to b: (length, stretches) or None. Zero-length
-        stretches are left out."""
+        """Step from position a to b: (length, stretches, visits) or None. The visits are
+        the lines of the step in travel order (Progress P); the stretches are those of
+        them that have a length."""
         if a[0] == b[0]:
-            pieces = [(a[0], a[1], b[1])] if b[1] != a[1] else []
-            return abs(b[1] - a[1]), pieces
-        res = self.shortest(a, [b]).get(b)
+            visits = [(a[0], a[1], b[1])]
+            return abs(b[1] - a[1]), _stretches(visits), visits
+        res = self._paths(a, [b]).get(b)
         if res is None:
             return None
-        length, pieces = res
-        return length, [pc for pc in pieces if pc[2] != pc[1]]
+        length, visits = res
+        return length, _stretches(visits), visits
+
+    # ---- junctions ---------------------------------------------------------------
+    def junction_sign(self, line_a, m_a, line_b, m_b):
+        """+1 when the chainages of two lines rise the same way through their junction,
+        -1 when they rise opposite ways (SPEC.md, Progress P). Cached."""
+        key = (line_a, m_a, line_b, m_b)
+        cache = self.__dict__.setdefault("_signs", {})
+        if key not in cache:
+            kx, ky = scales(self.latlon((line_a, m_a))[0])
+            (ax, ay), (bx, by) = (self._way(line, m, kx, ky) for line, m in ((line_a, m_a), (line_b, m_b)))
+            cache[key] = 1 if ax * bx + ay * by >= 0 else -1
+        return cache[key]
+
+    def _way(self, line_id, m, kx, ky):
+        """The way line_id's chainage rises at m: from 50 m before to 50 m after it."""
+        line = self.by_id[line_id]
+        lat1, lon1 = line.point_at(m - JUNCTION_WAY_M)
+        lat2, lon2 = line.point_at(m + JUNCTION_WAY_M)
+        return (lon2 - lon1) * kx, (lat2 - lat1) * ky
+
+
+def _stretches(visits):
+    return [v for v in visits if v[2] != v[1]]
 
 
 def along(pieces, s, start=None):

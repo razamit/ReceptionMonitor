@@ -28,7 +28,7 @@ from privacy_ref.model import filter_recording
 from privacy_ref.paths import SCHEMA, bundle_path, latest_geom_version, load_params
 from privacy_ref.properties import check_invariants, ground_truth, ni1, ni2, ni3, ni4
 
-from . import edge_grid, edge_grid_more, edge_real, edge_recheck, edge_track_stop, edge_track_walk
+from . import edge_grid, edge_grid_more, edge_junction, edge_real, edge_recheck, edge_track_stop, edge_track_walk
 from .codec import encode_case
 from .scenarios import World, build_trace
 
@@ -138,7 +138,7 @@ def edge(params, bundle, geom):
         assert check(res), c["id"]
         out.append({"case_id": f"e-{c['id']}", "kind": "edge", "rule": c["rule"], "side": "real",
                     "geometry": geom, "recording": rec, "expected": res})
-    for c in edge_recheck.CASES + edge_track_stop.CASES:
+    for c in edge_recheck.CASES + edge_track_stop.CASES + edge_junction.CASES:
         rec, labels, check = c["build"](bundle, geom)
         debug = []
         res = filter_recording(rec, bundle, params, None, debug)

@@ -35,7 +35,7 @@ def f7(leg, infos, bundle, p, end, taken_until, n_ticks, hits):
         hits.add("F7-moving")  # the train may have stopped: the rider may have left it
         return None
     pos = infos[F].pos
-    heading = run.orient.get(pos[0], 0) * group.direction
+    heading = run.orient[F] * group.direction
     if end == "departure":
         heading = -heading
     if heading == 0:
@@ -169,7 +169,7 @@ def positions(leg, infos, hits):
     for k in fixes:
         out[k] = (infos[k].pos, "gps")
     for a, b in zip(fixes, fixes[1:]):
-        length, pieces = run.steps[b]
+        length, pieces, _ = run.steps[b]
         ta, tb = infos[a].t_ms, infos[b].t_ms
         for k in range(a + 1, b):
             frac = (infos[k].t_ms - ta) / (tb - ta)

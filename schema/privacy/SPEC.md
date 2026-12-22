@@ -158,24 +158,55 @@ The core range of a run is from its first to its last on fix, ticks included.
 
 ### Progress P
 
-Inside a run every on fix gets a progress value P: the distance travelled along the
-track, counted negative when the rider goes back. The first on fix has P = 0. The run
-keeps an orientation per line (+1 or -1: the direction of increasing `m` counts as
-forward or as back) and a travel sign (+1 at the start of the run). For each next on fix,
-walk the stretches of the step from the previous on fix, in order. For a stretch on
-line L with direction `dir` (+1 when `to_m > from_m`, else -1):
+Inside a run every on fix gets a progress value P, the distance travelled along the track,
+counted negative when the rider goes back, and an orientation `o`: +1 when rising `m`
+counts as forward at that fix, -1 when it counts as back. The first on fix has P = 0 and
+`o` = +1 (which way is called forward does not matter to any rule). For each next on fix,
+start with P and `o` of the previous on fix and walk the lines of the step in order,
+counting also a line on which the step has no length (a fix exactly at a junction):
 
-- if L has no orientation yet, it gets `dir * travel sign`;
-- the stretch adds `orientation(L) * dir * length` to P.
+- a line walked from `from_m` to `to_m` adds `o * (to_m - from_m)` to P;
+- going over a junction to the next line multiplies `o` by the junction's sign, or by the
+  opposite when the step is a turn-off without a track (below).
 
-After the whole step the travel sign becomes the sign of the step's total change of P; a
-total of zero leaves it as it was. The travel sign does not change inside a step: when
-the last fix before a junction is snapped past it, the step first goes back on the trunk
-and then onto the branch, and the branch is still ahead of the rider.
+The P and `o` reached at the end belong to the fix. Nothing else is remembered, so the
+direction of a line never depends on what the recording holds before.
 
-Because each line keeps its orientation, a fix that lands on a branch just past a
-junction does not turn the ride around: the step onto the branch and the step back
-count with opposite signs on the branch, and the trunk keeps counting forward.
+**Junction sign.** Lines meet along each other at a junction, as tracks do, so either both
+chainages rise the same way there (+1) or they rise opposite ways (-1). For junction
+`(a, a_m, b, b_m)` take on each line the vector from its point at `m - 50` to its point at
+`m + 50` (each clamped to the line; m = `a_m` on a, `b_m` on b), in metres with `kx` and `ky`
+of section 2 at the latitude of the point `a_m` on a: `x = (lon2 - lon1) * kx`,
+`y = (lat2 - lat1) * ky`. The sign is +1 when `xa * xb + ya * yb >= 0`, else -1. It depends
+only on the bundle, so a platform can compute it once per junction when it loads the bundle.
+
+Why the geometry: on one side of a junction the two lines run side by side, some for 1.5 km,
+and a fix there can be placed on either. The step from one line to the other then goes to
+the junction and back out beside itself. With the sign, the way in and the way out cancel
+and P changes by what the train really moved. Taking the direction of a line from the first
+stretch on it, as before the third round's last fix, made such a step a turn-around (ticket
+0028).
+
+**Turn-off without a track.** Some junctions have a second curve that the bundle lacks: the
+train leaves line K before the junction and joins line L some way along the side on which
+both lines leave the junction together, and the step goes to the junction and back. The
+junction's sign would make that a turn-around. For a step that walks K from `k0` to the junction at `kj`
+and then L from the junction at `lj` to `l1`, the opposite of the junction's sign s is used
+when all of these hold:
+
+- `sign(k0 - kj) * sign(l1 - lj) = s`: both ends lie on the side where the lines run
+  together (a sign of 0 never holds);
+- the lines are apart at both ends: the point of `(K, k0)` is more than `f2_corridor_m` [100]
+  m from line L, and the point of `(L, l1)` more than that from line K;
+- a train can have made it: the straight distance between the two points (section 2, with
+  `kx` and `ky` at their mean latitude) is at most `f7_max_fit_speed_mps` [50] times the
+  seconds between the two fixes.
+
+Without a fix near the junction a real turn-around there looks the same and is not seen.
+F5 step 3 still asks that the whole step, there and back, advances at 8 m/s or more. A
+vehicle that drives between the two lines where they are more than 100 m apart, but within
+the corridor of both, can also look like a turn-off; it is then split as a turn-around,
+which publishes less, not more.
 
 ### F4 Moving groups
 
@@ -298,8 +329,8 @@ time order. Shown for the arrival; the departure is the mirror image.
    without a fix) is not the train either, whatever its derived speed. When F7
    applies, the leg's range ends at F (departure: starts at F). The group of G is the moving group that holds G and in which G is not the first fix (for
    a departure: not the last; this picks the group before a reversal's turning fix).
-   F's position is `(L, m)`; its heading on L is `orientation(L) * d`, where d is that
-   group's direction. When L has no orientation, F7 does not apply.
+   F's position is `(L, m)`; its heading on L is `o(F) * d`, where `o(F)` is F's
+   orientation (Progress P) and d is that group's direction.
 2. **Reach**: for every underground station, the shortest graph path from F that leaves
    F along L in its heading (for a departure: against it, with G the leg's first
    moving fix) to the station's `(line, m)`. It qualifies when the path is at most
@@ -667,8 +698,9 @@ From decision 24 and ticket 0024 (`docs/reviews/W04-review.md`, "Re-check 2", N1
 3. F5 rule 2: a stop inside one station zone splits the leg after 180 s, not 600 (N2: a
    home inside the zone of a station on the way was published for up to 10 min). Both
    sides stay rides of their own.
-4. Progress P: a line's orientation comes from the travel sign before the step, not from
-   the stretch before it in the same step (N4, seeds 14488000 and 64808000).
+4. Progress P: the orientation belongs to a fix and is carried over a junction by the way
+   the two lines run there. Before, a line kept the direction of the first stretch on it
+   (N4, seeds 14488000 and 64808000; ticket 0028, seeds 9217000, 77787000 and 65001000).
 5. F6, same place: `f6_same_place` (N4, seeds 21720000 and 31676000).
 6. Section 5: invariant 7 and the server check C7.
 7. The second round said a stay without a fix is never published. That was wrong (N3); F5

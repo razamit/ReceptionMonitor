@@ -1,5 +1,5 @@
 {
-"case":{"case_id":"g0106","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:road_beside","descend_underground","return_trip","post:none_suffix","climb_underground","fault:tick_gaps"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F2-band","F3+","F4+","F4-","F4-slow","F5+","F5-","F5-reversal","F5-stop","F6+","F6-","F7-moving","F7-reach","F7-time","F8-drop","F8-interp","F9+"],"seed":106000},
+"case":{"case_id":"g0106","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:road_beside","descend_underground","return_trip","post:none_suffix","climb_underground","fault:tick_gaps"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F2-band","F3+","F4+","F4-","F4-slow","F5+","F5-reversal","F6+","F6-","F7-moving","F7-time","F8-drop","F8-interp","F9+"],"seed":106000},
 "recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1786630838204,"ticks":[
 [437,31.984569668405243,34.89140641188707,3.5,225,12.97,false],
 [5174,31.98484088516262,34.89087543893965,6.7,4446,11.55,false],
@@ -450,7 +450,7 @@
 [2410143],
 [2415250]
 ]},
-"expected":{"legs":[{"first_tick":95,"last_tick":187,"outcome":"kept"},{"first_tick":188,"last_tick":190,"outcome":"no_progress"},{"first_tick":324,"last_tick":411,"outcome":"one_station"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":95,"last_tick":190,"outcome":"kept"},{"first_tick":324,"last_tick":411,"outcome":"one_station"}],"status":"ok","rides":[
 {"duration_s":430,"from_station":"ben-gurion-airport","lateral_p50_m":13.4,"lateral_p90_m":22.3,"sample_count":87,"started_hour":"2026-08-13T17:00:00+03:00","to_station":"tel-aviv-hahagana","samples":[
 [99,0,32.00226,34.86685,"gps","a1",10542.4,13.9,21.9],
 [100,5,32.0029,34.86591,"gps","a1",10427.35,4.5,23.25],

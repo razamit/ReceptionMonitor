@@ -3,7 +3,7 @@
  "params_version": 1,
  "geom_version": "2026-12-20.2",
  "generated": 300,
- "edge": 404,
+ "edge": 409,
  "redrawn_for_margin": 3,
  "coverage": {
   "F1": {
@@ -24,11 +24,11 @@
   },
   "F5": {
    "pass": 245,
-   "fail": 86
+   "fail": 77
   },
   "F6": {
-   "pass": 180,
-   "fail": 91
+   "pass": 182,
+   "fail": 89
   },
   "F7": {
    "pass": 32,
@@ -39,11 +39,11 @@
    "fail": 40
   },
   "F9": {
-   "pass": 124,
-   "fail": 164
+   "pass": 126,
+   "fail": 162
   },
   "F10": {
-   "pass": 124,
+   "pass": 126,
    "fail": 64
   },
   "F11": {
@@ -420,6 +420,11 @@
   "e-trackstop-recheck2-seed-21720000",
   "e-trackstop-recheck2-seed-31676000",
   "e-trackstop-hamifratz-two-ids-platform-then-car",
+  "e-junction-clean-beer-sheva-north-akko",
+  "e-junction-clean-beer-sheva-north-ahihud",
+  "e-junction-seed-9217000",
+  "e-junction-seed-77787000",
+  "e-junction-seed-65001000",
   "e-grid-0000-w0-v1p4-in60-normal-stop-known",
   "e-grid-0067-w0-v1p4-in915-dark-off-every2",
   "e-grid-0134-w0-v3-in630-normal-home-none_after",
