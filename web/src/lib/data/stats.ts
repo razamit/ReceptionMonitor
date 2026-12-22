@@ -3,7 +3,7 @@ import { MIN_RIDES, binOf, isBetter } from './metrics.ts';
 import { decodeColumns } from './table.ts';
 import type { AxisSlot } from './routeAxis.ts';
 import type {
-  MetricId, NetworkGroup, PlatformFilter, RatClass, RouteStat, RouteStatsFile, SegmentStat, SegmentStatsFile,
+  MetricId, NetworkGroup, PlatformFilter, RatClass, RouteMetricId, RouteStat, RouteStatsFile, SegmentStat, SegmentStatsFile,
 } from './types.ts';
 
 export const STAT_METRICS: MetricId[] = ['rsrp', 'latency_ms', 'down_kbps', 'up_kbps', 'connected_share'];
@@ -30,8 +30,27 @@ export function decodeSegmentStats(file: SegmentStatsFile): SegmentStat[] {
   });
 }
 
+export const ROUTE_METRICS: RouteMetricId[] = [...STAT_METRICS, 'nr_share', 'dropouts_per_100km'];
+
 export function decodeRouteStats(file: RouteStatsFile): RouteStat[] {
   return decodeColumns(file) as unknown as RouteStat[];
+}
+
+export interface RouteCell {
+  /** Median over rides, or null when it may not be shown. */
+  value: number | null;
+  /** Rides that measured this metric. */
+  n: number;
+  /** True when n reaches MIN_RIDES. The row's ride count plays no part. */
+  enough: boolean;
+}
+
+/** One route_stats value, gated on its own ride count (a missing count counts as 0). */
+export function routeCell(stat: RouteStat, metric: RouteMetricId): RouteCell {
+  const n = num((stat as unknown as Record<string, unknown>)[`${metric}_n`]) ?? 0;
+  const p50 = num((stat as unknown as Record<string, unknown>)[`${metric}_p50`]);
+  const enough = n >= MIN_RIDES && p50 !== null;
+  return { value: enough ? p50 : null, n, enough };
 }
 
 export interface StatFilter {

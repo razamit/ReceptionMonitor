@@ -4,7 +4,7 @@ import PageHeading from './PageHeading.astro';
 import LineIsland from '../components/line/LineIsland.tsx';
 import { localize, t } from '../i18n/index.ts';
 import { buildRoutes, routeName } from '../lib/buildGeometry.ts';
-import { dataBase } from '../lib/data/client.ts';
+import { dataBase, usingFixtures } from '../lib/data/client.ts';
 import { formatNumber } from '../lib/data/format.ts';
 import type { Lang, RouteDef } from '../lib/data/types.ts';
 
@@ -17,7 +17,7 @@ const others = buildRoutes().filter((r) => r.id !== route.id);
   <PageHeading title={routeName(route, lang)} intro={s.line.intro}>
     <p class="mt-2 text-sm text-subtle-foreground">{s.line.length(formatNumber(route.length_km, lang))}</p>
   </PageHeading>
-  <LineIsland client:load lang={lang} base={dataBase()} routeId={route.id} />
+  <LineIsland client:load lang={lang} base={dataBase()} pageBanner={usingFixtures()} routeId={route.id} />
   <nav class="mt-12" aria-label={s.line.other}>
     <h2 class="text-lg font-semibold">{s.line.other}</h2>
     <ul class="mt-3 flex flex-wrap gap-2">

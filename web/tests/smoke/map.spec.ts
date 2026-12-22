@@ -11,6 +11,10 @@ for (const [lang, path] of [['he', '/'], ['en', '/en/']] as const) {
     await expect(page.locator('[data-fake-banner]')).toBeVisible();
     await expect(page.getByTestId('map-page')).toHaveAttribute('data-status', 'ready');
     await expect(page.getByTestId('map')).toHaveAttribute('data-loaded', 'true', { timeout: 30_000 });
+    // The files say "fake": true: the map itself carries the mark, and the layout banner
+    // already shows, so the island adds no second page note.
+    await expect(page.locator('[data-sample-badge]').first()).toBeVisible();
+    await expect(page.locator('[data-sample-notice]')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }

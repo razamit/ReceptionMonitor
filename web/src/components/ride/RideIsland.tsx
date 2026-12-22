@@ -5,13 +5,15 @@ import { useRideViewModel } from './useRideViewModel.ts';
 import { RideDetails } from './RideDetails.tsx';
 import { RideList } from './RideList.tsx';
 import { Card, CardBody } from '../ui/Card.tsx';
+import { SampleNotice } from '../ui/SampleNotice.tsx';
 import { ErrorNote, Loading } from '../ui/Status.tsx';
 import { t } from '../../i18n/index.ts';
 import type { Lang } from '../../lib/data/types.ts';
 
-export default function RideIsland({ lang, base }: { lang: Lang; base: string }) {
+export default function RideIsland({ lang, base, pageBanner }: { lang: Lang; base: string; pageBanner: boolean }) {
   const s = t(lang);
   const vm = useRideViewModel(base);
+  const fake = Boolean(vm.list?.index.fake || vm.view?.file.fake);
   const [input, setInput] = useState('');
   useEffect(() => setInput(vm.id ?? ''), [vm.id]);
   const submit = (e: FormEvent) => {
@@ -21,6 +23,7 @@ export default function RideIsland({ lang, base }: { lang: Lang; base: string })
   const status = vm.listStatus === 'error' ? 'error' : vm.listStatus === 'ready' && vm.load.state !== 'loading' ? 'ready' : 'loading';
   return (
     <div className="space-y-8" data-testid="ride-page" data-status={status} data-ride={vm.load.state}>
+      <SampleNotice fake={fake} pageBanner={pageBanner} s={s} />
       <Card>
         <CardBody>
           <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -42,7 +45,7 @@ export default function RideIsland({ lang, base }: { lang: Lang; base: string })
       {vm.load.state === 'not_found' ? <ErrorNote text={s.ride.notFound} /> : null}
       {vm.load.state === 'deleted' ? <ErrorNote text={s.ride.deleted} /> : null}
       {vm.load.state === 'error' ? <ErrorNote text={s.common.error} /> : null}
-      {vm.view ? <Card><CardBody><RideDetails view={vm.view} lang={lang} s={s} fake={vm.list?.index.fake ?? false} /></CardBody></Card> : null}
+      {vm.view ? <Card><CardBody><RideDetails view={vm.view} lang={lang} s={s} fake={fake} /></CardBody></Card> : null}
       {vm.list ? <RideList list={vm.list} lang={lang} s={s} onOpen={vm.open} /> : null}
     </div>
   );

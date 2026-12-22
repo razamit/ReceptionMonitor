@@ -21,6 +21,7 @@ for (const lang of ['he', 'en'] as const) {
     await expect(page.getByTestId('line-page')).toHaveAttribute('data-status', 'ready');
     const strips = page.getByTestId('line-strips').locator('[role="img"]');
     await expect(strips).toHaveCount(4);
+    await expect(page.locator('[data-sample-badge]')).toBeVisible();
     await expect(page.getByTestId('stretches').locator('section')).toHaveCount(4);
     // Switching the measure redraws without errors.
     await page.locator('#line-metric').selectOption('latency_ms');

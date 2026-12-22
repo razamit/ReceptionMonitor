@@ -62,7 +62,8 @@ describe('deletion call', () => {
     expect(await readResult(res(429, { status: 'rate_limited', retry_after_s: 120 }))).toEqual({ kind: 'busy', retryAfterS: 120 });
     expect(await readResult(res(503, { status: 'unavailable', retry_after_s: 30 }))).toEqual({ kind: 'busy', retryAfterS: 30 });
     expect(await readResult(res(426, { status: 'upgrade_required' }))).toEqual({ kind: 'upgrade' });
-    expect(await readResult(res(422, { status: 'invalid', check: 'schema' }))).toEqual({ kind: 'failed', status: 422 });
+    expect(await readResult(res(422, { status: 'invalid', check: 'schema' }))).toEqual({ kind: 'rejected', status: 422 });
+    expect(await readResult(res(404, { status: 'not_found' }))).toEqual({ kind: 'not_found' });
     expect(await readResult(res(500, null))).toEqual({ kind: 'failed', status: 500 });
     // A 200 without the expected body is not taken as a deletion.
     expect(await readResult(res(200, { status: 'stored' }))).toEqual({ kind: 'failed', status: 200 });

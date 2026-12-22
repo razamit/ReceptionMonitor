@@ -19,7 +19,7 @@ Data is released once a week. A release adds the rides of one batch and recalcul
 
 ## Format
 
-The files are JSON. Large tables are columnar: one array per column. The full format and its JSON Schemas are in the repository under [`schema/public/`](https://github.com/razamit/ReceptionMonitor/tree/main/schema/public).
+The files are JSON. Large tables are columnar: a `columns` array with the column names, then one array per row in that order. The full format and its JSON Schemas are in the repository under [`schema/public/`](https://github.com/razamit/ReceptionMonitor/tree/main/schema/public).
 
 - A ride record carries no phone maker, model, OS version, app version or SIM field. Time beside a ride is only the week (or month) and the part of the day.
 - Samples hold the position along the track (line, kilometre and segment), never coordinates. Join them with the geometry files to draw them.

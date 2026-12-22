@@ -1,6 +1,7 @@
 # Netlify settings for the ReceptionMonitor site. Set the site's base directory to `web`.
 # The site is static and reads its data from public storage (R2), so new data never
-# needs a rebuild. Set PUBLIC_DATA_BASE, PUBLIC_INGEST_BASE and, if wanted,
+# needs a rebuild. The build fails unless PUBLIC_DATA_BASE and PUBLIC_INGEST_BASE (https)
+# are set; PUBLIC_FAKE_DATA=1 is refused in production. Set them and, if wanted,
 # PUBLIC_BASEMAP_STYLE in the Netlify environment: their origins go into the CSP that
 # Astro writes as a <meta> tag with hashes of every inline script and style.
 # No analytics, no third-party scripts, no Netlify Forms (the deletion form posts
@@ -32,7 +33,7 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
-# Fixture data in builds without PUBLIC_DATA_BASE. Short cache so a new build shows.
+# Fixture data in PUBLIC_FAKE_DATA=1 builds (never production). Short cache so a new build shows.
 [[headers]]
   for = "/data/*"
   [headers.values]

@@ -1,5 +1,5 @@
 // Writes FAKE public files to public/data/v1/ so the site can be built and tested
-// before the weekly release job (W24) exists. Deterministic: same output every run.
+// before the weekly release job (W24) exists. Only with PUBLIC_FAKE_DATA=1. Deterministic: same output every run.
 // Geometry is copied unchanged from schema/geometry/<LATEST>/ (ODbL).
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -9,6 +9,7 @@ import { makeRng } from './fixtures/rng.mjs';
 import { GROUPS, PERIODS, makeField, routeInfo, simulateRides } from './fixtures/world.mjs';
 import { ROUTE_COLUMNS, SEGMENT_COLUMNS, routeRows, segmentRows } from './fixtures/aggregate.mjs';
 import { rideFile } from './fixtures/rideFiles.mjs';
+import { SiteEnvError, resolveSiteEnv } from '../src/lib/site/buildEnv.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const GEOM_ROOT = join(ROOT, '..', 'schema', 'geometry');
@@ -28,8 +29,10 @@ const write = (rel, data) => {
 };
 
 function main() {
-  if (process.env.PUBLIC_DATA_BASE) {
-    // A real data base is set: ship no fixtures.
+  // Throws (and fails the build) unless PUBLIC_FAKE_DATA=1 or a real data base is set.
+  const site = resolveSiteEnv(process.env);
+  if (!site.fake) {
+    // Real data: ship no fixtures.
     rmSync(OUT, { recursive: true, force: true });
     console.log('fixtures: skipped, PUBLIC_DATA_BASE is set');
     return;
@@ -94,4 +97,10 @@ function main() {
   console.log(`fixtures: ${rides.length} simulated rides, ${files.length} ride files, geometry ${geomVersion} -> ${OUT}`);
 }
 
-main();
+try {
+  main();
+} catch (e) {
+  if (!(e instanceof SiteEnvError)) throw e;
+  console.error(`fixtures: ${e.message}`);
+  process.exit(1);
+}
