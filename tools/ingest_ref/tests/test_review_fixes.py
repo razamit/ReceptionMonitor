@@ -106,7 +106,7 @@ def _runs(first_day, days):
     return out
 
 
-def _small_pair_history(g, cfg, weeks, skip_runs=(), late_filter=0):
+def _small_pair_history(g, cfg, weeks, skip_runs=(), late_filter=0, n_big=22):
     """Weeks of 22 rides on four busy pairs plus n rides on one small pair, with the real
     thresholds. late_filter: that many small pair rides of week 0 carry filter version 2,
     which is allowed only from 20 January. Returns the public rides and the small IDs."""
@@ -118,7 +118,7 @@ def _small_pair_history(g, cfg, weeks, skip_runs=(), late_filter=0):
     monday = dt.date(2027, 1, 4)
     for week, n_small in enumerate(weeks):
         base = clock.from_local(2027, 1, 4) + week * 7 * clock.DAY_S
-        for k in range(n_small + 22):
+        for k in range(n_small + n_big):
             on = small if k < n_small else big[k % len(big)]
             t = base + 9 * 3600 + k * 1800
             r = R.make_ride(rng, g, start_epoch=t - 3 * 3600, lean=True, step_s=30, pairs=[on])
@@ -161,9 +161,42 @@ def test_a_missed_weekly_run_counts_each_batch_alone(g, cfg):
 
 def test_a_ride_due_later_does_not_recount_held_rides(g, cfg):
     """4 rides of week 0 are held; a 5th of the same batch becomes due when its filter
-    version is allowed on 20 January. The held 4 stay held and the 5th counts alone."""
-    pub, small_ids = _small_pair_history(g, cfg, (5, 0, 0), late_filter=1)
+    version is allowed on 20 January. The held 4 stay held and the 5th counts alone.
+    40 rides a week on the busy pairs, so the first due run (18 January) releases and
+    decides (since W24 a run under the minimum batch decides nothing)."""
+    pub, small_ids = _small_pair_history(g, cfg, (5, 0, 0), late_filter=1, n_big=40)
     _assert_held(pub, small_ids)
+
+
+def test_a_run_under_the_minimum_decides_nothing(g, cfg):
+    """W30 re-check, ticket 0020 (changed by W24): 5 rides on one pair are first due in a
+    run that releases nothing (under the 20 ride minimum). 3 are deleted before the next
+    run. The 2 left are counted then, as a cell of 2, so they are held and go out with
+    the month, never as a (pair, week) cell of 2."""
+    real = {k: cfg["publication"][k] for k in ("min_batch_rides", "small_pair_rides")}
+    rng = random.Random(14)
+    pairs = R.station_pairs(g, 6000, 15000)
+    small, big = pairs[0], pairs[1:5]
+    plan, small_rides = [], []
+    for week, (n_small, n_big) in enumerate(((5, 0), (0, 22), (0, 22))):
+        base = clock.from_local(2027, 1, 4) + week * 7 * clock.DAY_S
+        for k in range(n_small + n_big):
+            on = small if k < n_small else big[k % len(big)]
+            t = base + 9 * 3600 + k * 1800
+            r = R.make_ride(rng, g, start_epoch=t - 3 * 3600, lean=True, step_s=30, pairs=[on])
+            if k < n_small:
+                small_rides.append(r)
+            plan.append(_upload_at(t, r))
+    gone = clock.from_local(2027, 1, 20, 12)
+    plan += [(gone, 1, 0, {"kind": "delete", "ride": r}) for r in small_rides[:3]]
+    timeline = sorted(plan + _runs(dt.date(2027, 1, 4), 45), key=lambda x: (x[0], x[1]))
+    hist, m = H.run_history(cfg, timeline, publication=real)
+    first = next(w for w in hist["weekly"] if w["at"] >= clock.from_local(2027, 1, 18))
+    assert first["released"] == 0
+    pub = m.publication.public["rides"]
+    left = {r["ride_id"] for r in small_rides[3:]}
+    assert left <= set(pub)
+    assert {pub[rid]["period"] for rid in left} == {"2027-M01"}
 
 
 def _assert_held(pub, small_ids):

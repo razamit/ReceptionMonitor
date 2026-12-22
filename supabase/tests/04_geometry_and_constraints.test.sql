@@ -147,11 +147,12 @@ select throws_ok($$
   insert into app.ride_events (ride_id, idx, kind, t_offset_s, from_value, to_value)
   select ride_id, 0, 'rat_change', 0, repeat('x', 100000), 'NR' from app.rides where secret_hash = sha256('a'::bytea) $$,
   '23514', null, 'an event value is short, never free text');
-select throws_ok($$ insert into app.field_stats (field, value, ride_count) values ('device_model', 'SM-S921B', 5) $$,
-  '23514', null, 'field_stats names a value only with at least 20 rides');
-select throws_ok($$ insert into app.field_stats (field, value, ride_count) values ('device_model', 'SM-S921B', 21) $$,
-  '23514', null, 'field_stats counts are multiples of 5');
-select lives_ok($$ insert into app.field_stats (field, value, ride_count) values ('device_model', 'other', 5) $$,
+-- W24: the floor and the rounding read the publication config (trigger field_stats_guard).
+select throws_ok($$ insert into app.field_stats (field, value, kind, ride_count) values ('device_model', 'SM-S921B', 'named', 5) $$,
+  'P0001', 'field_stats: named value under the floor', 'field_stats names a value only with at least 20 rides');
+select throws_ok($$ insert into app.field_stats (field, value, kind, ride_count) values ('device_model', 'SM-S921B', 'named', 21) $$,
+  'P0001', 'field_stats: count not rounded', 'field_stats counts are multiples of 5');
+select lives_ok($$ insert into app.field_stats (field, value, kind, ride_count) values ('device_model', 'other', 'other', 5) $$,
   'field_stats folds small values into other');
 
 select * from finish();
