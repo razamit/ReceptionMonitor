@@ -224,6 +224,7 @@ import Testing
         try phone.start(wire)
         await phone.cycle.runOnce()
         let afterRestart = await phone.cycle.rides().map(\.status.rawValue)
+        #expect(await phone.cycle.rides().map(\.reason) == ["withdrawn", "withdrawn"])
         #expect(wire.wire.allSatisfy { $0.call == .delete })
         // The rider agrees again and switches uploads on.
         phone.consent.update { $0 = true }

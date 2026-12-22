@@ -162,6 +162,20 @@ import Testing
         #expect(try await delete == .answered(status: 200, body: Data(), retryAfterHeader: nil))
     }
 
+    /// Cancelling one ride leaves the request of another one alone.
+    @Test func cancellingARideLeavesOtherRidesAlone() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [OpenProtocol.self]
+        let endpoint = try #require(IngestEndpoint(baseURL: "https://ingest.invalid/ingest"))
+        let transport = HTTPUploadTransport(endpoint: endpoint, session: URLSession(configuration: config))
+        let request = UploadRequest(call: .finish, rideId: "b", seq: nil, body: Data("x".utf8), bodyFile: nil)
+        async let finish = transport.send(request)
+        while !OpenProtocol.isOpen(.finish) { try await Task.sleep(nanoseconds: 1_000_000) }
+        await transport.cancel(rideId: "a")
+        OpenProtocol.answer(.finish)
+        #expect(try await finish == .answered(status: 200, body: Data(), retryAfterHeader: nil))
+    }
+
     /// The transport goes by the ticket the queue took before it asked the gate (R3).
     @Test func aChunkWithATicketFromBeforeAStopIsRefused() async throws {
         let server = try TinyServer("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
