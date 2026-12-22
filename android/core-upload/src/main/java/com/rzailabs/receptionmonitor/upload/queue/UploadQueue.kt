@@ -96,8 +96,10 @@ class UploadQueue(
     /**
      * One pass over the queue. Returns the next time (queue seconds) a request is due, or
      * null. With [uploads] false only owed delete calls are sent (upload switched off).
+     * [mayUpload] is asked again before every upload request, so a run stops after the
+     * request in flight when the switch goes off or a recording starts.
      */
-    suspend fun run(uploads: Boolean = true): Long? {
+    suspend fun run(uploads: Boolean = true, mayUpload: () -> Boolean = { true }): Long? {
         val deletes = lock.withLock { store.rides().filter { it.deletePending }.sortedBy { it.deleteOrder } }
         for (d in deletes) {
             val r = store.ride(d.order) ?: continue
@@ -105,13 +107,14 @@ class UploadQueue(
         }
         if (!uploads) return nextDue(uploads)
         for (order in store.rides().map { it.order }) {
+            if (!mayUpload()) return nextDue(uploads = false)
             val r = lock.withLock {
                 val r = store.ride(order) ?: return@withLock null
                 if (r.status.final || expire(r)) null else r
             } ?: continue
-            if (!r.waitingUpdate && r.nextAt <= clock.nowS()) upload(order)
+            if (!r.waitingUpdate && r.nextAt <= clock.nowS()) upload(order, mayUpload)
         }
-        return nextDue(uploads)
+        return nextDue(uploads = mayUpload())
     }
 
     suspend fun nextDue(uploads: Boolean = true): Long? = store.rides().flatMap { r ->
@@ -135,8 +138,9 @@ class UploadQueue(
     private suspend fun owe(r: QueuedRide) =
         r.copy(deletePending = true, deleteNextAt = clock.nowS(), deleteFails = 0, deleteOrder = store.nextDeleteOrder())
 
-    private suspend fun upload(order: Long) {
+    private suspend fun upload(order: Long, mayUpload: () -> Boolean) {
         repeat(MAX_STEPS) {
+            if (!mayUpload()) return
             val (call, seq, body) = lock.withLock {
                 val r = store.ride(order) ?: return
                 if (r.status.final) return
@@ -171,7 +175,11 @@ class UploadQueue(
 
     /** Applies an answer to an upload call. True to send the next request of the ride now. */
     private suspend fun handle(r: QueuedRide, call: IngestCall, seq: Int?, res: TransportResult): Boolean {
-        val a = res as? TransportResult.Answer ?: run { store.update(backoff(r, null)); return false }
+        val a = res as? TransportResult.Answer
+        if (a == null) {
+            store.update(backoff(r, null))
+            return false
+        }
         val code = a.http
         when {
             code == 200 && call == IngestCall.CHUNK -> {

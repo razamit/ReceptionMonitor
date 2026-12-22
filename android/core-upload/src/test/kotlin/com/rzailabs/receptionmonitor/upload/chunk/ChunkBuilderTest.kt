@@ -95,21 +95,30 @@ class ChunkBuilderTest {
     }
 
     @Test
-    fun missingLeadingRadioRebasesOffsetsAndKeepsTheRestInOrder() {
+    fun samplesWithoutARadioReadingAreSentAtTheirOwnPlaceAndTime() {
         val (filter, rec) = TestRides.fromCase(case)
-        val first = kept(filter, rec).rides[0]
-        val (_, cut) = TestRides.fromCase(case) { i -> if (i in 20..22) TickReadings() else TestRides.readingsFor(i) }
+        val full = kept(filter, rec).rides[0]
+        val legTicks = TestRides.filter("2026-12-20.2").filter(
+            RawRecordingAdapter.toRecording(rec.ticks, rec.startElapsedMs, rec.startWallMs, 1, "2026-12-20.2"),
+        ).rides[0].samples.map { it.tick }
+        // No radio on the first three samples, one in the middle and the last.
+        val silent = (legTicks.take(3) + legTicks[legTicks.size / 2] + legTicks.last()).toSet()
+        val (_, cut) = TestRides.fromCase(case) { i -> if (i in silent) TickReadings() else TestRides.readingsFor(i) }
         val ride = kept(filter, cut).rides[0]
-        assertEquals(first.sampleCount - 3, ride.sampleCount)
-        assertEquals(3, ride.droppedNoRadio)
+        assertEquals(full.samples.map { it.tOffsetS to it.position }, ride.samples.map { it.tOffsetS to it.position })
         assertEquals(0, ride.samples.first().tOffsetS)
-        ride.samples.forEachIndexed { k, s ->
-            assertEquals(first.samples[k + 3].tOffsetS - first.samples[3].tOffsetS, s.tOffsetS)
-            assertEquals(first.samples[k + 3].position, s.position)
-        }
-        assertEquals(first.durationS - first.samples[3].tOffsetS, ride.durationS)
+        assertEquals(full.startedHour, ride.startedHour)
+        assertEquals(full.durationS, ride.durationS)
+
         val p = built(builder.build(ride, TestRides.ctx))
         p.chunks.forEach { assertEquals(emptyList<String>(), TestRides.schemaErrors("chunk", it)) }
+        val sent = samplesOf(p)
+        assertEquals(legTicks.size, sent.size)
+        sent.forEachIndexed { k, s ->
+            val unread = legTicks[k] in silent
+            assertEquals("sample $k", unread, s.getValue("data_state").jsonPrimitive.content == "unknown")
+            assertEquals("no signal value is made up for sample $k", unread, "rsrp" !in s)
+        }
     }
 
     @Test

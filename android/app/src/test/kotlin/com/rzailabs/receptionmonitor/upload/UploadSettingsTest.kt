@@ -5,6 +5,7 @@ import com.rzailabs.receptionmonitor.recorder.store.RecordingSummary
 import com.rzailabs.receptionmonitor.ui.UploadsViewModel
 import com.rzailabs.receptionmonitor.upload.queue.QueuedRide
 import com.rzailabs.receptionmonitor.upload.queue.RideStatus
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -17,6 +18,9 @@ class UploadSettingsTest {
         var since: Long? = null
         override fun enabledSinceWallMs() = since
         override fun setEnabledSince(wallMs: Long?) { since = wallMs }
+        var version: Int? = null
+        override fun lastVersionCode() = version
+        override fun setLastVersionCode(code: Int) { version = code }
     }
 
     @Test
@@ -36,6 +40,20 @@ class UploadSettingsTest {
         assertFalse(s.enabled.value)
         assertNull(store.since)
         assertTrue("a new settings object reads the stored state", !UploadSettings(store).enabled.value)
+    }
+
+    @Test
+    fun aNewVersionIsNotedOnceAndOnlyWhenItsActionWorked() = runBlocking {
+        val store = MemoryStore()
+        val s = UploadSettings(store)
+        var ran = 0
+        s.onNewVersion(1) { ran++ }
+        s.onNewVersion(1) { ran++ }
+        assertEquals(1, ran)
+        runCatching { s.onNewVersion(2) { error("db busy") } }
+        assertEquals(1, store.version)
+        s.onNewVersion(2) { ran++ }
+        assertEquals(2, ran)
     }
 
     private fun summary(started: Long, ended: Long?, purged: Boolean = false) = RecordingSummary(

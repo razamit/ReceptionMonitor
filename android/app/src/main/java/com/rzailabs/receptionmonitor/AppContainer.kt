@@ -123,6 +123,8 @@ class AppContainer(context: Context) {
                 val s = recordingManager.status.value
                 s is RecorderStatus.Recording || s is RecorderStatus.Starting
             },
+            consent = { consent.isGranted() },
+            appVersionCode = BuildConfig.VERSION_CODE,
             header = ::headerContext,
             schedule = { UploadScheduler.now(appContext) },
         )

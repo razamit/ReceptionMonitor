@@ -65,10 +65,7 @@ class ChunkBuilder(private val params: UploadParams) {
     }
 
     fun build(ride: KeptRide, ctx: HeaderContext, keys: RideKeys = RideKeys.random()): Result {
-        val samples = ride.samples.map { k ->
-            // A kept sample always has a radio reading, so assemble never gives null.
-            WireRounding.apply(SampleAssembler.assemble(k.tOffsetS, k.position, k.readings)!!)
-        }
+        val samples = ride.samples.map { k -> WireRounding.apply(SampleAssembler.assemble(k.tOffsetS, k.position, k.readings)) }
         val n = samples.size
         if (n == 0) return Result.Refused(NO_SAMPLES)
         if (n > params.maxSamplesPerRide) return Result.Refused(TOO_MANY_SAMPLES)

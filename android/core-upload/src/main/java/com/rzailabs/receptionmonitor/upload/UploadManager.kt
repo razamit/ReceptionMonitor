@@ -63,7 +63,11 @@ class UploadManager(
     }
 
     /** One pass over the queue; see [UploadQueue.run]. Returns the next due queue time. */
-    suspend fun run(uploads: Boolean): Long? = runLock.withLock { queue.run(uploads) }
+    suspend fun run(uploads: Boolean, mayUpload: () -> Boolean = { true }): Long? =
+        runLock.withLock { queue.run(uploads, mayUpload) }
+
+    /** A new app version runs: requests held back by a 426 answer may go out again. */
+    suspend fun appUpdate() = queue.appUpdate()
 
     /** Seconds from now until [dueS] (a queue time), never negative. */
     fun delayUntil(dueS: Long): Long = maxOf(0L, dueS - clock.nowS())

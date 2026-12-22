@@ -108,6 +108,8 @@ class MainActivity : ComponentActivity() {
             onToggleUpload = uploadsViewModel::setEnabled,
             onWithdraw = {
                 container.consent.withdraw()
+                // Agreeing again later does not switch uploads back on.
+                container.upload?.setEnabled(false)
                 RecorderLauncher.stop(this)
             },
         )

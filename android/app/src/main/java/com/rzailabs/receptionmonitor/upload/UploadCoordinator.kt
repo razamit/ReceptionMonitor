@@ -24,6 +24,8 @@ class UploadCoordinator(
     private val rides: RideStore,
     private val privacy: () -> PhonePrivacy?,
     private val recording: () -> Boolean,
+    private val consent: () -> Boolean,
+    private val appVersionCode: Int,
     private val header: () -> HeaderContext,
     private val schedule: () -> Unit,
 ) {
@@ -31,7 +33,8 @@ class UploadCoordinator(
 
     val cycle = UploadCycle(
         manager = service.manager,
-        gate = { UploadGate(uploadsOn = settings.enabled.value, recording = recording()) },
+        gate = { UploadGate(uploadsOn = settings.enabled.value, consent = consent(), recording = recording()) },
+        noteAppVersion = { settings.onNewVersion(appVersionCode) { service.manager.appUpdate() } },
         prepareFinished = ::prepareFinished,
     )
 

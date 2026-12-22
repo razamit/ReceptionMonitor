@@ -56,7 +56,7 @@ class SampleSchemaTest {
         val position = PlacedPosition(
             expected.lat, expected.lon, expected.locSource, expected.accuracyM, expected.speedMps,
         )
-        val built = SampleAssembler.assemble(expected.tOffsetS, position, TickReadings(radio = radio))!!
+        val built = SampleAssembler.assemble(expected.tOffsetS, position, TickReadings(radio = radio))
         // Probe, throughput and device values belong to W13 and the recorder; copy them over.
         val withOthers = built.copy(
             latencyMs = expected.latencyMs, probeOk = expected.probeOk, probeErr = expected.probeErr,
@@ -136,7 +136,7 @@ class SampleSchemaTest {
             )
             val radio = RadioReadingBuilder.build(cells?.let { CellSet(it, now) }, listeners, Transport.entries.random(rnd), now)
                 ?: return@repeat
-            val sample = SampleAssembler.assemble(i % 18_000, gpsPosition, TickReadings(radio = radio))!!
+            val sample = SampleAssembler.assemble(i % 18_000, gpsPosition, TickReadings(radio = radio))
             assertEquals("case $i: $radio", emptyList<String>(), errors(sample))
         }
     }

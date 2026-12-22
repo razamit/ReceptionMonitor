@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.asStateFlow
 interface UploadSettingsStore {
     fun enabledSinceWallMs(): Long?
     fun setEnabledSince(wallMs: Long?)
+    /** The app version of the last upload run, or null. */
+    fun lastVersionCode(): Int?
+    fun setLastVersionCode(code: Int)
 }
 
 class PrefsUploadSettingsStore(context: Context) : UploadSettingsStore {
@@ -20,8 +23,15 @@ class PrefsUploadSettingsStore(context: Context) : UploadSettingsStore {
         prefs.edit().apply { if (wallMs == null) remove(KEY) else putLong(KEY, wallMs) }.commit()
     }
 
+    override fun lastVersionCode(): Int? = if (prefs.contains(KEY_VERSION)) prefs.getInt(KEY_VERSION, 0) else null
+
+    override fun setLastVersionCode(code: Int) {
+        prefs.edit().putInt(KEY_VERSION, code).commit()
+    }
+
     private companion object {
         const val KEY = "enabled_since_wall_ms"
+        const val KEY_VERSION = "last_version_code"
     }
 }
 
@@ -41,5 +51,12 @@ class UploadSettings(private val store: UploadSettingsStore, private val wallMs:
         if (on == _enabled.value) return
         store.setEnabledSince(if (on) wallMs() else null)
         _enabled.value = on
+    }
+
+    /** Runs [action] when [code] is not the version of the last run. Kept only once it succeeded. */
+    suspend fun onNewVersion(code: Int, action: suspend () -> Unit) {
+        if (store.lastVersionCode() == code) return
+        action()
+        store.setLastVersionCode(code)
     }
 }

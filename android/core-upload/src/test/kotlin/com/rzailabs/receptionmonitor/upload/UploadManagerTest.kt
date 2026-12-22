@@ -77,7 +77,7 @@ class UploadManagerTest {
     @Test
     fun theGateHoldsUploadsButNotDeletes() = runBlocking {
         val m = manager()
-        var gate = UploadGate(uploadsOn = true, recording = true)
+        var gate = UploadGate(uploadsOn = true, consent = true, recording = true)
         var prepared = 0
         val cycle = UploadCycle(m, gate = { gate }, prepareFinished = {
             prepared++
@@ -87,7 +87,12 @@ class UploadManagerTest {
         assertEquals("nothing is prepared or sent while recording", 0, prepared)
         assertTrue(calls.isEmpty())
 
-        gate = UploadGate(uploadsOn = true, recording = false)
+        gate = UploadGate(uploadsOn = true, consent = false, recording = false)
+        cycle.runOnce()
+        assertEquals("nothing is prepared or sent without consent", 0, prepared)
+        assertTrue(calls.isEmpty())
+
+        gate = UploadGate(uploadsOn = true, consent = true, recording = false)
         cycle.runOnce()
         assertEquals(1, prepared)
         val sent = store.rides()
@@ -95,12 +100,63 @@ class UploadManagerTest {
         assertTrue(calls.any { it.first == IngestCall.FINISH })
 
         // Switched off: a user delete still goes out, nothing else.
-        gate = UploadGate(uploadsOn = false, recording = false)
+        gate = UploadGate(uploadsOn = false, consent = true, recording = false)
         calls.clear()
         m.delete(sent.first().order)
         cycle.runOnce()
         assertEquals(listOf(IngestCall.DELETE to null), calls.toList())
         assertEquals(1, prepared)
+    }
+
+    @Test
+    fun switchingOffDuringARunStopsAfterTheRequestInFlight() = runBlocking {
+        var on = true
+        val m = manager { _, call, seq, _ ->
+            calls += call to seq
+            on = false
+            ok()
+        }
+        val cycle = UploadCycle(m, gate = { UploadGate(uploadsOn = on, consent = true, recording = false) }, prepareFinished = {
+            m.prepare("rec-7", kept(), TestRides.ctx)
+        })
+        assertEquals("nothing is due while the switch is off", null, cycle.runOnce())
+        assertEquals(listOf(IngestCall.CHUNK to 0), calls.toList())
+        val first = store.rides().first()
+        assertEquals("the answer in flight is kept", setOf(0), first.acked)
+        assertEquals(RideStatus.UPLOADING, first.status)
+    }
+
+    @Test
+    fun aRecordingThatCannotBePreparedDoesNotHoldBackADelete() = runBlocking {
+        val m = manager()
+        m.prepare("rec-8", kept(), TestRides.ctx)
+        m.run(uploads = true)
+        calls.clear()
+        m.delete(store.rides().first().order)
+        val cycle = UploadCycle(m, gate = { UploadGate(true, consent = true, recording = false) }, prepareFinished = { error("unreadable") })
+        val failed = try { cycle.runOnce(); false } catch (e: IllegalStateException) { true }
+        assertTrue("the worker still sees the failure and retries", failed)
+        assertEquals(listOf(IngestCall.DELETE to null), calls.toList())
+    }
+
+    @Test
+    fun anAppUpdateSendsTheDeleteThatA426HeldBack() = runBlocking {
+        var code = 200
+        val m = manager { _, call, seq, _ -> calls += call to seq; TransportResult.Answer(code, null) }
+        m.prepare("rec-9", kept(), TestRides.ctx)
+        m.run(uploads = true)
+        val order = store.rides().first().order
+        m.delete(order)
+        code = 426
+        assertEquals("nothing is due until the app is updated", null, m.run(uploads = false))
+        calls.clear()
+        m.run(uploads = false)
+        assertTrue(calls.isEmpty())
+        code = 200
+        val cycle = UploadCycle(m, gate = { UploadGate(false, consent = true, recording = false) }, noteAppVersion = { m.appUpdate() }, prepareFinished = {})
+        cycle.runOnce()
+        assertEquals(listOf(IngestCall.DELETE to null), calls.toList())
+        assertFalse(store.ride(order)!!.deletePending)
     }
 
     @Test
