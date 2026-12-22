@@ -1,0 +1,91 @@
+import Foundation
+
+/// Phone states of a queued ride (plan section 2; `tools/ingest_ref/ingest_ref/client.py`).
+public enum UploadStatus: String, Codable, Sendable, Equatable, CaseIterable {
+    /// No chunk acknowledged since the last start from seq 0.
+    case queued
+    case uploading
+    case uploaded
+    case rejected
+    /// The recording had no kept leg; nothing is ever sent.
+    case tooShort = "too_short"
+    case deleted
+    /// The server refused the delete call for good; the rider is pointed to the form.
+    case deleteFailed = "delete_failed"
+
+    public var isFinal: Bool {
+        switch self {
+        case .uploaded, .rejected, .tooShort, .deleted, .deleteFailed: return true
+        case .queued, .uploading: return false
+        }
+    }
+}
+
+/// One ride in the queue as persisted. Times are queue clock seconds (`QueueClock`).
+struct QueueEntry: Codable, Sendable, Equatable {
+    var rideId: String
+    var rideSecret: String?
+    var summary: RideSummary
+    var chunkCount: Int
+    var status: UploadStatus
+    var acked: Set<Int> = []
+    /// The finish answer: `accepted` or `quarantined`.
+    var answer: String?
+    /// Why a ride is rejected, deleted or delete_failed: an HTTP code, `expired`, `user`
+    /// or `server`.
+    var reason: String?
+    var queuedAt: Double
+    var nextAt: Double
+    var fails = 0
+    var other5xx = false
+    var waitingUpdate = false
+    /// A chunk was handed to the transport at least once, so the server may hold the ride.
+    var attempted = false
+    var deletePending = false
+    var deleteNextAt: Double?
+    var deleteFails = 0
+}
+
+/// The whole queue file.
+struct QueueState: Codable, Sendable, Equatable {
+    static let currentVersion = 1
+    var version = QueueState.currentVersion
+    var entries: [QueueEntry] = []
+    /// Ride IDs with a delete call owed, in the order they became owed.
+    var deleteOrder: [String] = []
+    /// Queue clock at the last save and the offset added to the monotonic clock; together
+    /// they keep queue time from going back after a reboot (see `QueueClock`).
+    var lastNow: Double = 0
+    var clockOffset: Double = 0
+    /// Recordings already turned into queue entries, so a recording is never filtered and
+    /// queued twice (twice would send the same content under two ride IDs).
+    var submittedRecordings: Set<String> = []
+}
+
+/// What My rides and the tests read about one ride.
+public struct QueuedRide: Sendable, Equatable {
+    public let rideId: String
+    /// The deletion code, shown so the rider can delete through the privacy page form.
+    /// Dropped once the server confirmed a rider's delete.
+    public let rideSecret: String?
+    public let summary: RideSummary
+    public let status: UploadStatus
+    public let answer: String?
+    public let reason: String?
+    public let deletePending: Bool
+    public let waitingUpdate: Bool
+    /// Queue clock time of the next try, for the "waiting" line in My rides.
+    public let nextAttemptAt: Double?
+
+    init(_ e: QueueEntry) {
+        rideId = e.rideId
+        rideSecret = e.rideSecret
+        summary = e.summary
+        status = e.status
+        answer = e.answer
+        reason = e.reason
+        deletePending = e.deletePending
+        waitingUpdate = e.waitingUpdate
+        nextAttemptAt = e.status.isFinal ? e.deleteNextAt : e.nextAt
+    }
+}

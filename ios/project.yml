@@ -36,6 +36,9 @@ targets:
         # Test endpoint (W08 Worker). Placeholder until the owner picks the hostname;
         # override per build, such as http://192.168.1.10:8787 for a local wrangler dev.
         RM_NETTEST_ENDPOINT: "https://rm-test.rzailabs.com"
+        # Ingest function base (W07). Placeholder until the owner picks the API hostname
+        # (decision 14); a local stack is http://<mac>:54321/functions/v1/ingest.
+        RM_INGEST_ENDPOINT: "https://rm-api.rzailabs.com/functions/v1/ingest"
     dependencies:
       - package: ReceptionCore
         product: ReceptionModel
@@ -45,3 +48,5 @@ targets:
         product: ReceptionNetTest
       - package: ReceptionCore
         product: ReceptionPrivacy
+      - package: ReceptionCore
+        product: ReceptionUpload

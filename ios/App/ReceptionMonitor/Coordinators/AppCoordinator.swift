@@ -4,6 +4,7 @@ import ReceptionModel
 import ReceptionNetTest
 import ReceptionPrivacy
 import ReceptionRecorder
+import ReceptionUpload
 
 /// Builds the recorder with the Apple implementations, owns navigation state and runs
 /// launch housekeeping (close interrupted recordings, purge raw ticks after 7 days).
@@ -18,6 +19,8 @@ final class AppCoordinator {
     var tab: Tab = .record
     let recording: RecordingViewModel
     let rides: RidesViewModel
+    let uploads: UploadCoordinator
+    let myRides: MyRidesViewModel
 
     private let store: FileRideStore
     private let params: RecordingParams
@@ -52,6 +55,13 @@ final class AppCoordinator {
         )
         recording = RecordingViewModel(manager: manager, location: location, appVersion: Self.appVersion)
         rides = RidesViewModel(store: store)
+        uploads = UploadCoordinator(store: store, filterParams: Self.loadFilterParams(), support: support)
+        myRides = MyRidesViewModel(uploads: uploads)
+        // A recording that ends is filtered and queued at once.
+        recording.onRecordingEnded = { [weak self] in
+            Task { await self?.rides.reload() }
+            self?.uploads.kick()
+        }
     }
 
     func launch() async {
@@ -59,6 +69,7 @@ final class AppCoordinator {
         _ = try? await store.purge(olderThanDays: params.rawTickRetentionDays, now: Date())
         recording.markReady()
         await rides.reload()
+        uploads.kick()
         await recording.observe()
     }
 

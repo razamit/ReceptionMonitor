@@ -13,6 +13,7 @@ let package = Package(
         .library(name: "ReceptionFakes", targets: ["ReceptionFakes"]),
         .library(name: "ReceptionNetTest", targets: ["ReceptionNetTest"]),
         .library(name: "ReceptionPrivacy", targets: ["ReceptionPrivacy"]),
+        .library(name: "ReceptionUpload", targets: ["ReceptionUpload"]),
     ],
     targets: [
         .target(name: "ReceptionModel"),
@@ -23,6 +24,12 @@ let package = Package(
             name: "ReceptionPrivacy",
             dependencies: ["ReceptionModel", "ReceptionRecorder"],
             resources: [.copy("Resources/phone_bundle.json")]
+        ),
+        // System zlib for gzip bodies (Linux: zlib1g-dev; Apple: the SDK's libz).
+        .systemLibrary(name: "CZlib", path: "Sources/CZlib"),
+        .target(
+            name: "ReceptionUpload",
+            dependencies: ["ReceptionModel", "ReceptionRecorder", "ReceptionPrivacy", "CZlib"]
         ),
         .testTarget(name: "ReceptionModelTests", dependencies: ["ReceptionModel"]),
         .testTarget(
@@ -36,6 +43,10 @@ let package = Package(
         .testTarget(
             name: "ReceptionPrivacyTests",
             dependencies: ["ReceptionModel", "ReceptionRecorder", "ReceptionPrivacy"]
+        ),
+        .testTarget(
+            name: "ReceptionUploadTests",
+            dependencies: ["ReceptionModel", "ReceptionRecorder", "ReceptionFakes", "ReceptionPrivacy", "ReceptionUpload"]
         ),
     ]
 )
