@@ -1,52 +1,138 @@
 package com.rzailabs.receptionmonitor.ui
 
 import android.os.Bundle
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.rzailabs.receptionmonitor.BuildConfig
+import com.rzailabs.receptionmonitor.R
 import com.rzailabs.receptionmonitor.ReceptionMonitorApp
+import com.rzailabs.receptionmonitor.consent.ConsentViewModel
+import com.rzailabs.receptionmonitor.permissions.StartRideCoordinator
+import com.rzailabs.receptionmonitor.recorder.service.RecorderLauncher
+import com.rzailabs.receptionmonitor.ui.screens.AboutInfo
+import com.rzailabs.receptionmonitor.ui.screens.AppActions
+import com.rzailabs.receptionmonitor.ui.screens.AppRoot
+import com.rzailabs.receptionmonitor.ui.screens.ConsentScreen
+import com.rzailabs.receptionmonitor.ui.theme.AppTheme
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
-/** Plain functional screen until the approved design (W15, W17). */
+/** Functional screens until the approved design (W15). Styling lives in ui/theme. */
 class MainActivity : ComponentActivity() {
 
     private val container get() = (application as ReceptionMonitorApp).container
 
     private val recorderViewModel: RecorderViewModel by viewModels {
-        viewModelFactory { initializer { RecorderViewModel(container.recordingManager.status) } }
+        viewModelFactory {
+            initializer {
+                val judge = container.privacy?.corridorJudge
+                val check = judge?.let { j ->
+                    CorridorCheck { fix -> j.isOnTrack(fix.lat, fix.lon, fix.accuracyM?.toDouble(), fix.isMock) }
+                }
+                RecorderViewModel(container.recordingManager.status, check)
+            }
+        }
     }
     private val rideListViewModel: RideListViewModel by viewModels {
-        viewModelFactory { initializer { RideListViewModel(container.store.recordings()) } }
+        viewModelFactory {
+            initializer {
+                RideListViewModel(
+                    recordings = container.store.recordings(),
+                    summaries = container.summaries.summaries,
+                    onFinished = { id -> container.scope.launch { container.summaries.summarize(id) } },
+                    deleteRide = { id ->
+                        container.store.deleteRecording(id)
+                        container.summaries.forget(id)
+                    },
+                )
+            }
+        }
+    }
+    private val consentViewModel: ConsentViewModel by viewModels {
+        viewModelFactory { initializer { ConsentViewModel(container.texts.consent(), container.consent) } }
     }
 
-    private var locationDenied by mutableStateOf(false)
     private lateinit var startRide: StartRideCoordinator
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        startRide = StartRideCoordinator(this) { locationDenied = true }
+        startRide = StartRideCoordinator(this) { container.consent.isGranted() }
+        val policy = container.texts.privacyPolicy()
+        val about = AboutInfo(
+            appVersion = BuildConfig.VERSION_NAME,
+            consentVersion = container.consent.currentVersion,
+            filterVersion = container.privacy?.filterVersion,
+            geomVersion = container.privacy?.geomVersion,
+            debugBuild = BuildConfig.DEBUG,
+        )
+        val actions = AppActions(
+            onStart = startRide::start,
+            onStop = startRide::stop,
+            onOpenLocationSettings = startRide::openLocationSettings,
+            onConfirmPrompt = startRide::confirmPrompt,
+            onDismissPrompt = startRide::dismissPrompt,
+            onExport = ::export,
+            onDelete = rideListViewModel::delete,
+            onWithdraw = {
+                container.consent.withdraw()
+                RecorderLauncher.stop(this)
+            },
+        )
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF2563EB))) {
-                MainScreen(
-                    recorderState = recorderViewModel.uiState,
-                    rows = rideListViewModel.rows,
-                    locationDenied = locationDenied,
-                    onStart = {
-                        locationDenied = false
-                        startRide.start()
-                    },
-                    onStop = { startRide.stop() },
-                )
+            AppTheme {
+                val granted by container.consent.granted.collectAsStateWithLifecycle()
+                if (!granted) {
+                    ConsentScreen(consentViewModel, policy, onAccepted = {})
+                } else {
+                    val nav = remember { AppCoordinator() }
+                    val recorder by recorderViewModel.uiState.collectAsStateWithLifecycle()
+                    val rows by rideListViewModel.rows.collectAsStateWithLifecycle()
+                    AppRoot(
+                        nav = nav,
+                        recorder = recorder,
+                        rows = rows,
+                        prompt = startRide.prompt,
+                        locationMissing = startRide.locationMissing,
+                        locationOff = startRide.locationOff,
+                        canExport = container.exporter != null,
+                        policy = policy,
+                        about = about,
+                        actions = actions,
+                    )
+                }
             }
         }
+    }
+
+    private fun export(id: String) {
+        val exporter = container.exporter ?: return
+        lifecycleScope.launch {
+            // An export failure must never take the process down, since a recording may be
+            // running in the same process (W17a review item 3).
+            val ok = try {
+                exporter.exportAndShare(this@MainActivity, id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.e(TAG, "export failed", e)
+                false
+            }
+            if (!ok) Toast.makeText(this@MainActivity, R.string.export_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private companion object {
+        const val TAG = "ReceptionMonitor"
     }
 }

@@ -33,10 +33,47 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+    }
+}
+
+// The W31 consent and privacy texts ship as assets straight from docs/store, so the app
+// always shows the reviewed text: assets consent/<lang>.md and privacy/<lang>.md. Only
+// those two folders are copied; the rest of docs/store (drafts, scripts) stays out.
+abstract class StoreTextAssets : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val storeDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        for (folder in listOf("consent", "privacy")) {
+            val files = storeDir.get().asFile.resolve(folder).listFiles { f -> f.isFile && f.name.endsWith(".md") }.orEmpty()
+            check(files.isNotEmpty()) { "no $folder texts in ${storeDir.get().asFile}" }
+            files.forEach { it.copyTo(out.resolve("$folder/${it.name}"), overwrite = true) }
+        }
+    }
+}
+
+androidComponents {
+    // Release unit tests run too: they check that release carries no raw export (W17a).
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        variant.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
+    }
+    onVariants { variant ->
+        val copyTexts = tasks.register<StoreTextAssets>("${variant.name}StoreTextAssets") {
+            storeDir.set(rootProject.file("../docs/store"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(copyTexts, StoreTextAssets::outputDir)
     }
 }
 
@@ -59,4 +96,12 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    testImplementation(libs.json.schema.validator)
+    // RecorderService is a LifecycleService; the consent gate test builds it.
+    testImplementation(libs.androidx.lifecycle.service)
+}
+
+tasks.withType<Test>().configureEach {
+    // The shared data contract lives in the repo's schema/ folder (plan section 2).
+    systemProperty("schemaDir", rootProject.file("../schema").absolutePath)
 }

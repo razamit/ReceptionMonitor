@@ -70,4 +70,6 @@ data class RecordingSummary(
     /** Ticks with a fix at most 5 s old. */
     val fixCount: Int,
     val ticksPurged: Boolean,
+    /** Monotonic time of Start; time 0 of the privacy filter's input. */
+    val startedElapsedMs: Long = 0,
 )

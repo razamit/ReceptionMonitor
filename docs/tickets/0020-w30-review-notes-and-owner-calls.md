@@ -43,3 +43,8 @@ purged or rebooted phone needs a defined behaviour before W12 and W21 ship.
 - Notes 12 to 15: model first, at W28 (limits) or before W06 S3 (replay, purge).
 - Note 16: pick the clock in W12 and W21 and add a reboot step to the scripts.
 - Note 17 and the briefs: the conductor, before W06 S1 fixes its RPC signature.
+
+## Added by the W30 re-check (2026-12-22), for W24
+The small pair decision freezes at the first due run even when nothing is released.
+Probed: 5 rides decided `week`, 3 deleted, a (pair, week) cell of 2 goes public. W24
+must re-check the cell size at release time (after deletions), with a test.

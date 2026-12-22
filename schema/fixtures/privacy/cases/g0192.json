@@ -1,5 +1,5 @@
 {
-"case":{"case_id":"g0192","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:start_mid","mid:transfer_short","return_trip","post:platform_stay","fault:out_of_order","fault:mock","fault:poor_accuracy","fault:outliers"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F3+","F4+","F4-slow","F5+","F5-","F5-reversal","F6+","F7-reach","F8-interp","F9+"],"seed":192000},
+"case":{"case_id":"g0192","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:start_mid","mid:transfer_short","return_trip","post:platform_stay","fault:out_of_order","fault:mock","fault:poor_accuracy","fault:outliers"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F3+","F4+","F4-slow","F5+","F5-","F5-reversal","F6+","F7-moving","F7-reach","F8-interp","F9+"],"seed":192000},
 "recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1775199608099,"ticks":[
 [485,32.0568027554537,34.78531033569928,36.6,-881,0.73,false],
 [5361,32.05671097764894,34.785219622115726,11.0,5301,3.6,false],

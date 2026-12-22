@@ -12,8 +12,9 @@ import androidx.core.content.ContextCompat
  */
 object RecorderLauncher {
 
-    /** Returns false, and starts nothing, without fine location. */
+    /** Returns false, and starts nothing, without consent or without fine location. */
     fun start(activity: Activity): Boolean {
+        if ((activity.application as? RecorderHost)?.recordingAllowed() == false) return false
         if (!RecorderService.hasFineLocation(activity)) return false
         ContextCompat.startForegroundService(activity, intent(activity, RecorderService.ACTION_START))
         return true

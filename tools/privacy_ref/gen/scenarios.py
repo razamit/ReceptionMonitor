@@ -6,6 +6,7 @@ from __future__ import annotations
 import random
 
 from .motion import Path, line_paths, near_parallel_spots, route_paths
+from .near_underground import near_underground, near_underground_paths
 from .timeline import Timeline
 
 WALL_FROM = 1767218400000  # 2026-01-01 00:00 Israel time
@@ -22,6 +23,7 @@ class World:
         self.routes = [p for _, p in route_paths(bundle, geom_version) if len(p.stops) >= 2]
         self.underground = [st for st in bundle.stations if st.underground]
         self.parallel = near_parallel_spots(bundle)
+        self.near_ug = near_underground_paths(self)
 
 
 def _journey(w, rng, parts):
@@ -64,12 +66,19 @@ def _journey(w, rng, parts):
     return path, stops[i][0], stops[j][0]
 
 
-def build_trace(w, seed, long=False):
+def build_trace(w, seed, long=False, truth=None, special=False):
+    """One seeded recording and its parts. truth, when given, is a dict that receives
+    the ground truth: a label per tick and the stations of the drawn journey.
+    special draws the "left the train near an underground station" scenario."""
     rng = random.Random(seed)
     parts = []
     tl = Timeline(w.bundle, rng)
+    if special and w.near_ug:
+        return _finish(w, tl, rng, parts, *near_underground(w, tl, rng, parts), truth=truth)
     path, s_a, s_b = _journey(w, rng, parts)
     ride = path.sub(s_a, s_b)
+    ug = {st.id for st in w.underground}
+    stop_ids = dict(path.stops)
     start_line, start_m = ride.pos(0.0)
     end_line, end_m = ride.pos(ride.length)
     sigma, bias = rng.uniform(3, 12), rng.uniform(-20, 20)
@@ -79,7 +88,7 @@ def build_trace(w, seed, long=False):
     if rng.random() < 0.03:
         parts.append("no_fix_at_all")
         tl.nothing(rng.randint(300, 3000))
-        return _finish(w, tl, rng, parts, {})
+        return _finish(w, tl, rng, parts, {}, set(), truth=truth)
 
     # ---- before the train ------------------------------------------------------
     pre = rng.choice(["home_walk", "home_60m", "car_in_corridor", "road_beside",
@@ -105,9 +114,12 @@ def build_trace(w, seed, long=False):
     elif pre == "none_prefix":
         tl.nothing(rng.randint(30, 600))
     elif pre == "platform_wait":
-        tl.dwell(start_line, start_m, side * rng.uniform(5, 25), rng.randint(60, 600))
+        tl.dwell(start_line, start_m, side * rng.uniform(5, 25), rng.randint(60, 600), label="platform")
     elif pre == "start_in_tunnel":
-        tl.nothing(rng.randint(30, 240))
+        tl.nothing(rng.randint(30, 240), label="platform")
+    if pre not in ("start_mid", "start_in_tunnel") and stop_ids.get(s_a) in ug:
+        tl.nothing(rng.randint(60, 240), label="platform")  # down to an underground platform
+        parts.append("descend_underground")
 
     # ---- the train ---------------------------------------------------------------
     stop_at = []
@@ -132,7 +144,7 @@ def build_trace(w, seed, long=False):
         tl.train(ride.sub(0, d_out), [x for x in stop_at if x[0] < d_out], cruise, sigma, bias, 0.0, dead)
         line, m = ride.pos(d_out)
         tl.walk(line, m, 0.0, side * rng.uniform(300, 700))
-        tl.dwell(line, m, side * 500, stop_at[k][1], wobble=20)
+        tl.dwell(line, m, side * 500, stop_at[k][1], wobble=20)  # label home: away from the train
         tl.walk(line, m, side * 500, 0.0)
         rest = ride.sub(d_out, ride.length)
         tl.train(rest, [(d - d_out, w) for d, w in stop_at if d > d_out], cruise, sigma, bias, crawl, dead)
@@ -142,7 +154,7 @@ def build_trace(w, seed, long=False):
     if rng.random() < 0.12:
         parts.append("return_trip")
         wait = rng.choice([rng.randint(60, 480), rng.randint(700, 1100)])
-        tl.dwell(end_line, end_m, side * rng.uniform(5, 20), wait)
+        tl.dwell(end_line, end_m, side * rng.uniform(5, 20), wait, label="platform")
         back = ride.reversed()
         tl.train(back, [(d, rng.randint(25, 60)) for d, _ in back.stops if 50 < d < back.length - 50],
                  cruise, sigma, bias)
@@ -152,6 +164,10 @@ def build_trace(w, seed, long=False):
     post = rng.choice(["walk_home", "car_after", "parallel_highway", "stop_mid", "stop_early_tunnel",
                        "bus_above_tunnel", "idle_off", "none_suffix", "platform_stay"])
     parts.append(f"post:{post}")
+    end_id = stop_ids.get(s_b) if "return_trip" not in parts else stop_ids.get(s_a)
+    if post not in ("stop_mid", "stop_early_tunnel", "platform_stay") and end_id in ug:
+        tl.nothing(rng.randint(90, 300), label="platform")  # up from an underground platform
+        parts.append("climb_underground")
     if post == "walk_home":
         tl.walk(end_line, end_m, 0.0, side * rng.uniform(300, 1500))
         tl.dwell(end_line, end_m, side * 1500, rng.randint(60, 600), wobble=20)
@@ -162,13 +178,15 @@ def build_trace(w, seed, long=False):
             tl.walk(end_line, end_m, 0.0, side * lat)
             tl.vehicle(onward, rng.uniform(15, 30), side * lat)
     elif post == "stop_mid":
-        tl.sec = tl.sec[: max(60, int(len(tl.sec) * rng.uniform(0.5, 0.95)))]
+        tl.cut(max(60, int(len(tl.sec) * rng.uniform(0.5, 0.95))))
     elif post == "stop_early_tunnel":
         cut = 0
         while tl.sec and tl.sec[-1] is None and cut < 400:
-            tl.sec.pop()
+            tl.pop()
             cut += 1
-        tl.nothing(int(cut * rng.uniform(0.3, 1.1)))
+        back = int(cut * rng.uniform(0.3, 1.1))
+        tl.nothing(min(back, cut), label="tunnel")
+        tl.nothing(back - min(back, cut), label="platform")
     elif post == "bus_above_tunnel":
         _bus_above_tunnel(w, tl, rng)
     elif post == "idle_off":
@@ -176,7 +194,7 @@ def build_trace(w, seed, long=False):
     elif post == "none_suffix":
         tl.nothing(rng.randint(30, 900))
     elif post == "platform_stay":
-        tl.dwell(end_line, end_m, side * rng.uniform(5, 25), rng.randint(60, 900))
+        tl.dwell(end_line, end_m, side * rng.uniform(5, 25), rng.randint(60, 900), label="platform")
 
     if long:
         parts.append("long_recording_3600_ticks")
@@ -188,13 +206,28 @@ def build_trace(w, seed, long=False):
         if rng.random() < p:
             faults[name] = rng.randint(1, hi)
             parts.append(f"fault:{name}")
+    speed_faults(rng, parts, faults)
+    return _finish(w, tl, rng, parts, faults, zone_stations(w.bundle, ride), truth=truth)
+
+
+def zone_stations(bundle, path):
+    """Stations whose zone the path touches: the stations a ride on it may name."""
+    out = set()
+    for line, a, b in path.pieces:
+        lo, hi = min(a, b), max(a, b)
+        for st in bundle.stations:
+            if any(on["line"] == line and on["zone_m"][0] <= hi and on["zone_m"][1] >= lo for on in st.on):
+                out.add(st.id)
+    return out
+
+
+def speed_faults(rng, parts, faults):
     r = rng.random()
     if r < 0.25:
         mode = "absent" if r < 0.12 else "minus_one"
         share = 1.0 if rng.random() < 0.1 else rng.uniform(0.05, 0.4)
         faults["speed"] = (mode, share)
         parts.append(f"speed:{mode}:{'all' if share == 1.0 else 'some'}")
-    return _finish(w, tl, rng, parts, faults)
 
 
 def _onward(path, s_a, s_b, dist):
@@ -213,8 +246,11 @@ def _bus_above_tunnel(w, tl, rng):
     tl.vehicle(path, rng.uniform(8, 14), rng.uniform(-60, 60), wobble=5)
 
 
-def _finish(w, tl, rng, parts, faults):
+def _finish(w, tl, rng, parts, faults, journey, truth=None):
     ticks = tl.ticks(faults)
+    labels = [t.pop("label") for t in ticks]
+    if truth is not None:
+        truth.update(labels=labels, journey=journey)
     rec = {"filter_version": 1, "geom_version": w.geom_version,
            "wall_ms_at_t0": WALL_FROM + int(rng.uniform(0, WALL_SPAN)), "ticks": ticks}
     return rec, parts

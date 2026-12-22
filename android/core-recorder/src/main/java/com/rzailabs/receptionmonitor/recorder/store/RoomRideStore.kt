@@ -97,4 +97,5 @@ internal fun RecordingEntity.toSummary() = RecordingSummary(
     tickCount = tickCount,
     fixCount = fixCount,
     ticksPurged = ticksPurged,
+    startedElapsedMs = startedElapsedMs,
 )

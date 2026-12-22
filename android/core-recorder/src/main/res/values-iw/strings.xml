@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recorder_channel_name">הקלטת נסיעה</string>
+    <string name="recorder_notification_title">מקליטים קליטה בנסיעה הזו</string>
+    <string name="recorder_action_stop">עצירה</string>
+    <string name="recorder_starting">מתחילים</string>
+    <string name="recorder_gps_waiting">ממתינים ל-GPS</string>
+    <string name="recorder_gps_fix">יש מיקום GPS</string>
+    <string name="recorder_gps_lost">אין כרגע מיקום GPS (מנהרה או קרון)</string>
+    <string name="recorder_ended_channel_name">ההקלטה נעצרה מעצמה</string>
+    <string name="recorder_ended_title">ההקלטה נעצרה מעצמה</string>
+    <string name="recorder_ended_text">%1$s אם אתם עדיין ברכבת, פתחו את האפליקציה ולחצו התחלה שוב.</string>
+    <string name="recorder_end_no_fix_after_fix">15 דקות בלי מיקום GPS שמיש על המסילה.</string>
+    <string name="recorder_end_no_fix_from_start">אין מיקום GPS שמיש על המסילה ב-30 הדקות הראשונות.</string>
+    <string name="recorder_end_max_duration">הגענו למגבלת 5 השעות.</string>
+    <string name="recorder_end_low_battery">הסוללה ירדה מתחת ל-10 אחוזים.</string>
+    <string name="recorder_end_other">ההקלטה נעצרה בגלל שגיאה.</string>
+</resources>

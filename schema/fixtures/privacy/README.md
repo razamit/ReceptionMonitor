@@ -16,8 +16,14 @@ cd tools/privacy_ref
   in the manifest (`schema/geometry/<geom_version>/phone_bundle.json`).
 - `cases/e-<rule>-<name>-<under|over>.json`: exact threshold cases, one just under and
   one just over each threshold, on a synthetic track.
-- `geometry/synthetic.N.json`: the synthetic bundles the edge cases name in
-  `case.geometry`. Same format as the phone bundle.
+- `cases/e-<rule>-<name>-at.json`: cases exactly on a threshold, on the equator bundles
+  `synthetic.eq1` to `eq4`, where the distance formula is exact (SPEC.md section 5,
+  "Exact cases"). Evaluate the formulas in the order SPEC.md writes them.
+- `cases/e-real-<name>.json`: hand-made rides on the real phone bundle (`case.geometry`
+  is the geometry version, `case.side` is `real`): a rider who leaves the train near an
+  underground station, walks above a tunnel, or has iOS speeds missing.
+- `geometry/synthetic.N.json`, `geometry/synthetic.eqN.json`: the synthetic bundles the
+  edge cases name in `case.geometry`. Same format as the phone bundle.
 
 ## Case file
 
@@ -37,8 +43,9 @@ A sample is `[tick, t_offset_s, lat, lon, loc_source, line, m, accuracy_m, speed
 `line` and `m` (chainage, 2 decimals) are for debugging and are not uploaded;
 `accuracy_m` and `speed_mps` are null when the sample has none.
 
-Load the bundle named by `case.geometry` (the synthetic file for edge cases) and run the
-filter with `schema/params.json`.
+Load the bundle named by `case.geometry` (the file in `geometry/` when there is one, else
+`schema/geometry/<geometry>/phone_bundle.json`) and run the filter with
+`schema/params.json`.
 
 ## Passing a case (SPEC.md section 5)
 

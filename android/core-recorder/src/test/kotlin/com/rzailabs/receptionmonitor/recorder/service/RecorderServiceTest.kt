@@ -104,6 +104,7 @@ class RecorderServiceTest {
         val rec = app.store.recs.values.single()
         assertEquals(RecordingState.RECORDED, rec.state)
         assertEquals(EndReason.USER, rec.endReason)
+        assertFalse("Stop by the rider posts no ended notice", endedNoticeShown())
         assertFalse(ShadowPowerManager.getLatestWakeLock()!!.isHeld)
         assertTrue(shadow.isForegroundStopped)
         waitFor("location released") { app.location.collectors == 0 }
@@ -137,7 +138,13 @@ class RecorderServiceTest {
         assertFalse(ShadowPowerManager.getLatestWakeLock()!!.isHeld)
         assertEquals(EndReason.LOW_BATTERY, app.store.recs.values.single().endReason)
         assertEquals(RecorderStatus.Idle(EndReason.LOW_BATTERY), app.recordingManager.status.value)
+        // W17a review item 1: a ride that ends by itself is never silent.
+        assertTrue(endedNoticeShown())
     }
+
+    private fun endedNoticeShown(): Boolean =
+        shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+            .getNotification(RecordingNotifications.ENDED_NOTIFICATION_ID) != null
 
     @Test
     fun startWithoutPermissionRecordsAnError() {

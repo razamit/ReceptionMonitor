@@ -2,6 +2,11 @@ package com.rzailabs.receptionmonitor
 
 import android.content.Context
 import android.util.Log
+import com.rzailabs.receptionmonitor.consent.ConsentManager
+import com.rzailabs.receptionmonitor.consent.PrefsConsentStore
+import com.rzailabs.receptionmonitor.consent.StoreTextLoader
+import com.rzailabs.receptionmonitor.export.BuildTools
+import com.rzailabs.receptionmonitor.export.RideExporter
 import com.rzailabs.receptionmonitor.model.RecordingParams
 import com.rzailabs.receptionmonitor.nettest.NetTestFactory
 import com.rzailabs.receptionmonitor.privacy.PhonePrivacy
@@ -17,6 +22,8 @@ import com.rzailabs.receptionmonitor.recorder.session.TrackJudge
 import com.rzailabs.receptionmonitor.recorder.session.UsableFixJudge
 import com.rzailabs.receptionmonitor.recorder.store.RideStore
 import com.rzailabs.receptionmonitor.recorder.store.RoomRideStore
+import com.rzailabs.receptionmonitor.rides.RideFilterRunner
+import com.rzailabs.receptionmonitor.rides.RideSummaryManager
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +41,19 @@ class AppContainer(context: Context) {
     )
 
     val store: RideStore by lazy { RoomRideStore.open(appContext) }
+
+    /** The W31 texts in the app's language. */
+    val texts = StoreTextLoader(appContext)
+
+    /** Recording is allowed only with consent to the current text (plan section 4). */
+    val consent: ConsentManager by lazy { ConsentManager(PrefsConsentStore(appContext), texts.consentVersion()) }
+
+    val filterRunner: RideFilterRunner by lazy { RideFilterRunner(store) { privacy } }
+
+    val summaries: RideSummaryManager by lazy { RideSummaryManager(filterRunner) }
+
+    /** Raw export for field tests. Null in release builds. */
+    val exporter: RideExporter? by lazy { BuildTools.exporter(appContext, store) { privacy } }
 
     private val telephonyPort by lazy { AndroidTelephonyPort(appContext, clock) }
 

@@ -141,3 +141,47 @@ itself wrote.
 The S3 interface doc, merged after ac8819f (searched only for blockers 1 and 2, which
 it does not answer), PostGIS agreement with the phone bundle on C1, and the real RPCs,
 function and apps.
+
+## Re-check
+
+Fix diff only: `git diff 651941c^1 651941c -- tools/ingest_ref schema/fixtures/ingest
+docs/tickets`, fixture bodies skipped. In a `/tmp` copy of 651941c: 119 passed in 72 s.
+The 7 mutations missed before are now each caught by a unit test (M38 and M39 adapted
+to the new code), and 6 new mutations that undo one fix each are all caught.
+
+| Finding | State |
+|---|---|
+| 1 expiry on the hour | Fixed. `clock.ceil_hour`, fixtures regenerated, a test reads every fixture |
+| 2 admission | Fixed. `admission.py` runs inside the chunk call after the hard checks, with or without the gate |
+| 3 delete on 4xx | Fixed. 200, 404, 410 end it; 426 waits; 429, 5xx and no answer retry; other codes give `delete_failed` |
+| 4 small pair recount | Fixed as the plan words it: decided once per ride, per pair and received week. The per period question is the owner call in ticket 0020 |
+| 5 Thursday month | Fixed. Histories start 22 March 2027; unit test added |
+| 6 nightly removal | Fixed. All 6 publication fixtures record a removal; replay compares it |
+| 7 give-up ages | Fixed. Fixture coverage is thin: 2 expired scripts of 40 |
+| 8 delete retries | Fixed. 2 retry scripts and 1 `delete_failed` of 40 |
+| 9 given-up ride | Fixed. Giving up after a send owes a delete |
+| 10 lasting 404 | Fixed. A 404 on chunk 0 backs off |
+| 11 three rules | Fixed. One exact case each |
+
+New blocker: none.
+
+New should-fix, for W24 and ticket 0020: the small pair decision is frozen at the first
+run where the batch is due, even when that run releases nothing. Probed: 5 rides on one
+pair are decided `week` in a run under the 20 ride minimum, 3 are deleted, and the later
+run publishes a (pair, week) cell of 2. Fix: decide in the run that releases the ride.
+
+What W06 must know:
+
+1. Admission now runs in every case, also without the function. Budgets apply, and the
+   `rpc` view holds the `rides`, `sample_rows` and `archive_bytes` counters and the
+   `rides_day` rows. A refusal answers 429 or 503 and still commits its counter, so the
+   RPC returns a status and does not raise.
+2. `p_addr_key` is "HMAC" in INTERFACE.md line 76 and "text" in line 178, while
+   `app.rate_limits.key_hash` is 32 bytes. Take 32 bytes; the harness hashes the address
+   key or `ride:<ride_id>`.
+3. No table holds the nightly size measurement that `measure` writes. W06 adds one.
+   INTERFACE.md line 46 still says "gate only".
+4. Expiry is stored rounded up to the hour and housekeeping removes at
+   `now >= open_until`. Housekeeping also drops `rides_day` rows from before today
+   (Israel date).
+5. `app.ride_stubs` needs the `check` column (decision 3).

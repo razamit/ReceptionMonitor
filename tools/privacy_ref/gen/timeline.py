@@ -12,7 +12,21 @@ class Timeline:
     def __init__(self, bundle, rng):
         self.bundle = bundle
         self.rng = rng
-        self.sec = []  # per second: None (no fix) or (lat, lon, speed, on_track_hint)
+        self.sec = []  # per second: None (no fix) or (lat, lon, speed)
+        self.lab = []  # per second: ground truth (train, tunnel, platform, walk, home,
+        # indoors, vehicle); it never enters the recording
+
+    def _add(self, entry, label):
+        self.sec.append(entry)
+        self.lab.append(label)
+
+    def pop(self):
+        self.lab.pop()
+        return self.sec.pop()
+
+    def cut(self, n):
+        del self.sec[n:]
+        del self.lab[n:]
 
     # ---- motion parts ----------------------------------------------------------
     def train(self, path, stop_at, cruise, sigma, bias, crawl_m=0.0, dead_reckon=False):
@@ -21,20 +35,29 @@ class Timeline:
             line, m = path.pos(s)
             in_tunnel = path.tunnel_at(s)
             if in_tunnel and not (dead_reckon and not path.tunnel_at(s, -100.0)):
-                self.sec.append(None)
+                self._add(None, "tunnel")
                 continue
             lat, lon = beside(self.bundle, line, m, gauss_lateral(rng, sigma, bias))
-            self.sec.append((lat, lon, v))
+            self._add((lat, lon, v), "train")
 
-    def dwell(self, line, m, lateral, seconds, speed=0.0, wobble=3.0):
+    def dwell(self, line, m, lateral, seconds, speed=0.0, wobble=3.0, label="home"):
         for _ in range(int(seconds)):
             lat, lon = beside(self.bundle, line, m, lateral + self.rng.gauss(0, wobble))
-            self.sec.append((lat, lon, speed))
+            self._add((lat, lon, speed), label)
 
     def walk(self, line, m, lat_from, lat_to):
         for d in walk(self.rng, lat_from, lat_to):
             lat, lon = beside(self.bundle, line, m, d)
-            self.sec.append((lat, lon, 1.4))
+            self._add((lat, lon, 1.4), "walk")
+
+    def walk_along(self, path, lateral, speed=1.4):
+        """A walk along the track (inside the corridor when lateral is small)."""
+        s = 0.0
+        while s <= path.length:
+            line, m = path.pos(s)
+            lat, lon = beside(self.bundle, line, m, lateral + self.rng.gauss(0, 3.0))
+            self._add((lat, lon, speed), "walk")
+            s += speed
 
     def vehicle(self, path, speed, lateral, wobble=2.0):
         """A car or bus beside the track at a fixed sideways distance."""
@@ -42,11 +65,12 @@ class Timeline:
         while s <= path.length:
             line, m = path.pos(s)
             lat, lon = beside(self.bundle, line, m, lateral + self.rng.gauss(0, wobble))
-            self.sec.append((lat, lon, max(0.0, speed + self.rng.gauss(0, 0.5))))
+            self._add((lat, lon, max(0.0, speed + self.rng.gauss(0, 0.5))), "vehicle")
             s += speed
 
-    def nothing(self, seconds):
-        self.sec.extend([None] * int(seconds))
+    def nothing(self, seconds, label="indoors"):
+        for _ in range(int(seconds)):
+            self._add(None, label)
 
     # ---- ticks ---------------------------------------------------------------
     def ticks(self, faults, max_ticks=3600):
@@ -55,9 +79,10 @@ class Timeline:
         ticks, last_fix_t = [], None
         for k in range(n):
             t = 5000 * k + 400 + int(rng.uniform(-300, 300))
-            st = self.sec[min(len(self.sec) - 1, t // 1000)]
+            sec = min(len(self.sec) - 1, t // 1000)
+            st = self.sec[sec]
             if st is None:
-                ticks.append({"t_ms": t})
+                ticks.append({"t_ms": t, "label": self.lab[sec]})
                 continue
             lat, lon, v = st
             age = int(rng.uniform(0, 1500))
@@ -68,7 +93,7 @@ class Timeline:
                 fx["speed_mps"] = round(max(0.0, v + rng.gauss(0, 0.4)), 2)
             elif mode == "minus_one":
                 fx["speed_mps"] = -1
-            ticks.append({"t_ms": t, "fix": fx})
+            ticks.append({"t_ms": t, "fix": fx, "label": self.lab[sec]})
             last_fix_t = fx["fix_t_ms"]
         self._faults(ticks, faults)
         return ticks
