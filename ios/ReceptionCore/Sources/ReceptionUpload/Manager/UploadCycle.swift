@@ -118,7 +118,8 @@ public actor UploadCycle {
     }
 
     /// Deletes one ride here and, when it was ever sent, on the server. Throws when the
-    /// delete could not be saved: nothing was deleted then, and the rider must see that.
+    /// delete could not be saved: the rider must see that it is not finished. Nothing more
+    /// of the ride is sent, and the next run with room on the disk finishes the delete.
     public func delete(rideId: String) async throws { try await queue.userDelete(rideId: rideId) }
 
     /// Deletes a recording and every ride made from it, on the server too. The rides go
@@ -134,8 +135,8 @@ public actor UploadCycle {
     /// uploaded stay until the rider deletes them by ID; the screen says so (W22).
     ///
     /// Call it once the withdrawal itself is stored. A throw means the drop is not saved
-    /// yet: uploads are off all the same and the next run tries again, but the screen
-    /// should say it is not finished.
+    /// yet: uploads are off all the same, the dropped rides cannot be sent any more, and the
+    /// next run or start tries again, but the screen should say it is not finished.
     public func withdrawConsent() async throws {
         let off = Result { try settings.switchOff(withdrawing: true) }
         try await finishWithdrawal()

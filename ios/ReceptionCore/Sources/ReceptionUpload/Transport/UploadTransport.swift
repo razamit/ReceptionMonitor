@@ -11,6 +11,9 @@ public struct UploadRequest: Sendable, Equatable {
     public let seq: Int?
     public let body: Data
     public let bodyFile: URL?
+    /// `UploadTransport.uploadTicket` from before the queue asked whether uploads may go
+    /// out. Delete calls carry none.
+    public var ticket: Int?
 
     /// Identifies the request across app launches (background URLSession task description).
     public var key: String { "\(rideId)|\(call.rawValue)|\(seq.map(String.init) ?? "-")" }
@@ -37,18 +40,23 @@ public enum TransportOutcome: Sendable, Equatable {
 /// it for app kills). Every other failure is an outcome.
 public protocol UploadTransport: Sendable {
     func send(_ request: UploadRequest) async throws -> TransportOutcome
-    /// Cancels the ride's requests in flight (a delete cancels them first, plan section 2).
-    /// A chunk or finish of the ride that has not started yet must not start any more; the
-    /// delete call still goes out.
+    /// Cancels the ride's chunk or finish in flight (a delete cancels them first, plan
+    /// section 2). One that has not started yet must not start any more. A delete call in
+    /// flight goes on, and later ones still go out.
     func cancel(rideId: String) async
-    /// Cancels every chunk and finish in flight, because uploads may not go out now.
-    /// Delete calls go on, and later uploads may start.
+    /// Cancels every chunk and finish in flight, because uploads may not go out now, and
+    /// refuses those whose ticket is from before this call. Delete calls go on, and later
+    /// uploads may start.
     func cancelUploads() async
+    /// The queue takes one before it asks whether uploads may go out, and hands it over
+    /// with the chunk or finish.
+    func uploadTicket() -> Int
 }
 
 extension UploadTransport {
     /// For transports that answer at once (test fakes).
     public func cancelUploads() async {}
+    public func uploadTicket() -> Int { 0 }
 }
 
 /// The parts of an answer the queue reads (`schema/v1/response.schema.json`).

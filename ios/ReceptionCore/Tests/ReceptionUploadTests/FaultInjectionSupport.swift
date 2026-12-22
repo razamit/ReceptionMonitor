@@ -117,6 +117,12 @@ final class FaultyStore: UploadStore, @unchecked Sendable {
         try fuse.run("removeBodies") { try inner.removeBodies(rideId: rideId, keepDelete: keepDelete) }
     }
 
+    func noteDelete(rideId: String, reason: String) throws {
+        try fuse.run("noteDelete") { try inner.noteDelete(rideId: rideId, reason: reason) }
+    }
+
+    func notedDelete(rideId: String) -> String? { inner.notedDelete(rideId: rideId) }
+
     func removeOrphans(keeping rideIds: Set<String>) throws {
         try inner.removeOrphans(keeping: rideIds)
     }
