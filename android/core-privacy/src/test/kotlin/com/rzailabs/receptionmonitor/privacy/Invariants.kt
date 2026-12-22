@@ -46,16 +46,17 @@ object Invariants {
             }
         }
 
-        // 4. No sample outside its leg's range or F7 extension.
+        // 4. gps and interpolated samples lie in the leg's core range; an extrapolated
+        // sample only in a leg that reports f7_start or f7_end (a departure extension after
+        // a reversal split lies inside the leg's range, before its first on fix).
         val kept = res.legs.filter { it.outcome == LegOutcome.KEPT }
         if (kept.size != res.rides.size) bad += "4: ${kept.size} kept legs, ${res.rides.size} rides"
         for ((ri, pair) in kept.zip(res.rides).withIndex()) {
             val (leg, ride) = pair
+            val f7 = leg.f7Start != null || leg.f7End != null
             for (s in ride.samples) {
-                val inside = s.tick in leg.firstTick..leg.lastTick
-                val before = s.tick < leg.firstTick && leg.f7Start != null && s.locSource == LocSource.EXTRAPOLATED
-                val after = s.tick > leg.lastTick && leg.f7End != null && s.locSource == LocSource.EXTRAPOLATED
-                if (!inside && !before && !after) bad += "4: ride $ri tick ${s.tick} outside leg ${leg.firstTick}-${leg.lastTick}"
+                val ok = if (s.locSource == LocSource.EXTRAPOLATED) f7 else s.tick in leg.firstTick..leg.lastTick
+                if (!ok) bad += "4: ride $ri tick ${s.tick} ${s.locSource} outside leg ${leg.firstTick}-${leg.lastTick}"
             }
         }
 

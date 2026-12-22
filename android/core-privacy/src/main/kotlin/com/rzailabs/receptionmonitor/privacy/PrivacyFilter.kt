@@ -8,8 +8,10 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.ceil
 
 /**
- * What the property tests need beside the result (NI-1 window, invariant 5): each
- * tick's class and F1 verdict, the runs' core ranges, and the number of moving groups.
+ * What the property tests need beside the result (NI-1 window, NI-4 spans, invariant 5):
+ * each tick's class and F1 verdict, the runs' core ranges, the number of moving groups,
+ * and per ride the tick span NI-4 cuts the recording to (start station visit to end
+ * station visit, widened to the F7 stretches).
  */
 class FilterTrace(
     val classes: List<TickClass>,
@@ -17,6 +19,7 @@ class FilterTrace(
     val runs: List<IntRange>,
     val runsWithKeptRide: List<IntRange>,
     val movingGroupCount: Int,
+    val rideSpans: List<IntRange>,
 )
 
 /**
@@ -65,6 +68,7 @@ class PrivacyFilter(
         val reports = mutableListOf<LegReport>()
         val rides = mutableListOf<FilteredRide>()
         val keptRuns = mutableSetOf<Run>()
+        val spans = mutableListOf<IntRange>()
         var takenUntil = -1
         for (leg in legs) {
             if (leg.outcome != LegOutcome.KEPT) {
@@ -84,6 +88,9 @@ class PrivacyFilter(
                 if (outcome == LegOutcome.KEPT) {
                     rides += ride(clip, rec.wallMsAtT0!!, infos)
                     keptRuns += leg.run
+                    val lo = minOf(clip.visitFirst, start?.stretch?.first ?: Int.MAX_VALUE)
+                    val hi = maxOf(clip.visitLast, end?.stretch?.last ?: Int.MIN_VALUE)
+                    spans += lo..hi
                 }
             }
             reports += LegReport(
@@ -98,6 +105,7 @@ class PrivacyFilter(
             runs = runs.map { it.firstTick..it.lastTick },
             runsWithKeptRide = runs.filter { it in keptRuns }.map { it.firstTick..it.lastTick },
             movingGroupCount = groupCount,
+            rideSpans = spans,
         )
         return FilterResult(ok = true, error = null, legs = reports, rides = rides) to trace
     }

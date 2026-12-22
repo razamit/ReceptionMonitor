@@ -55,8 +55,9 @@ class GeometryBundle(
             val lonB = l.lon[k + 1]
             val phi0 = Math.toRadians((latA + latB) / 2)
             val s = sin(phi0)
-            val w = 1 - E2 * s * s
-            val ky = A * (1 - E2) / (w * sqrt(w)) * Math.PI / 180
+            val w = 1 - E2 * (s * s)
+            // Left to right as SPEC.md section 2 writes it, w^1.5 as a power (exact cases).
+            val ky = A * (1 - E2) / Math.pow(w, 1.5) * Math.PI / 180
             val kx = A / sqrt(w) * cos(phi0) * Math.PI / 180
             val x = (lon - lonA) * kx
             val y = (lat - latA) * ky
