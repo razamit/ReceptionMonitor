@@ -8,8 +8,10 @@ a result; the exact boundaries are the edge cases. Every generated case is check
 against the invariants and the generator's ground truth (no sample from a tick labelled
 walk, home or indoors), every case with a ride against NI-1 to NI-4, and the set must
 hit every rule F1 to F11 on both outcomes in at least 10 traces. Every 20th case (from
-case 3) is the "left the train near an underground station" part. --check regenerates in memory and
-compares with the files on disk."""
+case 3) is the "left the train near an underground station" part. The 5,940 traces of
+gen/edge_grid.py and the 888 of gen/edge_grid_more.py run every time; every 67th and
+every 20th are stored as edge cases. --check
+regenerates in memory and compares with the files on disk."""
 
 from __future__ import annotations
 
@@ -25,7 +27,7 @@ from privacy_ref.model import filter_recording
 from privacy_ref.paths import SCHEMA, bundle_path, latest_geom_version, load_params
 from privacy_ref.properties import check_invariants, ground_truth, ni1, ni2, ni3, ni4
 
-from . import edge_real, edge_recheck
+from . import edge_grid, edge_grid_more, edge_real, edge_recheck
 from .codec import encode_case
 from .scenarios import World, build_trace
 
@@ -142,6 +144,30 @@ def edge(params, bundle, geom):
         if bad:
             raise SystemExit(f"edge case {c['id']}: {bad[:5]}")
         out.append({"case_id": f"e-{c['id']}", "kind": "edge", "rule": c["rule"], "side": "real",
+                    "geometry": geom, "recording": rec, "expected": res})
+    fails, _ = edge_grid.check_all(geom, params)
+    if fails:
+        raise SystemExit(f"grid: {len(fails)} of {len(edge_grid.points())} traces fail, first {fails[:3]}")
+    for i, pt in edge_grid.fixture_points():
+        rec, labels = edge_grid.build(pt, bundle, geom)
+        debug = []
+        res = filter_recording(rec, bundle, params, None, debug)
+        bad = edge_grid.check(rec, labels, res, bundle, params, debug)
+        if bad:
+            raise SystemExit(f"edge case {edge_grid.name(i, pt)}: {bad[:5]}")
+        out.append({"case_id": f"e-{edge_grid.name(i, pt)}", "kind": "edge", "rule": "F7", "side": "real",
+                    "geometry": geom, "recording": rec, "expected": res})
+    fails, _ = edge_grid_more.check_all(geom, params)
+    if fails:
+        raise SystemExit(f"grids: {len(fails)} of {len(edge_grid_more.points())} traces fail, first {fails[:3]}")
+    for g, i, pt in edge_grid_more.fixture_points():
+        rec, labels, journey = edge_grid_more.build(g, pt, bundle, geom)
+        debug = []
+        res = filter_recording(rec, bundle, params, None, debug)
+        bad = edge_grid_more.check(rec, labels, journey, res, bundle, params, debug)
+        if bad:
+            raise SystemExit(f"edge case {edge_grid_more.name(g, i, pt)}: {bad[:5]}")
+        out.append({"case_id": f"e-{edge_grid_more.name(g, i, pt)}", "kind": "edge", "rule": "F6", "side": "real",
                     "geometry": geom, "recording": rec, "expected": res})
     for c in edge_cases.CASES:
         rec, b, check = edge_cases.build(c)
