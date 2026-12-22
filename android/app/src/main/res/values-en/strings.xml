@@ -116,4 +116,25 @@
     <string name="auto_end_hint">If you are still on the train, press Start ride again. The data recorded so far is saved.</string>
     <string name="location_off">Location is off on this phone. Without it there is no GPS and no ride can start. Turn Location on.</string>
     <string name="open_location_settings">Open location settings</string>
+    <!-- Upload (W12) -->
+    <string name="upload_switch">Upload rides</string>
+    <string name="upload_switch_note">Rides you record from now on are sent after they end. Only the part on the track between stations is sent, never where you got on or off. Switching off stops new uploads; deletes still go out.</string>
+    <string name="upload_off">Upload is off. Rides stay on this phone. You can turn it on in Settings.</string>
+    <string name="upload_on">Upload is on. Rides are sent after they end, when there is a network.</string>
+    <string name="uploads_title">Uploads</string>
+    <string name="recordings_title">Recordings on this phone</string>
+    <string name="upload_route">%1$s to %2$s</string>
+    <string name="upload_hour">Started: %1$s</string>
+    <string name="upload_ride_id">Ride ID: %1$s</string>
+    <string name="upload_code">Deletion code: %1$s</string>
+    <string name="upload_needs_update">Waiting for an app update</string>
+    <string name="upload_queued">Waiting to upload</string>
+    <string name="upload_uploading">Uploading</string>
+    <string name="upload_done">Uploaded</string>
+    <string name="upload_rejected">Not accepted (%1$s)</string>
+    <string name="upload_too_short">Too short to send</string>
+    <string name="upload_deleting">Deleted on this phone, deleting from the server</string>
+    <string name="upload_deleted">Deleted</string>
+    <string name="upload_delete_failed">Delete failed (%1$s). Use the form on the privacy page with the ride ID and code.</string>
+    <string name="upload_delete_confirm">Delete this ride from this phone and from the server? This cannot be undone.</string>
 </resources>

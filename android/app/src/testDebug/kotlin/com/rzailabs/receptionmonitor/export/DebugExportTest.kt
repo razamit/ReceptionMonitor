@@ -151,7 +151,8 @@ class DebugExportTest {
 
         val upload = Json.parseToJsonElement(files["upload/ride_1.json"]!!).jsonObject
         val samples = upload["samples"]!!.jsonArray
-        assertEquals("tick without radio is dropped", 3, samples.size)
+        assertEquals("a tick without radio stays", 4, samples.size)
+        assertEquals("unknown", samples[2].jsonObject["data_state"]!!.toString().trim('"'))
         for (s in samples) {
             assertFalse("no track line on the wire", "line" in s.jsonObject)
             assertFalse("no track metre on the wire", "m" in s.jsonObject)
@@ -159,7 +160,7 @@ class DebugExportTest {
         val header = upload["ride"]!!.jsonObject
         assertEquals("42502", header["operator_mccmnc"]!!.toString().trim('"'))
         assertEquals("250000", header["test_bytes_down"]!!.toString())
-        assertEquals("3", header["sample_count"]!!.toString())
+        assertEquals("4", header["sample_count"]!!.toString())
         assertTrue(files["filter_result.json"]!!.contains("\"line\""))
     }
 

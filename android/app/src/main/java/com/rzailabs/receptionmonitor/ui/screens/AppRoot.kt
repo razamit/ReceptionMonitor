@@ -24,6 +24,7 @@ import com.rzailabs.receptionmonitor.ui.AppCoordinator
 import com.rzailabs.receptionmonitor.ui.RecorderUiState
 import com.rzailabs.receptionmonitor.ui.RideRow
 import com.rzailabs.receptionmonitor.ui.Tab
+import com.rzailabs.receptionmonitor.ui.UploadsUiState
 import com.rzailabs.receptionmonitor.ui.theme.AppSpacing
 
 /** Everything the app shell needs from the activity, gathered so the shell holds no logic. */
@@ -35,6 +36,8 @@ class AppActions(
     val onDismissPrompt: () -> Unit,
     val onExport: (String) -> Unit,
     val onDelete: (String) -> Unit,
+    val onDeleteUpload: (Long) -> Unit,
+    val onToggleUpload: (Boolean) -> Unit,
     val onWithdraw: () -> Unit,
 )
 
@@ -43,6 +46,7 @@ fun AppRoot(
     nav: AppCoordinator,
     recorder: RecorderUiState,
     rows: List<RideRow>,
+    uploads: UploadsUiState,
     prompt: PermissionStep?,
     locationMissing: Boolean,
     locationOff: Boolean,
@@ -70,8 +74,14 @@ fun AppRoot(
             }
             when (nav.tab) {
                 Tab.STATUS -> StatusScreen(recorder, locationMissing, locationOff, actions.onStart, actions.onStop, actions.onOpenLocationSettings)
-                Tab.RIDES -> RidesScreen(rows, canExport, actions.onExport, actions.onDelete)
-                Tab.SETTINGS -> SettingsScreen(about, onShowPolicy = { nav.showPolicy = true }, onWithdraw = actions.onWithdraw)
+                Tab.RIDES -> RidesScreen(rows, uploads, canExport, actions.onExport, actions.onDelete, actions.onDeleteUpload)
+                Tab.SETTINGS -> SettingsScreen(
+                    about,
+                    uploads,
+                    onToggleUpload = actions.onToggleUpload,
+                    onShowPolicy = { nav.showPolicy = true },
+                    onWithdraw = actions.onWithdraw,
+                )
             }
         }
     }

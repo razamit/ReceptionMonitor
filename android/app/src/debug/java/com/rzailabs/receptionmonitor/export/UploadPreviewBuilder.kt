@@ -32,16 +32,16 @@ data class HeaderContext(
  * What would be uploaded for one filtered ride: the wire header and samples, built only
  * from the filter's output ([FilteredRide]) plus each kept tick's non-location readings.
  * Track position fields (`line`, `m`) are never copied. The ride ID, deletion secret and
- * chunking belong to the upload queue (W12), which does not exist yet, so they are absent.
+ * chunking belong to the upload queue (W12), so they are absent.
  */
 object UploadPreviewBuilder {
 
-    data class Preview(val header: RideHeader, val samples: List<Sample>, val droppedNoRadio: Int)
+    data class Preview(val header: RideHeader, val samples: List<Sample>, val noRadio: Int)
 
     fun build(ride: FilteredRide, ticks: List<RawTick>, ctx: HeaderContext): Preview {
         val byIndex = ticks.associateBy { it.index }
         val kept = ride.samples.mapNotNull { s -> byIndex[s.tick]?.let { s to it } }
-        val samples = kept.mapNotNull { (s, tick) ->
+        val samples = kept.map { (s, tick) ->
             SampleAssembler.assemble(
                 tOffsetS = s.tOffsetS.toInt(),
                 position = PlacedPosition(
@@ -80,14 +80,14 @@ object UploadPreviewBuilder {
             lateralP50M = ride.lateralP50M,
             lateralP90M = ride.lateralP90M,
         )
-        return Preview(header, samples, droppedNoRadio = kept.size - samples.size)
+        return Preview(header, samples, noRadio = kept.count { it.second.readings.radio == null })
     }
 
     /** {"ride": header, "samples": [...]} in the wire JSON of schema v1. */
     fun toJson(preview: Preview): JsonObject = buildJsonObject {
         put("ride", ModelJson.encodeToJsonElement(RideHeader.serializer(), preview.header))
         put("samples", ModelJson.encodeToJsonElement(ListSerializer(Sample.serializer()), preview.samples))
-        put("_note", "Preview for field tests. W12 adds ride_id, ride_secret and chunking. Samples without a radio reading are dropped: ${preview.droppedNoRadio}.")
+        put("_note", "Preview for field tests. W12 adds ride_id, ride_secret and chunking. Samples sent without a radio reading (rat NONE, data_state unknown): ${preview.noRadio}.")
     }
 
     /** Stands in for an operator the phone never reported; the server would refuse it. */

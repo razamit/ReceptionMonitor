@@ -1,5 +1,7 @@
 package com.rzailabs.receptionmonitor.privacy
 
+import com.rzailabs.receptionmonitor.model.RawTick
+
 /**
  * The filter, the corridor judge and the versions, built from the geometry bundle and
  * params.json that ship inside this module (copied from schema/ at build time).
@@ -12,6 +14,10 @@ class PhonePrivacy private constructor(
     val filterVersion: Int get() = params.filterVersion
     val filter = PrivacyFilter(bundle, params)
     val corridorJudge = CorridorJudge(bundle, params)
+
+    /** See [PrivacyFilter.keepForUpload]. */
+    fun keepForUpload(ticks: List<RawTick>, startElapsedMs: Long, startWallMs: Long): KeptRides =
+        filter.keepForUpload(ticks, startElapsedMs, startWallMs)
 
     companion object {
         private const val DIR = "/com/rzailabs/receptionmonitor/privacy/"

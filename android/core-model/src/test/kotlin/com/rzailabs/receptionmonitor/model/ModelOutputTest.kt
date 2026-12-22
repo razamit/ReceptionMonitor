@@ -30,7 +30,7 @@ class ModelOutputTest {
     fun assembledSampleMatchesTheFullFixture() {
         val sample = SampleAssembler.assemble(
             0, PlacedPosition(32.79412, 35.00231, LocSource.GPS, accuracyM = 12.0, speedMps = 21.4), fullReadings,
-        )!!
+        )
         val json = ModelJson.encodeToString(sample)
         assertEquals(emptyList<String>(), ContractSchemas.errors("sample", json))
         val fixture = ModelJson.parseToJsonElement(
@@ -47,14 +47,19 @@ class ModelOutputTest {
     fun interpolatedSampleDropsAccuracy() {
         val sample = SampleAssembler.assemble(
             5, PlacedPosition(32.8, 35.0, LocSource.INTERPOLATED, accuracyM = 30.0), fullReadings,
-        )!!
+        )
         assertNull(sample.accuracyM)
         assertEquals(emptyList<String>(), ContractSchemas.errors("sample", ModelJson.encodeToString(sample)))
     }
 
     @Test
-    fun noRadioReadingGivesNoSample() {
-        assertNull(SampleAssembler.assemble(0, PlacedPosition(32.8, 35.0, LocSource.GPS, 5.0), TickReadings()))
+    fun aTickWithoutARadioReadingGivesAValidSampleWithNoRadioValues() {
+        val json = ModelJson.encodeToString(SampleAssembler.assemble(0, PlacedPosition(32.8, 35.0, LocSource.GPS, 5.0), TickReadings()))
+        assertEquals(emptyList<String>(), ContractSchemas.errors("sample", json))
+        assertEquals(
+            setOf("t_offset_s", "lat", "lon", "loc_source", "accuracy_m", "rat", "in_service", "data_state", "transport"),
+            ModelJson.parseToJsonElement(json).jsonObject.keys,
+        )
     }
 
     @Test
@@ -70,7 +75,7 @@ class ModelOutputTest {
         val sample = SampleAssembler.assemble(
             0, PlacedPosition(32.79412, 35.00231, LocSource.GPS, 12.0),
             TickReadings(radio = RadioReading(Rat.LTE, true, DataState.CONNECTED, Transport.CELLULAR)),
-        )!!
+        )
         val chunk = ChunkRequest(
             rideId = "6f1c0c1e-8f0a-4b7e-9d53-2a4c1e7b9f10",
             rideSecret = "A".repeat(42) + "w",

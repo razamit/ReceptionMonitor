@@ -23,23 +23,36 @@ import androidx.compose.ui.res.stringResource
 import com.rzailabs.receptionmonitor.R
 import com.rzailabs.receptionmonitor.rides.FilterSummary
 import com.rzailabs.receptionmonitor.ui.RideRow
+import com.rzailabs.receptionmonitor.ui.UploadsUiState
 import com.rzailabs.receptionmonitor.ui.label
 import com.rzailabs.receptionmonitor.ui.theme.AppSpacing
 
-/** My rides: every recording on this phone with what the filter kept. */
+/**
+ * My rides: the rides in the upload queue (status, ride ID, deletion code, Delete), then
+ * every recording on this phone with what the filter kept.
+ */
 @Composable
-fun RidesScreen(rows: List<RideRow>, canExport: Boolean, onExport: (String) -> Unit, onDelete: (String) -> Unit) {
+fun RidesScreen(
+    rows: List<RideRow>,
+    uploads: UploadsUiState,
+    canExport: Boolean,
+    onExport: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onDeleteUpload: (Long) -> Unit,
+) {
     var confirmDelete by remember { mutableStateOf<String?>(null) }
+    var confirmUploadDelete by remember { mutableStateOf<Long?>(null) }
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = AppSpacing.screen),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.block),
     ) {
-        item {
-            Text(
-                stringResource(R.string.upload_unavailable),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = AppSpacing.screen),
-            )
+        item { Column(Modifier.padding(top = AppSpacing.screen)) { UploadStateLine(uploads) } }
+        if (uploads.rows.isNotEmpty()) {
+            item { Text(stringResource(R.string.uploads_title), style = MaterialTheme.typography.titleMedium) }
+            items(uploads.rows, key = { "u${it.order}" }) { row ->
+                UploadCard(row, onDelete = { confirmUploadDelete = row.order })
+            }
+            item { Text(stringResource(R.string.recordings_title), style = MaterialTheme.typography.titleMedium) }
         }
         if (rows.isEmpty()) item { Text(stringResource(R.string.rides_empty)) }
         items(rows, key = { it.id }) { row ->
@@ -57,6 +70,19 @@ fun RidesScreen(rows: List<RideRow>, canExport: Boolean, onExport: (String) -> U
                 }) { Text(stringResource(R.string.delete)) }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    confirmUploadDelete?.let { order ->
+        AlertDialog(
+            onDismissRequest = { confirmUploadDelete = null },
+            text = { Text(stringResource(R.string.upload_delete_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmUploadDelete = null
+                    onDeleteUpload(order)
+                }) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmUploadDelete = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

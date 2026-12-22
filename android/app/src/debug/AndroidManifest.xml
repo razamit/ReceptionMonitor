@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug only: shares the field-test export zip. Release builds have no provider. -->
+<!-- Debug only: shares the field-test export zip, and allows plain http so a debug build
+     can upload to `supabase functions serve` on a LAN address. Release builds have
+     neither the provider nor the cleartext rule. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
+    <application android:networkSecurityConfig="@xml/debug_network_security">
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.debugexport"
