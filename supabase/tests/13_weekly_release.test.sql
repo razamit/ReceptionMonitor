@@ -1,38 +1,31 @@
--- W24 S1/S2: app.weekly_release (plan section 4, ticket 0020) and field_stats thresholds
--- (plan section 4, ticket 0015) with the production publication config: a batch needs
--- 20 releasable rides, a pair cell under 5 rides is held for the month.
+-- W24 S1/S2: app.weekly_release (plan section 4, ticket 0020) with the production
+-- publication config: a batch needs 20 releasable rides, a pair cell under 5 rides is held
+-- for the month.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(27);
 
 create function pg_temp.at(t timestamptz) returns void language sql as $f$
   delete from app.test_clock;
   insert into app.test_clock values (true, extract(epoch from t)::bigint) $f$;
 create function pg_temp.rid(n int) returns uuid language sql immutable as $f$
   select (lpad(to_hex(n), 8, '0') || '-0000-4000-8000-000000000000')::uuid $f$;
--- A processed, staged ride received on day rcv, started at started.
+-- A processed, staged ride received on day rcv which it started at 07:00.
 create function pg_temp.ride(n int, rcv date, fr text, t text, fv int default 1,
-                             staged boolean default true, started timestamptz default null,
-                             maker text default 'samsung', model text default 'SM-A',
-                             appv text default '1.0.0', st text default 'processed',
-                             batch text default null, lat real default null)
+                             staged boolean default true)
 returns void language plpgsql as $f$
 begin
   insert into app.rides (ride_id, secret_hash, status, trust, received_date, schema_version,
     geom_version, platform, app_version, os_version, filter_version, budget_profile,
     consent_version, device_maker, device_model, operator_mccmnc, operator_source,
     network_group, sim_mccmnc, roaming, multi_sim, started_hour, duration_s, sample_count,
-    test_bytes_down, test_bytes_up, from_station, to_station, line_ids, staged_on,
-    publish_batch, published_on, period, period_rule, day_part)
-  values (pg_temp.rid(n), sha256(n::text::bytea), st, 1, rcv, 1, '2026-12-20.2', 'android',
-    appv, '16', fv, 'light', 1, maker, model, '42502', 'api', 'cellcom', '42502', false, false,
-    coalesce(started, (rcv::timestamp + interval '7 hours') at time zone 'Asia/Jerusalem'),
-    3600, 100, 0, 0, fr, t, array['coast'], case when staged then rcv + 1 end,
-    batch, case when st = 'published' then rcv + 14 end,
-    case when st = 'published' then batch end, case when st = 'published' then 'week' end,
-    case when st = 'published' then 'morning' end);
-  insert into app.ride_summaries (ride_id, sample_count, seconds, track_km, latency_med, dropouts)
-  values (pg_temp.rid(n), 100, 3600, 50, lat, 0);
+    test_bytes_down, test_bytes_up, from_station, to_station, line_ids, staged_on)
+  values (pg_temp.rid(n), sha256(n::text::bytea), 'processed', 1, rcv, 1, '2026-12-20.2', 'android',
+    '1.0.0', '16', fv, 'light', 1, 'samsung', 'SM-A', '42502', 'api', 'cellcom', '42502', false, false,
+    (rcv::timestamp + interval '7 hours') at time zone 'Asia/Jerusalem',
+    3600, 100, 0, 0, fr, t, array['coast'], case when staged then rcv + 1 end);
+  insert into app.ride_summaries (ride_id, sample_count, seconds, track_km, dropouts)
+  values (pg_temp.rid(n), 100, 3600, 50, 0);
 end $f$;
 create function pg_temp.rule_of(n int) returns text language sql as $f$
   select coalesce(period_rule, '-') || '/' || status || '/' || coalesce(period, '-')
@@ -91,45 +84,29 @@ select is((select array_agg(batch || ':' || released_on || ':' || rides order by
   'one release row per releasing run');
 select is(app.weekly_release(), '{"released": 0}'::jsonb, 'a second run on the same day finds nothing due');
 
--- ---- field_stats thresholds (production config: 20 rides, 5 pairs, 4 batches, round 5) --
-delete from app.rides;
-delete from app.releases;
-create temp table pairs (k int, fr text, t text) on commit drop;
-insert into pairs values (0, 'akko', 'nahariya'), (1, 'haifa-hof-hacarmel', 'tel-aviv-hahagana'),
-  (2, 'tel-aviv-savidor', 'ben-gurion-airport'), (3, 'lod', 'ashkelon'), (4, 'beer-sheva-north', 'dimona');
--- 25 SM-A over 5 pairs and 4 batches; 21 single models SM-C<n> and 6 SM-B the same way
--- (they fold into 'samsung (other models)', 27 rides); 22 Pixel 9 on one pair (not
--- named, its fold neither: 'other'); 7 rides of app 1.0.1 on one pair ('other' under 20).
-select pg_temp.ride(n, '2027-01-05', p.fr, p.t, st => 'published', batch => '2027-W0' || (1 + n % 4),
-                    lat => (100 + n)::real)
-from generate_series(1, 25) n join pairs p on p.k = n % 5;
-select pg_temp.ride(n, '2027-01-05', p.fr, p.t, st => 'published', batch => '2027-W0' || (1 + n % 4),
-                    model => 'SM-C' || n)
-from generate_series(26, 46) n join pairs p on p.k = n % 5;
-select pg_temp.ride(n, '2027-01-05', p.fr, p.t, st => 'published', batch => '2027-W0' || (1 + n % 4),
-                    model => 'SM-B')
-from generate_series(47, 52) n join pairs p on p.k = n % 5;
-select pg_temp.ride(n, '2027-01-05', 'akko', 'nahariya', st => 'published', batch => '2027-W01',
-                    maker => 'google', model => 'Pixel 9', appv => case when n <= 66 then '1.0.1' else '1.0.0' end)
-from generate_series(60, 81) n;
-select lives_ok($$ select app.refresh_public_stats() $$, 'refresh_public_stats with the production thresholds');
-
-create function pg_temp.fs(p_field text) returns text[] language sql as $f$
-  select array_agg(value || ':' || kind || ':' || ride_count order by value collate "C") from app.field_stats
-  where field = p_field $f$;
-select is(pg_temp.fs('device_model'), array['SM-A:named:25', 'other:other:20', 'samsung (other models):fold:25'],
-  'device_model: SM-A named, small models fold into their maker (27 -> 25), Pixel 9 on one pair goes to other');
-select is(pg_temp.fs('device_maker'), array['other:other:20', 'samsung:named:50'],
-  'device_maker: samsung named (52 -> 50); google, one pair, is other');
-select is(pg_temp.fs('app_version'), array['android 1.0.0:named:65', 'other:other:5'],
-  'app_version: 7 rides of one pair fold into other and round down to 5');
-select is((select latency_med from app.field_stats where field = 'device_model' and value = 'SM-A'), 110::real,
-  'medians are coarse: SM-A latency median 113 is published as 110');
-select is((select latency_med is null and down_kbps_med is null from app.field_stats
-           where field = 'app_version' and value = 'other'), true,
-  'a row under 20 rides before rounding has no medians');
-select is_empty($$ select 1 from app.field_stats where ride_count % 5 <> 0 or ride_count = 0 $$,
-  'every count is a positive multiple of 5');
+-- ---- a missing threshold stops the run (W24 review, finding 3) --------------------------
+select pg_temp.ride(n, '2027-02-02', 'akko', 'nahariya') from generate_series(401, 403) n;
+select pg_temp.at('2027-02-15 04:00+02');
+create function pg_temp.with_publication(v jsonb) returns text language plpgsql as $f$
+declare
+  answer text;
+begin
+  update app.config set value = v where key = 'publication';
+  answer := app.weekly_release()::text;
+  return answer;
+exception when raise_exception then
+  return sqlerrm;
+end $f$;
+select is(pg_temp.with_publication('{"small_pair_rides": 5}'), 'weekly_release: publication config missing',
+  'without min_batch_rides the run stops');
+select is(pg_temp.with_publication('{"min_batch_rides": 20}'), 'weekly_release: publication config missing',
+  'without small_pair_rides the run stops');
+select is(pg_temp.with_publication('{"min_batch_rides": 0, "small_pair_rides": 5}'),
+  'weekly_release: publication config missing', 'a threshold of 0 stops the run too');
+select is(pg_temp.rule_of(401), '-/processed/-', 'and nothing was released or decided');
+delete from app.config where key = 'publish_filter_versions';
+select throws_ok('select app.refresh_public_stats()', 'P0001', 'refresh_public_stats: config missing',
+  'the statistics are not rebuilt without the filter allowlist');
 
 select * from finish();
 rollback;

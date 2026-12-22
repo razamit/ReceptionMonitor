@@ -9,10 +9,16 @@
    publish_filter_versions) has its file moved back to the private store as a staged
    object, so it can return when its version is allowed again. Files of deleted rides
    go (normally the nightly job has removed them already).
-4. The aggregate files, rides/index.json, tombstones.json, field_stats.json, the
-   geometry the visible rides need, and index.json last (only once a release exists).
-   A file is rewritten only when its bytes change; public files that are no longer
-   part of the release are removed.
+4. The aggregate files, rides/index.json, tombstones.json, the geometry the visible
+   rides need, and index.json last (only once a release exists). A file is rewritten
+   only when its bytes change; public files that are no longer part of the release are
+   removed.
+
+A ride deleted while the job runs is not published (W24 review, finding 5). Each ride
+file is written under the ride lock of the RPCs, after a look that the ride still
+exists. The list of deletions is read again before and after the aggregates; when it
+changed, the statistics are rebuilt and steps 2 to 4 run again. So a run ends only with
+files that know every deletion answered before its last look.
 
 The job is idempotent: a second run on the same day releases nothing new and writes
 the same bytes. Like the nightly job it prints nothing about rides.
@@ -34,13 +40,30 @@ def run(db, private, public) -> dict:
         return _run(db, private, public)
 
 
+PASSES = 20  # each extra pass needs a new deletion of a released ride during the last one
+
+
+class DeletionsKeepComing(Exception):
+    """The files still name a deleted ride after PASSES tries."""
+
+
+class StagedObjectMissing(Exception):
+    """A released ride has neither a public file nor a staged object. It is in no index."""
+
+
 def _run(db, private, public) -> dict:
+    seen = _deletions(db)
     with db.transaction() as c:
         released = c.execute("select app.weekly_release()").fetchone()[0]
         c.execute("select app.refresh_public_stats()")
-    out = sync(db, private, public)
+    out = sync(db, private, public, seen)
     out["released"] = released["released"]
     return out
+
+
+def _deletions(db) -> set:
+    with db.exporter() as q:
+        return {r["ride_id"] for r in q("select ride_id from api.deletions_public")}
 
 
 def _snapshot(db):
@@ -49,22 +72,52 @@ def _snapshot(db):
             "rides": q("select * from api.rides_public order by ride_id"),
             "segment_stats": q("select * from api.segment_stats_public"),
             "route_stats": q("select * from api.route_stats_public"),
-            "field_stats": q("select * from api.field_stats_public"),
             "deletions": q("select ride_id from api.deletions_public order by ride_id"),
             "releases": q("select batch, released_on from api.releases_public order by released_on"),
         }
 
 
-def sync(db, private, public) -> dict:
+def sync(db, private, public, seen) -> dict:
+    """seen: the deletions read before the statistics were last rebuilt."""
     gv = db.one("select c.value #>> '{}' from app.config c where c.key = 'current_geom_version'")
-    snap = _snapshot(db)
+    out = {"ride_files_written": 0, "withheld": 0, "removed": 0, "missing": 0}
+    for _ in range(PASSES):
+        snap = _snapshot(db)
+        records = ride_files(db, private, public, snap, out)
+        if _deletions(db) == seen:
+            write_aggregates(public, aggregate_files(snap, records, gv), records)
+            if _deletions(db) == seen:
+                break
+        seen = _deletions(db)
+        db.one("select app.refresh_public_stats()")
+    else:
+        raise DeletionsKeepComing()
+    if out["missing"]:
+        raise StagedObjectMissing()
+    return out
+
+
+def _put_ride_file(db, public, rid, key, data) -> bool:
+    """False when the ride was deleted. The lock is the one delete_ride takes, so a delete
+    is answered either before this look or after the file is up."""
+    with db.transaction() as c:
+        c.execute("select app.ride_lock(%s)", (rid,))
+        if c.execute("select 1 from app.rides where ride_id = %s and status = 'published'", (rid,)).fetchone() is None:
+            return False
+        public.put(key, data)
+    public.purge(key)
+    return True
+
+
+def ride_files(db, private, public, snap, out) -> dict:
+    """Writes and removes ride files; returns ride_id -> record of the rides that have one."""
     records = {str(r["ride_id"]): P.public_record(r) for r in snap["rides"]}
     published = {str(r) for (r,) in db.rows("select ride_id from app.rides where status = 'published'")}
     staged = {str(rid): key for rid, key in
               db.rows("select ride_id, object_key from app.ride_objects where kind = 'staged'")}
-    out = {"ride_files_written": 0, "withheld": 0, "removed": 0, "missing": 0}
+    out["missing"] = 0
 
-    # 3. ride files, in ride_id order
+    # in ride_id order
     used = []
     for rid in sorted(records):
         key = f"rides/{rid}.json"
@@ -72,19 +125,21 @@ def sync(db, private, public) -> dict:
         if current is not None:
             old = json.loads(current)
             body = {"samples": old["samples"], "events": old["events"]}
-            if rid in staged:  # left over by a run that stopped after writing the file
-                used.append(staged[rid])
-        elif rid in staged:
-            body = unpack(private.get(staged[rid]))
-            used.append(staged[rid])
         else:
-            out["missing"] += 1
-            continue
+            packed = private.get(staged[rid]) if rid in staged else None
+            if packed is None:
+                out["missing"] += 1
+                del records[rid]
+                continue
+            body = unpack(packed)
         data = P.dumps(P.ride_file(records[rid], body))
         if data != current:
-            public.put(key, data)
-            public.purge(key)
+            if not _put_ride_file(db, public, rid, key, data):
+                del records[rid]
+                continue
             out["ride_files_written"] += 1
+        if rid in staged:  # also one left over by a run that stopped after writing the file
+            used.append(staged[rid])
     if used:
         db.execute("delete from app.ride_objects where object_key = any(%s)", (used,))
         for k in used:
@@ -105,9 +160,10 @@ def sync(db, private, public) -> dict:
         public.delete(key)
         public.purge(key)
         out["removed"] += 1
+    return records
 
-    # 4. aggregates and index
-    files = aggregate_files(snap, records, gv)
+
+def write_aggregates(public, files, records):
     for key, data in files.items():
         if public.get(key) != data:
             public.put(key, data)
@@ -117,7 +173,6 @@ def sync(db, private, public) -> dict:
         if key not in keep and not RIDE_FILE.match(key):
             public.delete(key)
             public.purge(key)
-    return out
 
 
 def aggregate_files(snap, records, gv) -> dict:
@@ -128,7 +183,6 @@ def aggregate_files(snap, records, gv) -> dict:
     for path, obj in P.segment_stats(seg, gv, periods).items():
         files[path] = P.dumps(obj)
     files["route_stats.json"] = P.dumps(P.route_stats(snap["route_stats"], gv))
-    files["field_stats.json"] = P.dumps(P.field_stats(snap["field_stats"]))
     files["rides/index.json"] = P.dumps(P.rides_index(list(records.values())))
     files["tombstones.json"] = P.dumps(P.tombstones(r["ride_id"] for r in snap["deletions"]))
     for v in sorted({gv} | {r["geom_version"] for r in records.values()}):

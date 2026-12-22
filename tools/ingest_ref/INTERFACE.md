@@ -114,8 +114,7 @@ All three views share these keys:
 - `http`: also `requests` (`"<address key>|<hour start>"` -> admitted requests, the
   function's hourly scope of `app.rate_limits`). Only with `gate=True`.
 - `publication`: also `public`: `rides` and `ride_files` (`ride_id` -> public ride
-  record), `field_stats` (field -> value -> rounded ride count), `tombstones` (sorted
-  IDs) and `releases` (`[{"batch", "rides"}]`).
+  record), `tombstones` (sorted IDs) and `releases` (`[{"batch", "rides"}]`).
 
 The snapshot holds no hashes, secrets or sample values. Secret hashes, content hashes and
 file bytes are not compared: a package checks those in its own unit tests.

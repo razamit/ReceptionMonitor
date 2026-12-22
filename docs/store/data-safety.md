@@ -21,8 +21,8 @@ All declared types are collected. All are optional for the user: with no consent
 |---|---|---|---|---|
 | Location > Precise location | Yes | Yes | `lat`, `lon`, `loc_source`, `accuracy_m`, `speed_mps` (consent line `tick.position`) | `lat` and `lon` only as `line_id`, `track_km`, `segment_id`; the other three as they are |
 | Location > Approximate location | Yes | Yes | `tac`, `cell_id` (`tick.cell`), `lateral_p50_m`, `lateral_p90_m` (`ride.track_fit`) | `tac` yes; `cell_id`, `lateral_p50_m`, `lateral_p90_m` stay on the server, so only `tac` causes the sharing |
-| App info and performance > Diagnostics | Yes | Yes | `platform`, `app_version`, `os_version`, `device_maker`, `device_model`, `operator_*`, `sim_mccmnc`, `roaming`, `multi_sim`, `started_hour`, `rat`, `in_service`, `data_state`, `transport`, `display_override`, `pci`, `arfcn`, `band`, `bandwidth_khz`, `neighbour_count`, `cell_info_age_ms`, `battery_pct`, `charging`, `screen_on` | Some public, some in summary tables only; see table |
-| App info and performance > Other app performance data | Yes | Yes | `rsrp`, `rsrq`, `rssi`, `sinr`, `cqi`, `timing_advance`, `nr_ss_*`, `latency_ms`, `probe_*`, `conn_reused`, `connect_ms`, `colo`, `asn_group`, `down_*`, `up_*`, `test_err`, `t_offset_s`, `sample_count`, `duration_s`, `test_bytes_down`, `test_bytes_up`, `budget_profile` | Public |
+| App info and performance > Diagnostics | Yes | Yes | `platform`, `app_version`, `os_version`, `device_maker`, `device_model`, `operator_*`, `sim_mccmnc`, `roaming`, `multi_sim`, `started_hour`, `rat`, `in_service`, `data_state`, `transport`, `display_override`, `pci`, `arfcn`, `band`, `bandwidth_khz`, `neighbour_count`, `cell_info_age_ms`, `battery_pct`, `charging`, `screen_on` | Some public, some stay on the server (phone, OS, app version, SIM); see table |
+| App info and performance > Other app performance data | Yes | Yes | `rsrp`, `rsrq`, `rssi`, `sinr`, `cqi`, `timing_advance`, `nr_ss_*`, `latency_ms`, `probe_*`, `conn_reused`, `connect_ms`, `colo`, `asn_group`, `down_*`, `up_*`, `test_err`, `t_offset_s`, `sample_count`, `duration_s`, `test_bytes_down`, `test_bytes_up`, `budget_profile` | Public, except `budget_profile`, which stays on the server |
 
 Types not declared (no field maps to them): Personal info (name, email, user IDs, address, phone number and the rest), Financial info, Health and fitness, Messages, Photos and videos, Audio, Files and docs, Calendar, Contacts, App activity, Web browsing, Device or other IDs, Crash logs.
 
@@ -47,16 +47,16 @@ Taken from the `purpose` text of the fields in each type.
 | Store type | Field | Schemas | Platforms | Consent line | Destination | Public |
 |---|---|---|---|---|---|---|
 | App info and performance: Diagnostics | `platform` | ride | android,ios | ride.device | public | yes |
-| App info and performance: Diagnostics | `app_version` | ride | android,ios | ride.device | aggregate_only | aggregate |
-| App info and performance: Diagnostics | `os_version` | ride | android,ios | ride.device | aggregate_only | aggregate |
-| App info and performance: Diagnostics | `device_maker` | ride | android,ios | ride.device | aggregate_only | aggregate |
-| App info and performance: Diagnostics | `device_model` | ride | android,ios | ride.device | aggregate_only | aggregate |
-| App info and performance: Diagnostics | `operator_mccmnc` | ride | android,ios | ride.operator | public_as | as network_group beside a ride; brand in summary tables |
-| App info and performance: Diagnostics | `operator_name` | ride | android,ios | ride.operator | aggregate_only | aggregate |
-| App info and performance: Diagnostics | `operator_source` | ride | android,ios | ride.operator | aggregate_only | aggregate |
-| App info and performance: Diagnostics | `sim_mccmnc` | ride | android | ride.operator | aggregate_only | aggregate |
-| App info and performance: Diagnostics | `roaming` | ride | android | ride.operator | aggregate_only | aggregate |
-| App info and performance: Diagnostics | `multi_sim` | ride | android | ride.operator | aggregate_only | aggregate |
+| App info and performance: Diagnostics | `app_version` | ride | android,ios | ride.device | server | no |
+| App info and performance: Diagnostics | `os_version` | ride | android,ios | ride.device | server | no |
+| App info and performance: Diagnostics | `device_maker` | ride | android,ios | ride.device | server | no |
+| App info and performance: Diagnostics | `device_model` | ride | android,ios | ride.device | server | no |
+| App info and performance: Diagnostics | `operator_mccmnc` | ride | android,ios | ride.operator | public_as | as network_group beside a ride |
+| App info and performance: Diagnostics | `operator_name` | ride | android,ios | ride.operator | server | no |
+| App info and performance: Diagnostics | `operator_source` | ride | android,ios | ride.operator | server | no |
+| App info and performance: Diagnostics | `sim_mccmnc` | ride | android | ride.operator | server | no |
+| App info and performance: Diagnostics | `roaming` | ride | android | ride.operator | server | no |
+| App info and performance: Diagnostics | `multi_sim` | ride | android | ride.operator | server | no |
 | App info and performance: Diagnostics | `started_hour` | ride | android,ios | ride.start_hour | public_as | as period and day_part |
 | App info and performance: Diagnostics | `rat` | sample | android,ios | tick.network | public | yes |
 | App info and performance: Diagnostics | `in_service` | sample | android,ios | tick.network | public | yes |
@@ -73,7 +73,7 @@ Taken from the `purpose` text of the fields in each type.
 | App info and performance: Diagnostics | `charging` | sample | android,ios | tick.battery | public | yes |
 | App info and performance: Diagnostics | `screen_on` | sample | android,ios | tick.battery | public | yes |
 | App info and performance: Other app performance data | `sample_count` | finish,ride | android,ios | ride.length | public | yes |
-| App info and performance: Other app performance data | `budget_profile` | ride | android,ios | ride.budget | aggregate_only | aggregate |
+| App info and performance: Other app performance data | `budget_profile` | ride | android,ios | ride.budget | server | no |
 | App info and performance: Other app performance data | `duration_s` | ride | android,ios | ride.length | public | yes |
 | App info and performance: Other app performance data | `test_bytes_down` | ride | android,ios | ride.budget | public | yes |
 | App info and performance: Other app performance data | `test_bytes_up` | ride | android,ios | ride.budget | public | yes |
@@ -118,8 +118,8 @@ Taken from the `purpose` text of the fields in each type.
 | none (not declared) | `chunk_count` | finish | android,ios | upload.structure | transport_only | no |
 | none (not declared) | `schema_version` | ride | android,ios | ride.technical | public | yes |
 | none (not declared) | `geom_version` | ride | android,ios | ride.technical | public | yes |
-| none (not declared) | `filter_version` | ride | android,ios | ride.technical | aggregate_only | aggregate |
-| none (not declared) | `consent_version` | ride | android,ios | ride.technical | aggregate_only | aggregate |
+| none (not declared) | `filter_version` | ride | android,ios | ride.technical | server | no |
+| none (not declared) | `consent_version` | ride | android,ios | ride.technical | server | no |
 | none (not declared) | `attestation` | ride | android,ios | ride.attestation | transport_only | no |
 | none (not declared) | `attestation.kind` | ride | android,ios | ride.attestation | server | as trust level |
 | none (not declared) | `attestation.token` | ride | android,ios | ride.attestation | transport_only | as trust level |

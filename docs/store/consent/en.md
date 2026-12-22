@@ -41,7 +41,7 @@ The server sees when uploads arrive. Stops can be matched to the timetable. Supa
 
 ## Who gets it
 
-Everyone: CC BY 4.0 open data, released weekly, a week or more after upload. A ride shows route, stations, week, part of day, network group, platform. Phone, OS, app and SIM operator appear only in summary tables. Stored outside Israel: Supabase (Frankfurt), Cloudflare, GitHub.
+Everyone: CC BY 4.0 open data, released weekly, a week or more after upload. A ride shows route, stations, week, part of day, network group, platform. Phone, OS, app and SIM operator are not published. Stored outside Israel: Supabase (Frankfurt), Cloudflare, GitHub.
 
 ## Your rights
 

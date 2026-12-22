@@ -9,8 +9,7 @@ Choices where the format is silent (docs/reports/W24.md):
   end carries the line and km of the last sample at or before it. no_data events stay
   private (the samples show the data state). Events carry no from or to values.
 - Rows are sorted by their key columns; periods are listed "all", months, then weeks.
-- field_stats.json is an addition to v1 (schema field_stats.schema.json, index entry
-  files.field_stats).
+- No file with counts or medians by phone, version or SIM (decision 29).
 """
 
 from __future__ import annotations
@@ -34,8 +33,6 @@ SEGMENT_COLUMNS = ["segment_id", "network_group", "rat_class", "platform", "ride
     f"{m}_{s}" for m in SEGMENT_METRICS for s in ("n", "p50", "p10", "p90")]
 ROUTE_COLUMNS = ["route_id", "period", "network_group", "platform", "trust", "rides"] + [
     f"{m}_{s}" for m in ROUTE_METRICS for s in ("n", "p50")]
-FIELD_COLUMNS = ["field", "value", "rides", "latency_ms_p50", "down_kbps_p50", "up_kbps_p50",
-                 "rsrp_p50", "sinr_p50"]
 RECORD_KEYS = ("ride_id", "route_id", "line_ids", "from_station", "to_station", "period",
                "day_part", "network_group", "platform", "trust", "schema_version",
                "geom_version", "duration_s", "sample_count", "test_bytes_down", "test_bytes_up")
@@ -166,13 +163,6 @@ def route_stats(rows: list[dict], geom_version: str) -> dict:
     return {**META, "geom_version": geom_version, "columns": ROUTE_COLUMNS, "rows": out_rows}
 
 
-def field_stats(rows: list[dict]) -> dict:
-    out_rows = sorted(([r["field"], r["value"], int(r["ride_count"]), num(r["latency_med"]),
-                        num(r["down_kbps_med"]), num(r["up_kbps_med"]), num(r["rsrp_med"]),
-                        num(r["sinr_med"])] for r in rows), key=lambda x: (x[0], x[1]))
-    return {**META, "columns": FIELD_COLUMNS, "rows": out_rows}
-
-
 def periods_of(segment_rows: list[dict], route_rows: list[dict]) -> list[str]:
     ps = {"all"} | {r["period"] for r in segment_rows} | {r["period"] for r in route_rows}
     return sorted(ps, key=period_sort_key)
@@ -188,8 +178,7 @@ def index(release: dict, geom_version: str, periods: list[str]) -> dict:
             "files": {"geometry": f"geometry/{geom_version}/",
                       "segment_stats": "segment_stats/{period}/{trust}.json",
                       "route_stats": "route_stats.json", "rides_index": "rides/index.json",
-                      "ride": "rides/{ride_id}.json", "tombstones": "tombstones.json",
-                      "field_stats": "field_stats.json"}}
+                      "ride": "rides/{ride_id}.json", "tombstones": "tombstones.json"}}
 
 
 def geometry_files(geom_version: str) -> dict:

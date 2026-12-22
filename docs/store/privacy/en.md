@@ -58,9 +58,9 @@ Before upload the app shows a summary: rides found, kept distance, stations, and
 
 ## What is published
 
-Rides are released in weekly batches, one week or more after upload. A published ride shows: ride ID, route and station pair, week (or month, for a rare station pair), part of the day, network group, platform, trust level, schema and rail map versions, duration, sample count and test data used. Its samples show position on the track (line, kilometre and segment), speed, network, signal, cell and test values and battery state, as listed above.
+Rides are released in weekly batches, one week or more after upload. A published ride shows: ride ID, route and station pair, week (or, for a rare station pair, the month it was uploaded), part of the day, network group, platform, trust level, schema and rail map versions, duration, sample count and test data used. Its samples show position on the track (line, kilometre and segment), speed, network, signal, cell and test values and battery state, as listed above.
 
-Phone maker and model, OS version, app version, the SIM operator, roaming, second SIM, budget and filter version are not shown beside a ride. They appear only in summary tables of one field at a time, and only when enough rides from enough station pairs and releases support the value. Counts are rounded down. Rare values fold into "other".
+Phone maker and model, OS version, app version, the SIM operator, roaming, second SIM, budget and filter version are not published, neither beside a ride nor in summary tables. One exception follows from how we repair mistakes: if we withdraw a faulty filter version, its rides leave the public files together, which shows that they used it.
 
 ## What stays linkable
 

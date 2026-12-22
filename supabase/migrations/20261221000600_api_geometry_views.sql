@@ -2,7 +2,7 @@
 --
 -- The views run with their owner's rights (security_invoker off), so the role exporter
 -- reads them without any privilege on schema app. The ride views (rides_public,
--- ride_segments_public, samples_public, segment_stats_public, field_stats_public,
+-- ride_segments_public, samples_public, segment_stats_public,
 -- deletions_public) are W24's, built with the section 4 public rules and their tests.
 -- Geometry is ODbL: "© OpenStreetMap contributors".
 

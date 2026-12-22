@@ -40,10 +40,14 @@ declare
   pc jsonb := (select c.value from app.config c where c.key = 'publication');
   allowed int[] := (select array_agg(x::int) from app.config c,
                     jsonb_array_elements_text(c.value) x where c.key = 'publish_filter_versions');
+  min_batch int := (pc->>'min_batch_rides')::int;
+  small_pair int := (pc->>'small_pair_rides')::int;
   n int;
   batch text := app.week_label(today - 14);
 begin
-  if pc is null or allowed is null then
+  -- A comparison with a null threshold is not true, so a missing or misspelt key would
+  -- switch its rule off (W24 review, finding 3). Stop instead.
+  if allowed is null or coalesce(min_batch, 0) < 1 or coalesce(small_pair, 0) < 1 then
     raise exception 'weekly_release: publication config missing';
   end if;
   -- One run at a time, and no ingest call changes a due ride while it runs: the RPCs
@@ -63,7 +67,7 @@ begin
   alter table pg_temp.w24_due add column rule text, add column period text;
   update pg_temp.w24_due d set rule = coalesce(d.period_rule,
     case when (select count(*) from pg_temp.w24_due e where e.period_rule is null
-               and e.batch_week = d.batch_week and e.pair = d.pair) < (pc->>'small_pair_rides')::int
+               and e.batch_week = d.batch_week and e.pair = d.pair) < small_pair
          then 'month' else 'week' end);
   update pg_temp.w24_due d set period = case
     when d.rule = 'week' then app.week_label(app.started_local(d.started_hour)::date)
@@ -71,7 +75,7 @@ begin
       then app.month_label(app.batch_month(d.received_date)) end;
 
   select count(*) into n from pg_temp.w24_due d where d.period is not null;
-  if n < (pc->>'min_batch_rides')::int then
+  if n < min_batch then
     drop table pg_temp.w24_due;
     return jsonb_build_object('released', 0);
   end if;

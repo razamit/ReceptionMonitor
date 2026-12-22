@@ -1,6 +1,6 @@
--- ReceptionMonitor W24: segment_stats, route_stats and field_stats, rebuilt by the weekly
--- job right after app.weekly_release() (plan section 2 "Statistics", section 4
--- thresholds, tickets 0015 and 0019). Granted to nobody.
+-- ReceptionMonitor W24: segment_stats and route_stats, rebuilt by the weekly job right
+-- after app.weekly_release() (plan section 2 "Statistics", tickets 0015 and 0019).
+-- Granted to nobody.
 --
 -- Visible rides: status published and filter version in publish_filter_versions. One
 -- ride counts once per segment and radio class. A ride counts in its own period (ISO
@@ -18,13 +18,11 @@
 -- counts the rides that measured it (ticket 0019); p10, p50, p90 are percentile_cont over
 -- those rides.
 --
--- field_stats follows the model (publication.field_stats): a value is named with at
--- least field_value_min_rides rides from field_value_min_pairs station pairs in
--- field_value_min_batches publish batches; an unnamed device model folds into
--- '<maker> (other models)', named by the same rule; the rest is 'other'. Counts round
--- down to count_round_to and zero rows go. Medians (plan re-check item 6) are coarse:
--- latency to 10 ms, throughput to 2 significant digits, signal and SINR to 2 dB, and
--- only for a row with at least field_value_min_rides rides before rounding.
+-- Every value here is computed from fields that stand in the public ride files, so a
+-- change between two weekly copies says nothing that the ride files do not say. There
+-- are no statistics by phone, version or SIM (decision 29). A new input that is not in
+-- the ride file breaks that: tools/export/tests/checks.py recomputes both tables from
+-- the public files alone.
 
 create function app.visible_ride_periods() returns table (ride_id uuid, period text)
 language sql stable set search_path = ''
@@ -40,28 +38,20 @@ as $$
   from v where v.period_rule = 'week'
 $$;
 
-create function app.coarse(p_value double precision, p_kind text) returns real
-language sql immutable set search_path = ''
-as $$
-  select case
-    when p_value is null then null
-    when p_kind = 'ms' then (round(p_value / 10) * 10)::real
-    when p_kind = 'db' then (round(p_value / 2) * 2)::real
-    when p_value <= 0 then 0::real
-    else round(p_value::numeric, 1 - floor(log(p_value::numeric))::int)::real end
-$$;
-
 create function app.refresh_public_stats() returns jsonb
 language plpgsql set search_path = ''
 as $$
 declare
   gv text := (select c.value #>> '{}' from app.config c where c.key = 'current_geom_version');
-  pc jsonb := (select c.value from app.config c where c.key = 'publication');
-  n_seg int; n_route int; n_field int;
+  n_seg int; n_route int;
 begin
+  -- A missing key must not read as "no rides" (W24 review, finding 3).
+  if gv is null or not exists (select 1 from app.config c where c.key = 'publish_filter_versions'
+                                and jsonb_typeof(c.value) = 'array') then
+    raise exception 'refresh_public_stats: config missing';
+  end if;
   delete from app.segment_stats;
   delete from app.route_stats;
-  delete from app.field_stats;
 
   -- one row per ride, segment, radio class, period, platform and trust level
   create temp table pg_temp.w24_rs on commit drop as
@@ -111,68 +101,7 @@ begin
   group by r.route_id, p.period, r.network_group, pl.platform, t.trust_level, m.metric;
   get diagnostics n_route = row_count;
 
-  insert into app.field_stats (field, value, kind, ride_count, latency_med, down_kbps_med,
-    up_kbps_med, rsrp_med, sinr_med)
-  with v as (
-    select r.*, s.latency_med, s.down_kbps_med, s.up_kbps_med, s.rsrp_med, s.sinr_med,
-           least(r.from_station, r.to_station) || '|' || greatest(r.from_station, r.to_station) as pair,
-           (select coalesce(o.brand, o.operator) from app.operators o where o.mccmnc = r.operator_mccmnc) as op_brand,
-           (select coalesce(o.brand, o.operator) from app.operators o where o.mccmnc = r.sim_mccmnc) as sim_brand
-    from app.rides r left join app.ride_summaries s on s.ride_id = r.ride_id
-    where r.ride_id in (select p.ride_id from app.visible_ride_periods() p)),
-  vals as (
-    select v.*, f.field, f.value from v
-    cross join lateral (values
-      ('device_maker', v.device_maker), ('device_model', v.device_model),
-      ('os_version', v.platform || ' ' || v.os_version),
-      ('app_version', v.platform || ' ' || v.app_version),
-      ('operator_brand', coalesce(v.op_brand, 'other')),
-      ('sim_operator', case when v.platform = 'android' then coalesce(v.sim_brand, 'other') end),
-      ('roaming', case when v.platform = 'android' then v.roaming::text end),
-      ('multi_sim', case when v.platform = 'android' then v.multi_sim::text end),
-      ('budget_profile', v.budget_profile), ('filter_version', v.filter_version::text),
-      ('day_type', case extract(isodow from app.started_local(v.started_hour))
-                     when 5 then 'friday' when 6 then 'saturday' else 'weekday' end)) f(field, value)
-    where f.value is not null),
-  named1 as (
-    select field, value from vals group by field, value
-    having count(*) >= (pc->>'field_value_min_rides')::int
-       and count(distinct pair) >= (pc->>'field_value_min_pairs')::int
-       and count(distinct publish_batch) >= (pc->>'field_value_min_batches')::int),
-  step1 as (
-    select vals.*, (n.value is not null) as is_named,
-           case when n.value is null and vals.field = 'device_model'
-                then vals.device_maker || ' (other models)' end as fold
-    from vals left join named1 n on n.field = vals.field and n.value = vals.value),
-  named2 as (
-    select fold from step1 where fold is not null group by fold
-    having count(*) >= (pc->>'field_value_min_rides')::int
-       and count(distinct pair) >= (pc->>'field_value_min_pairs')::int
-       and count(distinct publish_batch) >= (pc->>'field_value_min_batches')::int),
-  final as (
-    select s.*, case when s.is_named then s.value
-                     when n2.fold is not null then s.fold else 'other' end as out_value,
-                case when s.is_named and s.value <> 'other' then 'named'
-                     when not s.is_named and n2.fold is not null then 'fold' else 'other' end as out_kind
-    from step1 s left join named2 n2 on n2.fold = s.fold),
-  grouped as (
-    select field, out_value, min(out_kind) as out_kind, count(*) as n,
-           percentile_cont(0.5) within group (order by latency_med) as lat,
-           percentile_cont(0.5) within group (order by down_kbps_med) as down,
-           percentile_cont(0.5) within group (order by up_kbps_med) as up,
-           percentile_cont(0.5) within group (order by rsrp_med) as rsrp,
-           percentile_cont(0.5) within group (order by sinr_med) as sinr
-    from final group by field, out_value)
-  select field, out_value, case when out_value = 'other' then 'other' else out_kind end,
-         n / (pc->>'count_round_to')::int * (pc->>'count_round_to')::int,
-         case when ok then app.coarse(lat, 'ms') end, case when ok then app.coarse(down, 'kbps') end,
-         case when ok then app.coarse(up, 'kbps') end, case when ok then app.coarse(rsrp, 'db') end,
-         case when ok then app.coarse(sinr, 'db') end
-  from grouped, lateral (select n >= (pc->>'field_value_min_rides')::int as ok) k
-  where n / (pc->>'count_round_to')::int > 0;
-  get diagnostics n_field = row_count;
-
   drop table pg_temp.w24_rs;
-  return jsonb_build_object('segment_stats', n_seg, 'route_stats', n_route, 'field_stats', n_field);
+  return jsonb_build_object('segment_stats', n_seg, 'route_stats', n_route);
 end;
 $$;

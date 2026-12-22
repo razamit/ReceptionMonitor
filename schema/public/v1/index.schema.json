@@ -99,10 +99,6 @@
         },
         "tombstones": {
           "$ref": "urn:receptionmonitor:public:v1:common#/$defs/relpath"
-        },
-        "field_stats": {
-          "$ref": "urn:receptionmonitor:public:v1:common#/$defs/relpath",
-          "description": "Optional (added by W24): field_stats.json, ride counts per header field value."
         }
       },
       "required": [

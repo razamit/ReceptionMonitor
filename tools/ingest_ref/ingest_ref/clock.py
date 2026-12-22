@@ -93,8 +93,3 @@ def day_part(local_hour: int) -> str:
     if 15 <= local_hour <= 19:
         return "15-20"
     return "20-05"
-
-
-def day_type(d: dt.date) -> str:
-    wd = d.isoweekday()  # Monday 1 .. Sunday 7
-    return "friday" if wd == 5 else ("saturday" if wd == 6 else "weekday")

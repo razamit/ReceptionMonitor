@@ -24,16 +24,16 @@ from ingest_ref.config import with_values
 from ingest_ref.model import Model
 from rpcdb import RpcDb, diff
 
-W24_TABLES = ("app.ride_objects", "app.releases", "app.segment_stats", "app.route_stats",
-              "app.field_stats")
+W24_TABLES = ("app.ride_objects", "app.releases", "app.segment_stats", "app.route_stats")
 
 
 def attested(ride_id: str) -> bool:
     return int(ride_id[:2], 16) % 2 == 0
 
 
-class Stopped(Exception):
-    """A run killed in the middle of its file work."""
+class Stopped(BaseException):
+    """A run killed in the middle of its file work. Not an Exception, so no handler of the
+    jobs keeps the run alive, as with a real kill."""
 
 
 class Faults:

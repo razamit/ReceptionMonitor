@@ -4,7 +4,6 @@
   "destinations": {
     "public": "in the public ride files and dumps after release",
     "public_as": "published only in the transformed form named in public",
-    "aggregate_only": "only in field_stats summary tables, never beside a ride",
     "server": "stored on our server, never published",
     "server_hashed": "stored on our server only as a SHA-256 hash",
     "transport_only": "used to handle the call; not stored as such"
@@ -280,8 +279,8 @@
       ],
       "consent_line": "ride.device",
       "purpose": "Finds rides recorded by a faulty app version.",
-      "destination": "aggregate_only",
-      "public": "aggregate",
+      "destination": "server",
+      "public": "no",
       "play_data_type": "App info and performance: Diagnostics",
       "apple_data_type": "Diagnostics: Other Diagnostic Data"
     },
@@ -296,8 +295,8 @@
       ],
       "consent_line": "ride.device",
       "purpose": "OS major version, to explain differences in radio values.",
-      "destination": "aggregate_only",
-      "public": "aggregate",
+      "destination": "server",
+      "public": "no",
       "play_data_type": "App info and performance: Diagnostics",
       "apple_data_type": "Diagnostics: Other Diagnostic Data"
     },
@@ -312,8 +311,8 @@
       ],
       "consent_line": "ride.technical",
       "purpose": "Privacy filter version; a bad version can be pulled from publication.",
-      "destination": "aggregate_only",
-      "public": "aggregate",
+      "destination": "server",
+      "public": "no",
       "play_data_type": "none",
       "apple_data_type": "none",
       "none_reason": "not user data: a technical value about the upload or the app"
@@ -329,8 +328,8 @@
       ],
       "consent_line": "ride.budget",
       "purpose": "Light or detailed test budget, which changes test sizes.",
-      "destination": "aggregate_only",
-      "public": "aggregate",
+      "destination": "server",
+      "public": "no",
       "play_data_type": "App info and performance: Other app performance data",
       "apple_data_type": "Diagnostics: Performance Data"
     },
@@ -345,8 +344,8 @@
       ],
       "consent_line": "ride.technical",
       "purpose": "Which consent text the rider agreed to.",
-      "destination": "aggregate_only",
-      "public": "aggregate",
+      "destination": "server",
+      "public": "no",
       "play_data_type": "none",
       "apple_data_type": "none",
       "none_reason": "not user data: a technical value about the upload or the app"
@@ -361,9 +360,9 @@
         "ios"
       ],
       "consent_line": "ride.device",
-      "purpose": "Phones differ in reception; compared in summary tables.",
-      "destination": "aggregate_only",
-      "public": "aggregate",
+      "purpose": "Phones differ in reception; explains differences between rides.",
+      "destination": "server",
+      "public": "no",
       "play_data_type": "App info and performance: Diagnostics",
       "apple_data_type": "Diagnostics: Other Diagnostic Data"
     },
@@ -377,9 +376,9 @@
         "ios"
       ],
       "consent_line": "ride.device",
-      "purpose": "Phones differ in reception; compared in summary tables.",
-      "destination": "aggregate_only",
-      "public": "aggregate",
+      "purpose": "Phones differ in reception; explains differences between rides.",
+      "destination": "server",
+      "public": "no",
       "play_data_type": "App info and performance: Diagnostics",
       "apple_data_type": "Diagnostics: Other Diagnostic Data"
     },
@@ -395,7 +394,7 @@
       "consent_line": "ride.operator",
       "purpose": "The network the phone used, the core of the per-operator comparison.",
       "destination": "public_as",
-      "public": "as network_group beside a ride; brand in summary tables",
+      "public": "as network_group beside a ride",
       "play_data_type": "App info and performance: Diagnostics",
       "apple_data_type": "Diagnostics: Other Diagnostic Data"
     },
@@ -410,8 +409,8 @@
       ],
       "consent_line": "ride.operator",
       "purpose": "Operator name as the phone shows it, to check the code.",
-      "destination": "aggregate_only",
-      "public": "aggregate",
+      "destination": "server",
+      "public": "no",
       "play_data_type": "App info and performance: Diagnostics",
       "apple_data_type": "Diagnostics: Other Diagnostic Data"
     },
@@ -426,8 +425,8 @@
       ],
       "consent_line": "ride.operator",
       "purpose": "Whether the operator came from the phone or from the rider's pick.",
-      "destination": "aggregate_only",
-      "public": "aggregate",
+      "destination": "server",
+      "public": "no",
       "play_data_type": "App info and performance: Diagnostics",
       "apple_data_type": "Diagnostics: Other Diagnostic Data"
     },
@@ -441,8 +440,8 @@
       ],
       "consent_line": "ride.operator",
       "purpose": "Shows virtual operators that ride on another network.",
-      "destination": "aggregate_only",
-      "public": "aggregate",
+      "destination": "server",
+      "public": "no",
       "play_data_type": "App info and performance: Diagnostics",
       "apple_data_type": "none",
       "none_reason": "Android only; the iPhone app never sends it"
@@ -457,8 +456,8 @@
       ],
       "consent_line": "ride.operator",
       "purpose": "Roaming phones use other routes and are compared apart.",
-      "destination": "aggregate_only",
-      "public": "aggregate",
+      "destination": "server",
+      "public": "no",
       "play_data_type": "App info and performance: Diagnostics",
       "apple_data_type": "none",
       "none_reason": "Android only; the iPhone app never sends it"
@@ -473,8 +472,8 @@
       ],
       "consent_line": "ride.operator",
       "purpose": "A phone with two active SIMs can attribute the cell to the wrong one.",
-      "destination": "aggregate_only",
-      "public": "aggregate",
+      "destination": "server",
+      "public": "no",
       "play_data_type": "App info and performance: Diagnostics",
       "apple_data_type": "none",
       "none_reason": "Android only; the iPhone app never sends it"

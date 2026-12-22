@@ -27,7 +27,7 @@ def schema_of(key: str):
         return "ride"
     if key.startswith("segment_stats/"):
         return "segment_stats"
-    if key in ("route_stats.json", "tombstones.json", "field_stats.json"):
+    if key in ("route_stats.json", "tombstones.json"):
         return key.split(".")[0]
     return None
 

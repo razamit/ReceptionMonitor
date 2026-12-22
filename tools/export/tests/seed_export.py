@@ -58,8 +58,7 @@ def main():
         print("periods", len(index["periods"]), "rides", len(rides), "tombstones",
               len(rp.public_json("tombstones.json")["ride_ids"]), "routes",
               sorted({r["route_id"] for r in rides if r["route_id"]}), "without a route",
-              sum(r["route_id"] is None for r in rides), "field rows", len(rp.public_json("field_stats.json")["rows"]),
-              "MB", round(sum(len(v) for v in rp.tree().values()) / 1e6, 1))
+              sum(r["route_id"] is None for r in rides), "MB", round(sum(len(v) for v in rp.tree().values()) / 1e6, 1))
     finally:
         rp.close()
 

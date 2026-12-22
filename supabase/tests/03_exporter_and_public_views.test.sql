@@ -8,8 +8,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(22);
 
--- Columns that must never appear in a public view. Device and build fields reach the
--- public only through field_stats tables, which W24 builds with other column names.
+-- Columns that must never appear in a public view. Device and build fields are
+-- not published in any form (decision 29).
 select is_empty($$
   select c.relname, a.attname
   from pg_class c join pg_attribute a on a.attrelid = c.oid
@@ -25,7 +25,7 @@ select set_eq($$ select c.relname::text from pg_class c where c.relnamespace = '
   array['geom_versions_public', 'lines_public', 'tunnels_public', 'segments_public',
         'stations_public', 'station_lines_public', 'routes_public', 'route_parts_public',
         'rides_public', 'samples_public', 'ride_events_public', 'segment_stats_public',
-        'route_stats_public', 'field_stats_public', 'deletions_public', 'releases_public'],
+        'route_stats_public', 'deletions_public', 'releases_public'],
   'api holds the W05 geometry views and the W24 ride and statistics views');
 
 -- The exact output of every api view: name, column and type. A new or renamed column
@@ -93,14 +93,6 @@ insert into public_columns values
 -- W24 (reviewed: the public ride record of plan section 4, the public sample fields of
 -- section 2 without lat, lon and cell_id, events without values, the statistics)
 ('deletions_public', 'ride_id', 'uuid'),
-('field_stats_public', 'field', 'text'),
-('field_stats_public', 'value', 'text'),
-('field_stats_public', 'ride_count', 'integer'),
-('field_stats_public', 'latency_med', 'real'),
-('field_stats_public', 'down_kbps_med', 'real'),
-('field_stats_public', 'up_kbps_med', 'real'),
-('field_stats_public', 'rsrp_med', 'real'),
-('field_stats_public', 'sinr_med', 'real'),
 ('releases_public', 'batch', 'text'),
 ('releases_public', 'released_on', 'date'),
 ('ride_events_public', 'ride_id', 'uuid'),
@@ -237,7 +229,7 @@ select is_empty($$
   select distinct view, rel from view_reads
   where view not in (select view from public_columns where view in ('rides_public',
           'samples_public', 'ride_events_public', 'segment_stats_public', 'route_stats_public',
-          'field_stats_public', 'deletions_public', 'releases_public'))
+          'deletions_public', 'releases_public'))
     and rel not in ('app.geom_versions', 'app.lines', 'app.track', 'app.tunnels',
                     'app.segments', 'app.stations', 'app.station_lines', 'app.routes',
                     'app.route_parts')
@@ -246,13 +238,11 @@ $$, 'the geometry views read only the geometry tables');
 -- W24 ride and statistics views: every base column each one reads, select list and
 -- filters alike, pinned and reviewed (ticket 0015). Filters read: rides.status,
 -- staged_on and filter_version, config key and value (publish_filter_versions),
--- deletions.was_published, field_stats.ride_count. Never secret_hash, received_date,
+-- deletions.was_published. Never secret_hash, received_date,
 -- started_hour, device or build fields, lat, lon, cell IDs or event values.
 create temp table ride_view_reads (view text, rel text, col text) on commit drop;
 insert into ride_view_reads
 select 'deletions_public', 'app.deletions', unnest(array['ride_id', 'was_published'])
-union all select 'field_stats_public', 'app.field_stats', unnest(array['field', 'value', 'ride_count',
-  'latency_med', 'down_kbps_med', 'up_kbps_med', 'rsrp_med', 'sinr_med'])
 union all select 'releases_public', 'app.releases', unnest(array['batch', 'released_on'])
 union all select 'ride_events_public', 'app.ride_events', unnest(array['ride_id', 'idx', 'kind',
   't_offset_s', 'duration_s', 'line_id', 'track_km', 'segment_id'])

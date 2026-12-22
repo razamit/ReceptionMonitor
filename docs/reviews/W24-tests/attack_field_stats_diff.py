@@ -27,6 +27,8 @@ from replay import Replay
 
 
 def field_rows(tree):
+    if "field_stats.json" not in tree:  # not published since decision 29
+        return {}
     doc = json.loads(tree["field_stats.json"])
     return {(r[0], r[1]): r[2] for r in doc["rows"]}
 
