@@ -10,10 +10,13 @@ interface QueueStore {
     suspend fun ride(order: Long): QueuedRide?
     /** Adds a ride with its bodies and returns its [QueuedRide.order]. */
     suspend fun insert(ride: QueuedRide, bodies: RideBodies?): Long
+    /**
+     * Stores the state of a ride. When its status is final, its chunk and finish bodies go
+     * in the same write, so no kill or full disk leaves positions of an ended ride behind;
+     * the delete body stays for a later delete.
+     */
     suspend fun update(ride: QueuedRide)
     suspend fun bodies(order: Long): RideBodies?
-    /** Drops the chunk and finish bodies; the delete body stays for a later delete. */
-    suspend fun dropUploadBodies(order: Long)
     /** Next value for [QueuedRide.deleteOrder]. */
     suspend fun nextDeleteOrder(): Long
     /** Recordings already turned into queue entries (or refused), so they are prepared once. */
@@ -42,12 +45,10 @@ class InMemoryQueueStore : QueueStore {
         synchronized(lock) {
             check(rides.containsKey(ride.order)) { "unknown ride ${ride.order}" }
             rides[ride.order] = ride
+            if (ride.status.final) bodies[ride.order]?.let { bodies[ride.order] = RideBodies(emptyList(), ByteArray(0), it.delete) }
         }
     }
     override suspend fun bodies(order: Long) = synchronized(lock) { bodies[order] }
-    override suspend fun dropUploadBodies(order: Long) {
-        synchronized(lock) { bodies[order]?.let { bodies[order] = RideBodies(emptyList(), ByteArray(0), it.delete) } }
-    }
     override suspend fun nextDeleteOrder() = synchronized(lock) { nextDelete++ }
     override suspend fun preparedRecordings() = synchronized(lock) { prepared.toSet() }
     override suspend fun markPrepared(recordingId: String) { synchronized(lock) { prepared += recordingId } }

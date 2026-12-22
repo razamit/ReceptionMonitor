@@ -5,6 +5,7 @@ import com.rzailabs.receptionmonitor.model.ResponseStatus
 import com.rzailabs.receptionmonitor.upload.UploadParams
 import com.rzailabs.receptionmonitor.upload.chunk.PreparedRide
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -28,10 +29,12 @@ import kotlinx.serialization.json.jsonPrimitive
  * - Give up (`rejected`, reason `expired`): older than 30 days since queued, or 14 days
  *   once it met a 5xx other than 503. A ride given up after a chunk was handed over owes
  *   a delete call.
- * - A user delete marks the ride deleted at once and cancels its request in flight. A
- *   delete call is owed when a chunk was ever handed over. Its answer decides: 200, 404
- *   and 410 end it; 426 waits for an update; 429, 5xx and no answer retry and are never
- *   given up; any other code gives `delete_failed`.
+ * - A user delete marks the ride deleted at once and cancels its request in flight; no
+ *   chunk or finish of the ride starts after that. A delete call is owed when a chunk was
+ *   ever handed over. Its answer decides: 200, 404 and 410 end it; 426 waits for an
+ *   update; 429, 5xx and no answer retry and are never given up; any other code gives
+ *   `delete_failed`.
+ * - [withdraw] is not in the model: it does the same to every ride not yet final.
  *
  * The queue object holds no state of its own beyond the request in flight: a new object
  * on the same [QueueStore] is the app started again.
@@ -43,7 +46,17 @@ class UploadQueue(
     private val params: UploadParams,
 ) {
     private val lock = Mutex()
-    @Volatile private var inFlight: Pair<Long, Deferred<TransportResult>>? = null
+
+    /** The request picked last, from the moment it is picked until its answer is in. */
+    @Volatile private var inFlight: InFlight? = null
+
+    private class InFlight(val order: Long, val call: IngestCall, val job: Deferred<TransportResult>)
+
+    /** A request to send, chosen under [lock]. */
+    private class Pick(val call: IngestCall, val seq: Int?, val body: ByteArray)
+
+    /** [result] is null when a delete cancelled the request. */
+    private class Exchange(val call: IngestCall, val seq: Int?, val result: TransportResult?)
 
     // ---- rider actions -----------------------------------------------------------------
 
@@ -68,17 +81,28 @@ class UploadQueue(
         store.insert(ride, null)
     }
 
-    suspend fun userDelete(order: Long) {
-        lock.withLock {
-            val r = store.ride(order) ?: return
-            if (r.status == RideStatus.DELETED || r.status == RideStatus.DELETE_FAILED) return
-            var n = r.copy(status = RideStatus.DELETED, reason = REASON_USER, waitingUpdate = false)
-            if (n.attempted && !n.deletePending) n = owe(n)
-            store.update(n)
-            store.dropUploadBodies(order)
-        }
-        // Outside the lock: the run waiting on this request takes the lock to handle it.
-        inFlight?.takeIf { it.first == order }?.second?.cancel()
+    /** Throws when the delete could not be stored; the ride is then unchanged. */
+    suspend fun userDelete(order: Long) = lock.withLock {
+        val r = store.ride(order) ?: return@withLock
+        if (r.status == RideStatus.DELETED || r.status == RideStatus.DELETE_FAILED) return@withLock
+        delete(r, REASON_USER)
+    }
+
+    /**
+     * The rider withdrew consent (decision 28): every ride that is not fully uploaded is
+     * dropped, and one that was partly sent owes a delete call. Uploaded rides stay until
+     * the rider deletes them. Safe to call again after a failure halfway.
+     */
+    suspend fun withdraw() = lock.withLock {
+        for (r in store.rides()) if (!r.status.final) delete(r, REASON_WITHDRAWN)
+    }
+
+    /** Called with [lock] held. Stores the end of the ride, then cancels its request in flight. */
+    private suspend fun delete(r: QueuedRide, reason: String) {
+        var n = r.copy(status = RideStatus.DELETED, reason = reason, waitingUpdate = false)
+        if (n.attempted && !n.deletePending) n = owe(n)
+        store.update(n)
+        inFlight?.takeIf { it.order == r.order && it.call != IngestCall.DELETE }?.job?.cancel()
     }
 
     suspend fun appUpdate() = lock.withLock {
@@ -101,10 +125,7 @@ class UploadQueue(
      */
     suspend fun run(uploads: Boolean = true, mayUpload: () -> Boolean = { true }): Long? {
         val deletes = lock.withLock { store.rides().filter { it.deletePending }.sortedBy { it.deleteOrder } }
-        for (d in deletes) {
-            val r = store.ride(d.order) ?: continue
-            if (r.deletePending && !r.waitingUpdate && (r.deleteNextAt ?: 0) <= clock.nowS()) sendDelete(r)
-        }
+        for (d in deletes) sendDelete(d.order)
         if (!uploads) return nextDue(uploads)
         for (order in store.rides().map { it.order }) {
             if (!mayUpload()) return nextDue(uploads = false)
@@ -131,7 +152,6 @@ class UploadQueue(
         var n = r.copy(status = RideStatus.REJECTED, reason = REASON_EXPIRED, waitingUpdate = false)
         if (n.attempted) n = owe(n)
         store.update(n)
-        store.dropUploadBodies(r.order)
         return true
     }
 
@@ -141,36 +161,55 @@ class UploadQueue(
     private suspend fun upload(order: Long, mayUpload: () -> Boolean) {
         repeat(MAX_STEPS) {
             if (!mayUpload()) return
-            val (call, seq, body) = lock.withLock {
-                val r = store.ride(order) ?: return
-                if (r.status.final) return
-                val bodies = store.bodies(order) ?: return
-                val seq = (0 until r.chunkCount).firstOrNull { it !in r.acked }
-                if (seq != null && !r.attempted) store.update(r.copy(attempted = true))
-                if (seq != null) Triple(IngestCall.CHUNK, seq, bodies.chunks[seq]) else Triple(IngestCall.FINISH, null, bodies.finish)
-            }
-            val res = send(order, call, seq, body)
+            val x = exchange(order) { pickUpload(order) } ?: return
             val more = lock.withLock {
                 val r = store.ride(order) ?: return
                 // Deleted while the request was out: the answer no longer matters.
-                if (r.status.final || res == null) return
-                handle(r, call, seq, res)
+                if (r.status.final || x.result == null) return
+                handle(r, x.call, x.seq, x.result)
             }
             if (!more) return
         }
     }
 
-    /** Null when a user delete cancelled the request. */
-    private suspend fun send(order: Long, call: IngestCall, seq: Int?, body: ByteArray): TransportResult? = coroutineScope {
-        val job = async { transport.send(order, call, seq, body) }
-        inFlight = order to job
-        try {
+    /** The next chunk, or finish. Null when the ride ended. Called with [lock] held. */
+    private suspend fun pickUpload(order: Long): Pick? {
+        val r = store.ride(order) ?: return null
+        if (r.status.final) return null
+        val bodies = store.bodies(order) ?: return null
+        val seq = (0 until r.chunkCount).firstOrNull { it !in r.acked } ?: return Pick(IngestCall.FINISH, null, bodies.finish)
+        if (!r.attempted) store.update(r.copy(attempted = true))
+        return Pick(IngestCall.CHUNK, seq, bodies.chunks[seq])
+    }
+
+    /** The owed delete call of a ride, when it is due. Called with [lock] held. */
+    private suspend fun pickDelete(order: Long): Pick? {
+        val r = store.ride(order) ?: return null
+        if (!r.deletePending || r.waitingUpdate || (r.deleteNextAt ?: 0) > clock.nowS()) return null
+        return store.bodies(order)?.let { Pick(IngestCall.DELETE, null, it.delete) }
+    }
+
+    /**
+     * Sends the request [pick] chooses; null when it chooses none. The request is
+     * registered as in flight under the same lock it was picked in and starts only after
+     * that, so a delete either comes first and nothing is picked, or finds the request and
+     * cancels it. There is no moment in between in which a chunk of a deleted ride leaves.
+     */
+    private suspend fun exchange(order: Long, pick: suspend () -> Pick?): Exchange? = coroutineScope {
+        val (p, job) = lock.withLock {
+            val p = pick() ?: return@coroutineScope null
+            val job = async(start = CoroutineStart.LAZY) { transport.send(order, p.call, p.seq, p.body) }
+            inFlight = InFlight(order, p.call, job)
+            p to job
+        }
+        val result = try {
             job.await()
         } catch (e: CancellationException) {
             if (job.isCancelled && isActive) null else throw e
         } finally {
             inFlight = null
         }
+        Exchange(p.call, p.seq, result)
     }
 
     /** Applies an answer to an upload call. True to send the next request of the ride now. */
@@ -191,35 +230,27 @@ class UploadQueue(
                     r.copy(fails = 0, status = RideStatus.UPLOADED, answer = a.body?.status?.let(::wire),
                         releaseNotBefore = a.body?.releaseNotBefore),
                 )
-                store.dropUploadBodies(r.order)
             }
             code == 404 && call == IngestCall.CHUNK && seq == 0 -> store.update(backoff(r, a))
             code == 404 -> {
                 store.update(r.copy(acked = emptySet(), status = RideStatus.QUEUED))
                 return true
             }
-            code == 410 -> {
-                store.update(r.copy(status = RideStatus.DELETED, reason = REASON_SERVER))
-                store.dropUploadBodies(r.order)
-            }
+            code == 410 -> store.update(r.copy(status = RideStatus.DELETED, reason = REASON_SERVER))
             code == 426 -> store.update(r.copy(waitingUpdate = true))
             code >= 500 || code == 429 -> {
                 val other = r.other5xx || (code >= 500 && code != 503)
                 store.update(backoff(r.copy(other5xx = other), a))
             }
-            else -> {
-                store.update(r.copy(status = RideStatus.REJECTED, reason = code.toString()))
-                store.dropUploadBodies(r.order)
-            }
+            else -> store.update(r.copy(status = RideStatus.REJECTED, reason = code.toString()))
         }
         return false
     }
 
-    private suspend fun sendDelete(r0: QueuedRide) {
-        val body = store.bodies(r0.order)?.delete ?: return
-        val res = send(r0.order, IngestCall.DELETE, null, body) ?: return
+    private suspend fun sendDelete(order: Long) {
+        val res = exchange(order) { pickDelete(order) }?.result ?: return
         lock.withLock {
-            val r = store.ride(r0.order) ?: return
+            val r = store.ride(order) ?: return
             val code = (res as? TransportResult.Answer)?.http
             when {
                 code == null || code == 429 || code >= 500 -> store.update(deleteBackoff(r, res as? TransportResult.Answer))
@@ -249,6 +280,7 @@ class UploadQueue(
         const val MAX_STEPS = 40
         const val REASON_USER = "user"
         const val REASON_SERVER = "server"
+        const val REASON_WITHDRAWN = "withdrawn"
         const val REASON_EXPIRED = "expired"
 
         private fun wire(s: ResponseStatus): String =

@@ -83,6 +83,16 @@ class UploadManager(
         for (r in store.rides()) if (r.recordingId == recordingId) queue.userDelete(r.order)
     }
 
+    /**
+     * The rider withdrew consent. [recordingIds] are the recordings on the phone: they
+     * count as prepared, so none of them is queued later, also not by a prepare running at
+     * the same time or after the rider agreed again. Then [UploadQueue.withdraw].
+     */
+    suspend fun withdraw(recordingIds: Collection<String>) = prepareLock.withLock {
+        recordingIds.forEach { store.markPrepared(it) }
+        queue.withdraw()
+    }
+
     suspend fun rides(): List<QueuedRide> = queue.rides()
 
     private fun refusedEntry(recordingId: String, ride: KeptRide, reason: String): QueuedRide {

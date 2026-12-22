@@ -32,7 +32,7 @@ data class QueuedRide(
     val acked: Set<Int> = emptySet(),
     /** Server answer to the finish call: `accepted` or `quarantined`. */
     val answer: String? = null,
-    /** Why the ride ended: an HTTP code, `expired`, `user`, `server`, or a builder reason. */
+    /** Why the ride ended: an HTTP code, `expired`, `user`, `withdrawn`, `server`, or a builder reason. */
     val reason: String? = null,
     val queuedAt: Long,
     val nextAt: Long,
