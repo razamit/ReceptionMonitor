@@ -138,3 +138,124 @@ M44) are caught. M50 and M51 were run against the unit and edge tests only.
 ## Not checked
 
 The Android and iOS filters, the server's C1 to C5 and device behaviour.
+
+## Re-check (2026-12-22)
+
+Reviewer: Fable 5.2, high effort, fresh. Read only. Scope: the fix diff
+`git diff 0b1bec0^1 0b1bec0` (spec, model, params, report, ticket 0021) and ticket 0023.
+Runs in a scratch copy of HEAD a277a8d, `/tmp/w04recheck`: 264 of 264 tests pass and
+`make_fixtures --check` matches 417 files. Trace scripts: `/tmp/w04recheck/scripts`.
+
+Verdict: the fix round does what it says. Blocker 1 is fixed for a rider on foot. One
+new blocker, not caused by the fix round: F5, F6 and F8 publish what a rider does off
+the train between two station zones, and can end a ride at a station the rider never
+went to. Ticket 0023 is that defect, not a wrong property.
+
+### The first findings
+
+| # | Finding | Now |
+|---|---|---|
+| 1 | Blocker, F7 after leaving the train | Fixed. The three reviewer traces end at Paatei Modiin. A grid of 5,940 traces (walk 0 to 2,800 m at 1.4 to 12 m/s, 60 to 1,200 s indoors, dark arrival, off fixes or Stop, half or all later speeds missing): no ride to Modiin Center, no off-train sample. Left over: a vehicle, see finding R3 |
+| 2 | F7 counted a missing speed as 0 | Fixed. Airport to Navon, 20 seeds each, 0, 20 and 40 percent of fixes without speed: the extension is 365 s every time |
+| 3 | iOS speed -1 and F4 | F7 part fixed (derived speed). F4 part open by choice, ticket 0021 item 1 |
+| 4 | NI and ground truth | Checks added and run on every generated ride of the fixture set. Not run by `gen/platform_cases.py`, and on fresh seeds the model fails both (finding R1) |
+| 5 | F6 300 m rule skipped after F7 | Fixed. 70 s of ticks missing before a Navon arrival: the ride is dropped (`one_station`), no kept ride breaks invariant 3 |
+| 6 | Coverage per tag | Not fixed, ticket 0021 item 2 |
+| 7 | `check_invariants` skipped 4 and 5 | Fixed (read in the code) |
+| 8 | pytest reads 20 of 300 fixtures | Not fixed, ticket 0021 item 3. No CI job runs `--check` yet |
+| 9 | Notes | F2 and F9 done in the spec. The others are in ticket 0021 item 5 |
+
+The conductor's two cases hold. A fix above the middle of Tunnel 3 is "no fix" up to
+100 m plus accuracy from the line and off beyond it (108 m no fix and 109 m off at
+accuracy 8, 149 m and 151 m at accuracy 50). The F6 300 m check with F7 is finding 5.
+
+### New findings
+
+R1. **Blocker (old rule, outside the fix diff). A leg publishes everything between the
+first and the last station zone it touches, and an interpolated tick counts as a
+touch.** `SPEC.md` F5 ("a leg keeps all ticks of its range, slow ones included"), F6
+steps 1 and 2, F8; `ends.py` `clip`. Ticket 0021 item 4 knows the walk to the next
+station and calls it "no home is exposed". Two cases below go further.
+
+- No usable fix after getting off, then a fix beside any track. Hof HaCarmel to Kiryat
+  Haim by train, 10 min with the phone in a bag, then at home 40 m from the track past
+  Kiryat Motzkin: a ride to `kiryat-motzkin` with 42 interpolated samples from the walk.
+  Mirror: a ride from `kiryat-motzkin`. Savidor, 7 min in a taxi without a fix, home
+  60 m from the Ayalon line at Holon: a ride Herzliya to `holon-junction` with 67
+  interpolated samples through HaShalom and HaHagana. The rider never went to those
+  stations and the server's C1 to C4 as the plan words them would pass the rides.
+- A break of journey. Hof HaCarmel to Binyamina, a walk 500 m past the zone end beside
+  the track, 5, 12 or 25 min there, back, the next train to Hadera West: one ride that
+  holds 60, 144 or 300 gps samples at coast m 71700 and 289 walk samples. Indoors
+  125 m from the track (accuracy 30, class no fix): 144 interpolated samples at the
+  same point. The published ride shows where the rider stayed. The stop split does not
+  apply because not every fix lies in the station zone.
+- Known from ticket 0021 item 4, confirmed: off at Kiryat Haim and on along the track
+  at 1.4, 3.5 or 6 m/s gives a ride to `kiryat-motzkin` with 87, 35 or 20 samples of
+  the walk, run or bike; Savidor to HaShalom on foot gives 55. A home between the two
+  zones with 35 m of GPS noise gives 191 samples at the home (none at 15 and 25 m).
+
+Every invariant passes on all of these. The model's own checks do not: see ticket 0023
+below. A rule that ends a leg at its last moving fix and starts it at its first
+(ticket 0021 item 4) removes the first and third group. The break of journey needs one
+more rule, such as dropping the ticks between two moving groups when the stretch lasts
+more than a set time and holds a tick outside every station zone. Both change expected
+outputs, so they belong before the platform ports are final.
+
+R2. **Ticket 0023 (NI-4 fails on p00119): the property is right and the ride is
+wrong.** Reproduced: seed 9219000, journey Navon to Ben Gurion Airport. The last train
+fix is tick 307 at the airport platform. Ticks 308 to 338 have no fix (the climb out).
+Fix 339, labelled home by the generator, lies 13 m from the Lod line at m 3797, 511 m
+past Kfar Chabad's zone. F8 interpolates 308 to 338 along 7.9 km of track at about
+50 m/s, ticks 334 to 336 land in Kfar Chabad's zone, and F6 ends the ride there. The
+model publishes Navon to `kfar-chabad` with 26 samples from the climb out. Its own
+`ground_truth` says "station kfar-chabad not on the journey"; `platform_cases.py` does
+not run that check, which is why only NI-4 showed it. NI-4 fails because the ride does
+depend on a fix after the end station, the rider's home. Widening the span to fix 339
+would make the property pass and hide that. Do not add p00119 as a fixture with this
+output. On 600 fresh traces (seed bases 9,100,000 and 7,300,000, 276 with a ride) this
+is the one failure of ground truth and NI-4. It is the first group of R1.
+
+R3. **Should-fix. F7 takes any motion of 8 m/s or more for the train.** After the
+train to Paatei Modiin and 80 s in the zone:
+- A bus at 9, 12 or 16 m/s along the track and on above the tunnel, the rider gets off
+  at m 5600 and walks away: F7 fit, a ride to `modiin-center` with 95, 76 or 62
+  off-train samples. At 7.5 m/s the ride ends at Paatei Modiin. Same class as the car
+  of plan section 4; no place is shown.
+- A car at 9 or 12 m/s whose fix is lost at speed (m 3000, 4000 or 4500, then 900 s
+  without a fix), or that turns off at speed and parks 126 m from the track with
+  accuracy 30: F7 profile, a ride to `modiin-center` whose last gps sample is within
+  56 m of the place the car left the corridor. With 20 s of parked fixes the ride ends
+  at Paatei Modiin. This needs a fix lost while moving, so I rate it below R1.
+
+R4. **Should-fix. Five mutants of the new rules.** 13 one-line mutants: pytest catches
+8. Only the full `--check` catches "tail check on the last fix only" and "arrival
+heading from the group that starts at G". Nothing catches "zone rule checks F only,
+not the path", "departure heading from the group that ends at G" and "derived speed
+over 5 s, not the real gap". Add edge cases; run `ground_truth` and NI-4 in
+`platform_cases.py`.
+
+R5. **Notes.**
+- A car on the real Ayalon and Highway 1 (OpenStreetMap geometry, 63.6 km, Glilot to
+  Jerusalem and back, 27 and 15 m/s, accuracy 8 and 40): no ride. 158 of 471 ticks are
+  within 100 m of a track. The Ayalon part (University to HaHagana) comes out
+  `too_short`; a longer drive inside the corridor would be the known car ride.
+- Train to the airport, then a bus on Highway 1 to Jerusalem or back to Tel Aviv: the
+  road passes 619 m from the station, the run ends, no bus sample is kept.
+- A train that stands 300 s in Tunnel 3, or runs at 22 m/s inside it: the ride holds
+  only on-train ticks, at wrong tunnel positions, and the last ticks are dropped.
+- 20 m/s before Tunnel 3 and 44 m/s inside: 52 samples taken while leaving Navon are
+  published at tunnel positions (fit), 78 when the rider then walks above the tunnel
+  (profile). Positions are made up, so no place is shown; the radio data is wrong.
+- F7 cannot reach Navon from before Tunnel 1: the last possible fix there is 20,966 m
+  from the station and `f7_max_track_m` is 20,000. Without a fix in the 168 m or 293 m
+  gap between Tunnels 1, 2 and 3 the airport to Navon stretch gives no ride. Check it
+  on the first Jerusalem ride.
+- Two dead-reckoned fixes 200 m off the line inside Tunnel 3 (accuracy 30) drop the
+  airport to Navon ride (ticket 0021 item 6).
+
+### Not checked
+
+The Android and iOS filters, the server checks (C1 to C4 were read in the plan, not
+run), device behaviour, and how often a phone loses its fix for minutes after a ride.
+The first review's 68 mutants were not rerun.
