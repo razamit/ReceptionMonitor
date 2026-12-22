@@ -32,7 +32,7 @@ data class QueuedRide(
     val acked: Set<Int> = emptySet(),
     /** Server answer to the finish call: `accepted` or `quarantined`. */
     val answer: String? = null,
-    /** Why the ride ended: an HTTP code, `expired`, `user`, `server`, or a builder reason. */
+    /** Why the ride ended: an HTTP code, `expired`, `user`, `withdrawn`, `server`, or a builder reason. */
     val reason: String? = null,
     val queuedAt: Long,
     val nextAt: Long,
@@ -50,7 +50,20 @@ data class QueuedRide(
     val toStation: String = "",
     val startedHour: String = "",
     val durationS: Int = 0,
-)
+) {
+    /**
+     * The server may hold something of this ride: a part of it was sent and no answer has
+     * said that it is gone. True for every uploaded ride and every owed or failed delete.
+     */
+    val mayBeOnServer: Boolean
+        get() = when (status) {
+            RideStatus.DELETED -> deletePending
+            RideStatus.UPLOADED, RideStatus.DELETE_FAILED -> true
+            // A ride given up after a part was sent owes a delete; without one it is confirmed.
+            RideStatus.REJECTED -> deletePending || (attempted && reason != UploadQueue.REASON_EXPIRED)
+            else -> attempted
+        }
+}
 
 /** The request bodies of one ride, gzip. Chunk bodies are dropped once the ride is final. */
 class RideBodies(val chunks: List<ByteArray>, val finish: ByteArray, val delete: ByteArray)

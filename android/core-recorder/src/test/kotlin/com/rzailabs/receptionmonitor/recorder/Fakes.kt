@@ -7,6 +7,7 @@ import com.rzailabs.receptionmonitor.recorder.clock.RecorderClock
 import com.rzailabs.receptionmonitor.recorder.location.LocationSource
 import com.rzailabs.receptionmonitor.recorder.readings.DeviceStateSource
 import com.rzailabs.receptionmonitor.recorder.session.EndReason
+import com.rzailabs.receptionmonitor.recorder.store.RecordingOrigin
 import com.rzailabs.receptionmonitor.recorder.store.RecordingState
 import com.rzailabs.receptionmonitor.recorder.store.RecordingSummary
 import com.rzailabs.receptionmonitor.recorder.store.RideStore
@@ -74,6 +75,7 @@ class FakeRideStore(private val appendDelayMs: Long = 0, private val createDelay
         var endedElapsedMs: Long? = null,
         val ticks: MutableList<RawTick> = mutableListOf(),
         var fresh: Int = 0,
+        val origin: RecordingOrigin? = null,
     )
 
     val recs = LinkedHashMap<String, Rec>()
@@ -92,11 +94,11 @@ class FakeRideStore(private val appendDelayMs: Long = 0, private val createDelay
         }
     }
 
-    override suspend fun createRecording(id: String, startedWallMs: Long, startedElapsedMs: Long) {
+    override suspend fun createRecording(id: String, startedWallMs: Long, startedElapsedMs: Long, origin: RecordingOrigin?) {
         if (createDelayMs > 0) delay(createDelayMs)
         synchronized(this) {
             if (recs.containsKey(id)) violations += "duplicate id $id"
-            recs[id] = Rec(id, startedWallMs, startedElapsedMs)
+            recs[id] = Rec(id, startedWallMs, startedElapsedMs, origin = origin)
         }
         emitList()
     }

@@ -140,6 +140,43 @@ class UploadManagerTest {
     }
 
     @Test
+    fun aWithdrawalIsFinishedBeforeAnythingIsSent() = runBlocking {
+        val m = manager()
+        m.prepare("rec-w1", kept(), TestRides.ctx)
+        var pending = true
+        var prepared = 0
+        val cycle = UploadCycle(
+            m,
+            gate = { UploadGate(uploadsOn = !pending, consent = true, recording = false) },
+            finishWithdrawal = { if (pending) { m.withdraw(listOf("rec-w1")); pending = false } },
+            prepareFinished = { prepared++ },
+        )
+        cycle.runOnce()
+        assertTrue("no ride of the withdrawn consent is sent", calls.isEmpty())
+        assertTrue(store.rides().all { it.status == RideStatus.DELETED && it.reason == UploadQueue.REASON_WITHDRAWN })
+        assertEquals("the gate is asked after the withdrawal is finished", 1, prepared)
+    }
+
+    @Test
+    fun aWithdrawalThatFailsKeepsUploadsClosedButNotDeletes() = runBlocking {
+        val m = manager()
+        m.prepare("rec-w2", kept(), TestRides.ctx)
+        m.run(uploads = true)
+        calls.clear()
+        m.delete(store.rides().first().order)
+        m.prepare("rec-w3", kept(), TestRides.ctx)
+        val cycle = UploadCycle(
+            m,
+            gate = { UploadGate(uploadsOn = false, consent = true, recording = false) },
+            finishWithdrawal = { error("db busy") },
+            prepareFinished = {},
+        )
+        val failed = try { cycle.runOnce(); false } catch (e: IllegalStateException) { true }
+        assertTrue("the worker sees the failure and tries again", failed)
+        assertEquals(listOf(IngestCall.DELETE to null), calls.toList())
+    }
+
+    @Test
     fun anAppUpdateSendsTheDeleteThatA426HeldBack() = runBlocking {
         var code = 200
         val m = manager { _, call, seq, _ -> calls += call to seq; TransportResult.Answer(code, null) }

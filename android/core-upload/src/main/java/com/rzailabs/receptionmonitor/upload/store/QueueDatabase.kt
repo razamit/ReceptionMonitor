@@ -88,6 +88,14 @@ interface QueueDao {
     @Query("DELETE FROM ride_bodies WHERE queue_order = :order AND kind != 'delete'")
     suspend fun dropUploadBodies(order: Long)
 
+    /** The new state and, for an ended ride, the end of its bodies in one transaction. */
+    @Transaction
+    suspend fun updateState(ride: QueuedRideEntity, ended: Boolean) {
+        check(ride(ride.order) != null) { "unknown ride ${ride.order}" }
+        updateRide(ride)
+        if (ended) dropUploadBodies(ride.order)
+    }
+
     @Query("SELECT value FROM counters WHERE name = :name")
     suspend fun counter(name: String): Long?
 

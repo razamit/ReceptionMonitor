@@ -8,6 +8,7 @@
     <string name="tab_settings">הגדרות</string>
     <string name="back">חזרה</string>
     <string name="cancel">ביטול</string>
+    <string name="ok">אישור</string>
     <string name="yes">כן</string>
     <string name="no">לא</string>
     <string name="dash">-</string>
@@ -109,7 +110,7 @@
 
     <string name="language_hint">שפה: עברית או אנגלית, בהגדרות אנדרואיד, אפליקציות, ReceptionMonitor, שפה.</string>
     <string name="withdraw">ביטול ההסכמה</string>
-    <string name="withdraw_confirm">ההקלטה תיעצר והאפליקציה לא תקליט עד שתסכימו שוב. נסיעות שכבר בטלפון נשארות עד שתמחקו אותן.</string>
+    <string name="withdraw_confirm">ההקלטה וההעלאה ייעצרו עד שתסכימו שוב. נסיעות שלא הועלו עד הסוף לא יישלחו, וחלק מהן שכבר הגיע לשרת יימחק. נסיעות שכבר הועלו נשארות בשרת עד שתמחקו אותן. אפשר למחוק אותן גם אחרי הביטול, ממסך ההסכמה. ההקלטות נשארות בטלפון.</string>
     <string name="versions_title">גרסאות</string>
     <string name="version_app">אפליקציה %1$s</string>
     <string name="version_consent">טקסט הסכמה %1$d</string>
@@ -139,4 +140,9 @@
     <string name="upload_deleted">נמחק</string>
     <string name="upload_delete_failed">המחיקה נכשלה (%1$s). אפשר למחוק בטופס שבדף הפרטיות עם מזהה הנסיעה והקוד.</string>
     <string name="upload_delete_confirm">למחוק את הנסיעה מהטלפון ומהשרת? אי אפשר לבטל.</string>
+    <string name="upload_deleting_needs_update">נמחק בטלפון. המחיקה מהשרת ממתינה לעדכון של האפליקציה</string>
+    <string name="delete_not_saved">המחיקה לא הצליחה. נסו שוב.</string>
+    <string name="uploaded_rides">נסיעות שהועלו</string>
+    <string name="uploaded_rides_note">ייתכן שנסיעות ששלחתם עדיין נמצאות בשרת. אפשר לראות ולמחוק אותן כאן בלי להסכים שוב.</string>
+    <string name="uploaded_rides_none">לא נשארו נסיעות בשרת.</string>
 </resources>

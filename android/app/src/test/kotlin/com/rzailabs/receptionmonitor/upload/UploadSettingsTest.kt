@@ -14,18 +14,10 @@ import org.junit.Test
 
 /** S3: the upload switch, which recordings it covers, and what My rides shows. */
 class UploadSettingsTest {
-    private class MemoryStore : UploadSettingsStore {
-        var since: Long? = null
-        override fun enabledSinceWallMs() = since
-        override fun setEnabledSince(wallMs: Long?) { since = wallMs }
-        var version: Int? = null
-        override fun lastVersionCode() = version
-        override fun setLastVersionCode(code: Int) { version = code }
-    }
+    private val store = MemoryUploadSettingsStore()
 
     @Test
     fun offByDefaultAndOnRecordsWhen() {
-        val store = MemoryStore()
         var now = 1_000L
         val s = UploadSettings(store) { now }
         assertFalse(s.enabled.value)
@@ -44,7 +36,6 @@ class UploadSettingsTest {
 
     @Test
     fun aNewVersionIsNotedOnceAndOnlyWhenItsActionWorked() = runBlocking {
-        val store = MemoryStore()
         val s = UploadSettings(store)
         var ran = 0
         s.onNewVersion(1) { ran++ }
@@ -54,6 +45,21 @@ class UploadSettingsTest {
         assertEquals(1, store.version)
         s.onNewVersion(2) { ran++ }
         assertEquals(2, ran)
+    }
+
+    @Test
+    fun aWithdrawalSwitchesOffAndStaysPendingUntilFinished() {
+        val s = UploadSettings(store) { 1_000L }
+        s.setEnabled(true)
+        s.markWithdrawn()
+        assertFalse(s.enabled.value)
+        assertNull(store.since)
+        assertTrue("kept across an app kill", UploadSettings(store).withdrawalPending)
+        s.setEnabled(true)
+        assertTrue("switching on does not end it", s.withdrawalPending)
+        s.withdrawalFinished()
+        assertFalse(s.withdrawalPending)
+        assertTrue(s.enabled.value)
     }
 
     private fun summary(started: Long, ended: Long?, purged: Boolean = false) = RecordingSummary(

@@ -11,6 +11,8 @@ data class ConsentUiState(
     /** Unticked by default (plan section 4, item 10). */
     val checked: Boolean = false,
     val showPolicy: Boolean = false,
+    /** The list of uploaded rides is open. It needs no consent. */
+    val showUploaded: Boolean = false,
 ) {
     val canContinue: Boolean get() = checked && text != null
 }
@@ -27,6 +29,8 @@ class ConsentViewModel(
     fun setChecked(checked: Boolean) = _state.update { it.copy(checked = checked) }
 
     fun showPolicy(show: Boolean) = _state.update { it.copy(showPolicy = show) }
+
+    fun showUploaded(show: Boolean) = _state.update { it.copy(showUploaded = show) }
 
     /** Returns true when consent was recorded. */
     fun onContinue(): Boolean {

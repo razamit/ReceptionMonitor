@@ -78,10 +78,12 @@ class RoomQueueStoreTest {
     }
 
     @Test
-    fun droppingUploadBodiesKeepsTheDeleteBody() = runBlocking {
+    fun anEndedRideLosesItsUploadBodiesWithTheSameWriteAndKeepsTheDeleteBody() = runBlocking {
         val s = open()
         val order = s.insert(ride, bodies())
-        s.dropUploadBodies(order)
+        s.update(ride.copy(order = order, status = RideStatus.UPLOADING, acked = setOf(0)))
+        assertEquals("a ride still uploading keeps its bodies", 2, s.bodies(order)!!.chunks.size)
+        s.update(ride.copy(order = order, status = RideStatus.DELETED))
         val b = reopen().bodies(order)!!
         assertTrue(b.chunks.isEmpty())
         assertEquals(0, b.finish.size)

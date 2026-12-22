@@ -22,6 +22,7 @@ import com.rzailabs.receptionmonitor.recorder.session.RecordingManager
 import com.rzailabs.receptionmonitor.recorder.session.TickSources
 import com.rzailabs.receptionmonitor.recorder.session.TrackJudge
 import com.rzailabs.receptionmonitor.recorder.session.UsableFixJudge
+import com.rzailabs.receptionmonitor.recorder.store.RecordingOrigin
 import com.rzailabs.receptionmonitor.recorder.store.RideStore
 import com.rzailabs.receptionmonitor.recorder.store.RoomRideStore
 import com.rzailabs.receptionmonitor.rides.RideFilterRunner
@@ -35,10 +36,16 @@ import com.rzailabs.receptionmonitor.upload.work.UploadScheduler
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Builds the app's long-lived objects once per process. No DI framework. */
-class AppContainer(context: Context) {
+class AppContainer(
+    context: Context,
+    private val uploadService: (Context) -> UploadService? = { UploadService.create(it) },
+) {
     private val appContext = context.applicationContext
 
     val params: RecordingParams = RecordingParams.DEFAULT
@@ -97,6 +104,7 @@ class AppContainer(context: Context) {
             params = params,
             onError = { e -> Log.w(TAG, "recorder store failure", e) },
             judgeFactory = ::trackJudge,
+            origin = { RecordingOrigin(consent.currentVersion, BuildConfig.VERSION_NAME, DeviceIdentity.current().osMajor) },
             sourcesFactory = {
                 TickSources(
                     location = GpsLocationSource(appContext, params.tickMs),
@@ -113,7 +121,7 @@ class AppContainer(context: Context) {
      * is not available. The rider's switch is off by default.
      */
     val upload: UploadCoordinator? by lazy {
-        val service = UploadService.create(appContext) ?: return@lazy null
+        val service = uploadService(appContext) ?: return@lazy null
         UploadCoordinator(
             service = service,
             settings = UploadSettings(PrefsUploadSettingsStore(appContext)),
@@ -128,6 +136,27 @@ class AppContainer(context: Context) {
             header = ::headerContext,
             schedule = { UploadScheduler.now(appContext) },
         )
+    }
+
+    /**
+     * The rider withdraws consent. Uploads close first and stay closed until the rides
+     * that were not fully uploaded are dropped, so agreeing again cannot send them. The
+     * caller stops a running recording.
+     */
+    fun withdrawConsent() {
+        upload?.markWithdrawn()
+        consent.withdraw()
+        upload?.let { scope.launch { it.finishWithdrawal() } }
+    }
+
+    /**
+     * Deletes a recording from the phone, and its rides from the upload queue and the
+     * server. Runs to its end once started.
+     */
+    suspend fun deleteRecording(id: String) = withContext(NonCancellable) {
+        upload?.deleteRecording(id)
+        store.deleteRecording(id)
+        summaries.forget(id)
     }
 
     private fun headerContext(): HeaderContext {

@@ -10,9 +10,12 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -47,9 +50,27 @@ class RideListViewModel(
     private val deleteRide: suspend (String) -> Unit = {},
 ) : ViewModel() {
 
-    /** Deletes the recording and its raw ticks from the phone. */
+    private val _deleteFailed = MutableStateFlow(false)
+
+    /** A delete could not be stored (a full disk, a database error); shown until dismissed. */
+    val deleteFailed: StateFlow<Boolean> = _deleteFailed.asStateFlow()
+
+    fun dismissDeleteFailed() {
+        _deleteFailed.value = false
+    }
+
+    /** Deletes the recording and its raw ticks from the phone, and its uploaded rides. */
     fun delete(id: String) {
-        viewModelScope.launch { deleteRide(id) }
+        viewModelScope.launch {
+            try {
+                deleteRide(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Never the end of the process: a recording may be running in it.
+                _deleteFailed.value = true
+            }
+        }
     }
 
     val rows: StateFlow<List<RideRow>> = combine(recordings, summaries) { list, sums ->

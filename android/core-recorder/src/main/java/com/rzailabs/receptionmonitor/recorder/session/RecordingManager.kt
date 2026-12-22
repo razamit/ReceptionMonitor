@@ -2,6 +2,7 @@ package com.rzailabs.receptionmonitor.recorder.session
 
 import com.rzailabs.receptionmonitor.model.RecordingParams
 import com.rzailabs.receptionmonitor.recorder.clock.RecorderClock
+import com.rzailabs.receptionmonitor.recorder.store.RecordingOrigin
 import com.rzailabs.receptionmonitor.recorder.store.RideStore
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -45,6 +46,8 @@ class RecordingManager(
     private val idFactory: () -> String = { UUID.randomUUID().toString() },
     /** Store failures while closing or purging; they never end the process. */
     private val onError: (Throwable) -> Unit = {},
+    /** Read at every start and stored with the recording. */
+    private val origin: () -> RecordingOrigin? = { null },
 ) {
     private class Active(val id: String, val sources: TickSources) {
         lateinit var job: Job
@@ -80,7 +83,7 @@ class RecordingManager(
             val id = idFactory()
             val startElapsed = clock.elapsedMs()
             val startWall = clock.wallMs()
-            store.createRecording(id, startWall, startElapsed)
+            store.createRecording(id, startWall, startElapsed, origin())
             val sources = sourcesFactory()
             val run = Active(id, sources)
             val session = RecordingSession(

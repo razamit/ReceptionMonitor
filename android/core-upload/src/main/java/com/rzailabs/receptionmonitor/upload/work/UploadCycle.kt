@@ -16,35 +16,43 @@ data class UploadGate(
 }
 
 /**
- * One background run: prepare finished recordings, then send. With uploads not allowed,
- * owed delete calls still go out (a delete is the rider's right and carries no ride data).
+ * One background run: finish a withdrawal of consent that was cut off, prepare finished
+ * recordings, then send. With uploads not allowed, owed delete calls still go out (a
+ * delete is the rider's right and carries no ride data).
  */
 class UploadCycle(
     private val manager: UploadManager,
     private val gate: () -> UploadGate,
     /** Lets requests that waited for an app update go, when this is a new version. */
     private val noteAppVersion: suspend () -> Unit = {},
+    /**
+     * Drops the rides of a withdrawn consent when that is still to be done. Until it
+     * worked, [gate] must keep uploads closed.
+     */
+    private val finishWithdrawal: suspend () -> Unit = {},
     /** Turns finished recordings into queue entries (app side: it owns the raw ticks). */
     private val prepareFinished: suspend () -> Unit,
 ) {
     /** Returns the seconds until the next request is due, or null when nothing is due. */
     suspend fun runOnce(): Long? {
         noteAppVersion()
+        // Neither step may hold back deletes or other rides; the worker sees the failure
+        // after the run and tries again.
+        val withdrawFailure = failureOf(finishWithdrawal)
         val allowed = gate().uploadsAllowed
-        var failure: Exception? = null
-        if (allowed) {
-            try {
-                prepareFinished()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // A recording that cannot be prepared must not hold back deletes or other rides.
-                failure = e
-            }
-        }
+        val prepareFailure = if (allowed) failureOf(prepareFinished) else null
         val next = manager.run(uploads = allowed, mayUpload = { gate().uploadsAllowed })
-        failure?.let { throw it }
+        (withdrawFailure ?: prepareFailure)?.let { throw it }
         return next?.let(manager::delayUntil)
+    }
+
+    private suspend fun failureOf(step: suspend () -> Unit): Exception? = try {
+        step()
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e
     }
 }
 

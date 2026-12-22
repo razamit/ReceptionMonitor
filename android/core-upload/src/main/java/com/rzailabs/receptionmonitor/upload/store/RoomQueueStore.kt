@@ -21,10 +21,7 @@ class RoomQueueStore(private val db: QueueDatabase) : QueueStore {
     override suspend fun insert(ride: QueuedRide, bodies: RideBodies?): Long =
         dao.insertWithBodies(ride.toEntity().copy(order = 0), bodies?.chunks.orEmpty(), bodies?.finish, bodies?.delete)
 
-    override suspend fun update(ride: QueuedRide) {
-        check(dao.ride(ride.order) != null) { "unknown ride ${ride.order}" }
-        dao.updateRide(ride.toEntity())
-    }
+    override suspend fun update(ride: QueuedRide) = dao.updateState(ride.toEntity(), ended = ride.status.final)
 
     override suspend fun bodies(order: Long): RideBodies? {
         val rows = dao.bodies(order)
@@ -36,8 +33,6 @@ class RoomQueueStore(private val db: QueueDatabase) : QueueStore {
             delete = delete,
         )
     }
-
-    override suspend fun dropUploadBodies(order: Long) = dao.dropUploadBodies(order)
 
     override suspend fun nextDeleteOrder(): Long = dao.nextCounter("delete_order")
 
