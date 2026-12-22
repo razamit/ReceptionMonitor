@@ -10,11 +10,12 @@ from .geo import scales
 T0_WALL_MS = 1797919200000  # 2026-12-22 08:00 Israel time (UTC+2)
 
 
-def straight_bundle(geom_version="synthetic.1", tunnel_from=50000.0, length_km=60):
+def straight_bundle(geom_version="synthetic.1", tunnel_from=50000.0, length_km=60, c_m=40000.0):
     """One straight line 's' going north from 31.0 N along 35.0 E, vertices every
     0.009 degrees, chainage by the SPEC formula. A short tunnel at km 25 to 26 and one
     from tunnel_from to the line end; stations A (km 1), D (km 7), B (km 30), C (km 40)
-    and the underground terminus U (km 58).
+    and the underground terminus U (km 58). c_m moves C (synthetic.2 has it at km 37, so
+    that F7 from km 38 does not pass another station's zone).
     A second line 't' leaves 's' at km 20 going east for 20 km (junction at its 0)."""
     verts, lat, m = [], 31.0, 0.0
     while True:
@@ -48,7 +49,7 @@ def straight_bundle(geom_version="synthetic.1", tunnel_from=50000.0, length_km=6
             {"id": "s", "length_m": length, "v": verts, "tunnels_m": [[25000.0, 26000.0], [tunnel_from, length]]},
             {"id": "t", "length_m": tlen, "v": tverts, "tunnels_m": []},
         ],
-        "stations": [st("A", "s", 1000.0), st("D", "s", 7000.0), st("B", "s", 30000.0), st("C", "s", 40000.0),
+        "stations": [st("A", "s", 1000.0), st("D", "s", 7000.0), st("B", "s", 30000.0), st("C", "s", c_m),
                      st("U", "s", 58000.0, True), st("T", "t", 15000.0)],
         "junctions": [{"a": "s", "a_m": 20000.0, "b": "t", "b_m": 0.0},
                       {"a": "t", "a_m": 0.0, "b": "s", "b_m": 20000.0}],
@@ -119,3 +120,70 @@ class Ticks:
     def recording(self, geom_version, wall=T0_WALL_MS):
         return {"filter_version": 1, "geom_version": geom_version,
                 "wall_ms_at_t0": wall, "ticks": self.ticks}
+
+
+# ---- exact boundary bundles ---------------------------------------------------------
+# On the equator every segment's middle latitude is 0, so sin and cos in the SPEC
+# formula are exactly 0 and 1 on every platform. A fix placed exactly at a vertex, moved
+# only in latitude, then has d equal to its offset and m equal to the vertex chainage,
+# both exact in IEEE doubles. Vertices sit every 20 m at whole chainages, so differences
+# of positions are exact too. Cases on these bundles sit exactly on a threshold.
+
+EQ_STEP_M = 20
+
+
+def equator_bundle(geom_version, tunnel_from=50000.0, c_m=40000.0, length_km=60):
+    """Line 's' going east along the equator from 35.0 E with stations A, D, E, F, B, C
+    and the underground terminus U (km 58). E and F are clipped zones that meet at
+    km 10.5, nearer to F's m (meeting point rule)."""
+    kx = scales(0.0)[0]
+    n = length_km * 1000 // EQ_STEP_M
+    verts = [[35.0 + (k * EQ_STEP_M) / kx, 0.0, float(k * EQ_STEP_M)] for k in range(n + 1)]
+    length = verts[-1][2]
+
+    def st(sid, mm, zone=None, under=False):
+        z = zone or [mm - 400, min(mm + 400, length)]
+        return {"id": sid, "he": sid, "en": sid, "underground": under,
+                "on": [{"line": "s", "m": mm, "zone_m": z}]}
+
+    return {
+        "format": 1, "geom_version": geom_version, "crs": "EPSG:4326",
+        "lines": [{"id": "s", "length_m": length, "v": verts,
+                   "tunnels_m": [[25010.0, 26000.0], [tunnel_from, length]]}],
+        "stations": [st("A", 1000.0), st("D", 7000.0), st("E", 10000.0, [9600.0, 10500.0]),
+                     st("F", 10900.0, [10500.0, 11300.0]), st("B", 30000.0), st("C", c_m),
+                     st("U", 58000.0, under=True)],
+        "junctions": [],
+    }
+
+
+def exact_lat(offset_m):
+    """A latitude whose offset from the equator, by the SPEC formula, is exactly
+    offset_m metres."""
+    ky = scales(0.0)[1]
+    lat = offset_m / ky
+    for _ in range(64):
+        got = (lat - 0.0) * ky
+        if got == offset_m:
+            return lat
+        lat = math.nextafter(lat, math.inf if got < offset_m else -math.inf)
+    raise ValueError(f"no exact latitude for {offset_m} m")
+
+
+def offset_near(offset_m):
+    """The latitude next to offset_m / ky and its exact SPEC offset (a double that may
+    differ from offset_m in the last bits). For thresholds no latitude hits exactly."""
+    ky = scales(0.0)[1]
+    lat = offset_m / ky
+    return lat, (lat - 0.0) * ky
+
+
+class EqTicks(Ticks):
+    """Ticks on an equator bundle: a fix at a vertex chainage is placed exactly."""
+
+    def on(self, line, m, lateral=0.0, lat=None, **kw):
+        """lat, when given, is the latitude to use at the vertex (see offset_near)."""
+        if float(m) == round(m) and round(m) % EQ_STEP_M == 0 and lateral >= 0:
+            v = self.bundle.by_id[line].verts[int(round(m)) // EQ_STEP_M]
+            return self.fix(exact_lat(lateral) if lat is None else lat, v[0], **kw)
+        return super().on(line, m, lateral, **kw)

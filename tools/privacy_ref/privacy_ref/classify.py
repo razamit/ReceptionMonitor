@@ -96,15 +96,15 @@ def classify(rec, bundle, p, hits):
         info.speed = sp if sp is not None and sp >= 0 else 0.0
         d, line_id, m = bundle.nearest(fx["lat"], fx["lon"])
         info.d = d
-        if bundle.by_id[line_id].tunnel_interior(m, p["f2_tunnel_portal_m"]):
+        if d > p["f2_corridor_m"] + fx["acc_m"]:
+            info.cls = "off"  # far from every track, even above a tunnel (F2 rule 1)
+            hits.add("F2-")
+        elif bundle.by_id[line_id].tunnel_interior(m, p["f2_tunnel_portal_m"]):
             info.cls = "none"
             hits.add("F2-tunnel")
         elif d <= p["f2_corridor_m"]:
             info.cls = "on"
             hits.add("F2+")
-        elif d > p["f2_corridor_m"] + fx["acc_m"]:
-            info.cls = "off"
-            hits.add("F2-")
         else:
             info.cls = "none"
             hits.add("F2-band")

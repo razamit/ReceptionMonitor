@@ -22,4 +22,4 @@ def test_every_rule_has_both_sides():
         if rule == "F11":
             assert "over" in rules[rule] and "under" in rules[rule]
         else:
-            assert rules.get(rule) == {"under", "over"}, rule
+            assert {"under", "over"} <= rules.get(rule, set()) <= {"under", "over", "at"}, rule

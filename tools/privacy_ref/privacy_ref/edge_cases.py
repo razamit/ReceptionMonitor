@@ -6,14 +6,24 @@ assert the checks; the fixture writer stores the full results."""
 from __future__ import annotations
 
 from .geo import Bundle
-from .synth import Ticks, straight_bundle
+from .synth import EqTicks, Ticks, equator_bundle, straight_bundle
 
 VARIANTS = {"synthetic.1": 50000.0, "synthetic.2": 39000.0, "synthetic.3": 47000.0}
 _BUNDLES = {}
 
 
+C_AT = {"synthetic.2": 37000.0}
+
+
 def bundle_json(name):
-    return straight_bundle(name, VARIANTS[name])
+    if name in EQ_VARIANTS:
+        tunnel_from, c_m = EQ_VARIANTS[name]
+        return equator_bundle(name, tunnel_from, c_m)
+    return straight_bundle(name, VARIANTS[name], c_m=C_AT.get(name, 40000.0))
+
+
+def bundle_names():
+    return list(VARIANTS) + list(EQ_VARIANTS)
 
 
 def bundle(name):
@@ -273,7 +283,7 @@ def _approach(tk, last_m, nofix_s, speed=30.0, slow_last=None, last_gap_ms=None)
 
 pair("F7", "track_20000m", "synthetic.2", 38000.01, 37999.99,
      lambda tk, v: (_approach(tk, v, 1000),
-                    lambda r: rides(r) == ([("A", "U")] if v >= 38000 else [("A", "B")])))
+                    lambda r: rides(r) == ([("A", "U")] if v >= 38000 else [("A", "C")])))
 pair("F7", "open_3000m", "synthetic.1", 47000.01, 46999.99,
      lambda tk, v: (_approach(tk, v, 1000),
                     lambda r: rides(r) == ([("A", "U")] if v >= 47000 else [("A", "C")])))
@@ -373,7 +383,7 @@ for _kind in ("geom_version", "filter_version", "tick_order", "bad_fix"):
 
 def build(c):
     """Return (recording, bundle, check) for a registered case."""
-    tk = Ticks(bundle(c["variant"]))
+    tk = (EqTicks if c["variant"] in EQ_VARIANTS else Ticks)(bundle(c["variant"]))
     _, check = c["build"](tk)
     rec = tk.recording(getattr(tk, "geom_override", c["variant"]))
     if hasattr(tk, "wall"):
@@ -381,3 +391,6 @@ def build(c):
     if hasattr(tk, "filter_override"):
         rec["filter_version"] = tk.filter_override
     return rec, bundle(c["variant"]), check
+
+
+from .edge_exact import EQ as EQ_VARIANTS  # noqa: E402  registers the exact cases

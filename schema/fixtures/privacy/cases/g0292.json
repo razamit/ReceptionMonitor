@@ -1,5 +1,5 @@
 {
-"case":{"case_id":"g0292","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:car_in_corridor","post:platform_stay","speed:minus_one:some"],"rules_hit":["F1+","F10+","F11+","F2+","F3+","F4+","F4-","F4-slow","F5+","F6+","F7-reach","F9+"],"seed":292000},
+"case":{"case_id":"g0292","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:car_in_corridor","post:platform_stay","speed:minus_one:some"],"rules_hit":["F1+","F10+","F11+","F2+","F3+","F4+","F4-","F4-slow","F5+","F6+","F7-moving","F7-reach","F9+"],"seed":292000},
 "recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1786955687390,"ticks":[
 [240,31.54877012456189,34.57893215720722,9.1,-553,-1,false],
 [5493,31.54772185487115,34.578982310904024,7.3,4564,22.69,false],
