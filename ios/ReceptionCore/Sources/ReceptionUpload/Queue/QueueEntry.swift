@@ -25,14 +25,17 @@ public enum UploadStatus: String, Codable, Sendable, Equatable, CaseIterable {
 struct QueueEntry: Codable, Sendable, Equatable {
     var rideId: String
     var rideSecret: String?
+    /// The recording the ride came from (a local ID, never sent), so deleting the
+    /// recording finds its rides.
+    var recordingId: String?
     var summary: RideSummary
     var chunkCount: Int
     var status: UploadStatus
     var acked: Set<Int> = []
     /// The finish answer: `accepted` or `quarantined`.
     var answer: String?
-    /// Why a ride is rejected, deleted or delete_failed: an HTTP code, `expired`, `user`
-    /// or `server`.
+    /// Why a ride is rejected, deleted or delete_failed: an HTTP code, `expired`, `user`,
+    /// `withdrawn` or `server`.
     var reason: String?
     var queuedAt: Double
     var nextAt: Double
@@ -44,6 +47,14 @@ struct QueueEntry: Codable, Sendable, Equatable {
     var deletePending = false
     var deleteNextAt: Double?
     var deleteFails = 0
+
+    /// A delete call is owed, or the rider can still ask for one.
+    var needsDeleteBody: Bool { deletePending || status == .uploaded || status == .rejected || !status.isFinal }
+
+    static func tooShort(id: String, recording: String?, at now: Double) -> QueueEntry {
+        QueueEntry(rideId: id, rideSecret: nil, recordingId: recording, summary: RideSummary(), chunkCount: 0,
+                   status: .tooShort, queuedAt: now, nextAt: now)
+    }
 }
 
 /// The whole queue file.
@@ -60,6 +71,13 @@ struct QueueState: Codable, Sendable, Equatable {
     /// Recordings already turned into queue entries, so a recording is never filtered and
     /// queued twice (twice would send the same content under two ride IDs).
     var submittedRecordings: Set<String> = []
+
+    mutating func oweDelete(_ i: Int, now: Double) {
+        entries[i].deletePending = true
+        entries[i].deleteNextAt = now
+        entries[i].deleteFails = 0
+        deleteOrder.append(entries[i].rideId)
+    }
 }
 
 /// What My rides and the tests read about one ride.

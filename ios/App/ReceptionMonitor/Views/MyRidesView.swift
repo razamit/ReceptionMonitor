@@ -6,8 +6,8 @@ import ReceptionUpload
 /// Plain My rides screen: uploaded rides with status, ride ID and deletion code to copy,
 /// a Delete button per ride, and the raw recordings kept on this phone for 7 days.
 struct MyRidesView: View {
-    let model: MyRidesViewModel
-    let recordings: RidesViewModel
+    @Bindable var model: MyRidesViewModel
+    @Bindable var recordings: RidesViewModel
     @State private var pendingDelete: QueuedRide?
 
     var body: some View {
@@ -55,6 +55,14 @@ struct MyRidesView: View {
             .refreshable {
                 await model.refresh()
                 await recordings.reload()
+            }
+            .alert("Not deleted", isPresented: Binding(
+                get: { model.errorText != nil || recordings.errorText != nil },
+                set: { if !$0 { model.errorText = nil; recordings.errorText = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(model.errorText ?? recordings.errorText ?? "")
             }
             .confirmationDialog("Delete this ride from the server?", isPresented: Binding(
                 get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }

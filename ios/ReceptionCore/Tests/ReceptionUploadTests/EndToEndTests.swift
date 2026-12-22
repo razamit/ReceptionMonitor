@@ -37,6 +37,9 @@ import Testing
         let chunkCount = try #require(await queue.rides().first?.summary.sampleCount).quotient(500)
         #expect(chunkCount >= 2, "g0053 gives a ride of more than one chunk")
 
+        // Kept for the repeat below: the queue drops the bodies of an uploaded ride.
+        let store = try FileUploadStore(root: dir, protection: NoStorageProtection())
+        let chunk0 = try store.body(rideId: ids[0], call: .chunk, seq: 0)
         #expect(await queue.run() == .done)
         let uploaded = try #require(await queue.rides().first)
         print("e2e upload: status \(uploaded.status.rawValue), answer \(uploaded.answer ?? "-"), "
@@ -45,9 +48,7 @@ import Testing
         #expect(uploaded.answer == "accepted" || uploaded.answer == "quarantined")
 
         // A repeated chunk after finish is answered 200 (idempotent), not stored again.
-        let store = try FileUploadStore(root: dir, protection: NoStorageProtection())
-        let again = try await transport.send(UploadRequest(call: .chunk, rideId: ids[0], seq: 0,
-                                                           body: store.body(rideId: ids[0], call: .chunk, seq: 0),
+        let again = try await transport.send(UploadRequest(call: .chunk, rideId: ids[0], seq: 0, body: chunk0,
                                                            bodyFile: nil))
         guard case let .answered(code, body, _) = again else {
             Issue.record("no answer to the repeated chunk")

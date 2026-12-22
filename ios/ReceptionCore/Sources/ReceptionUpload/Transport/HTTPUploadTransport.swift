@@ -4,61 +4,78 @@ import FoundationNetworking
 #endif
 
 /// A plain URLSession transport (foreground session). Used by the Linux tests against the
-/// local stack and as the fallback where a background session is not available.
-public final class HTTPUploadTransport: UploadTransport, @unchecked Sendable {
-    private let endpoint: IngestEndpoint
-    private let session: URLSession
-    private let lock = NSLock()
-    private var inFlight: [String: [URLSessionTask]] = [:]
+/// local stack and as the fallback where a background session is not available. Refuses
+/// redirects: a 307 or 308 would post the body to another host.
+public final class HTTPUploadTransport: NSObject, UploadTransport, URLSessionDataDelegate, @unchecked Sendable {
+    private struct Flight {
+        let request: UploadRequest
+        let task: URLSessionTask
+        let continuation: CheckedContinuation<TransportOutcome, Never>
+        var body = Data()
+    }
 
-    public init(endpoint: IngestEndpoint, session: URLSession? = nil) {
+    private let endpoint: IngestEndpoint
+    private let stops = UploadStopList()
+    private let lock = NSLock()
+    private var inFlight: [Int: Flight] = [:]
+    private var session: URLSession!
+
+    /// With `session`, its configuration is used (tests); the delegate is always this one.
+    public init(endpoint: IngestEndpoint, session given: URLSession? = nil) {
         self.endpoint = endpoint
-        if let session {
-            self.session = session
-        } else {
-            let config = URLSessionConfiguration.ephemeral
-            config.httpCookieStorage = nil
-            config.urlCache = nil
-            config.requestCachePolicy = .reloadIgnoringLocalCacheData
-            self.session = URLSession(configuration: config)
-        }
+        super.init()
+        let config = given?.configuration ?? .ephemeral
+        config.httpCookieStorage = nil
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
     }
 
     public func send(_ request: UploadRequest) async throws -> TransportOutcome {
         try Task.checkCancellation()
+        let ticket = stops.ticket()
         var urlRequest = endpoint.request(for: request.call)
         urlRequest.httpBody = request.body
         return await withCheckedContinuation { (continuation: CheckedContinuation<TransportOutcome, Never>) in
-            let holder = TaskHolder()
-            let task = session.dataTask(with: urlRequest) { [weak self] data, response, error in
-                self?.forget(request.rideId, holder.task)
-                guard error == nil, let http = response as? HTTPURLResponse else {
-                    continuation.resume(returning: .noAnswer)
-                    return
+            let started = stops.start(request, ticket: ticket) {
+                let task = session.dataTask(with: urlRequest)
+                lock.withLock {
+                    inFlight[task.taskIdentifier] = Flight(request: request, task: task, continuation: continuation)
                 }
-                continuation.resume(returning: .answered(status: http.statusCode, body: data ?? Data(),
-                                                         retryAfterHeader: http.value(forHTTPHeaderField: "Retry-After")))
+                task.resume()
             }
-            holder.task = task
-            lock.withLock { inFlight[request.rideId, default: []].append(task) }
-            task.resume()
+            if !started { continuation.resume(returning: .noAnswer) }
         }
     }
 
     public func cancel(rideId: String) async {
-        let tasks = lock.withLock { inFlight.removeValue(forKey: rideId) ?? [] }
+        stops.stop(rideId: rideId)
+        cancelTasks { $0.rideId == rideId }
+    }
+
+    public func cancelUploads() async {
+        stops.stopUploads()
+        cancelTasks { $0.call != .delete }
+    }
+
+    private func cancelTasks(where matches: (UploadRequest) -> Bool) {
+        let tasks = lock.withLock { inFlight.values.filter { matches($0.request) }.map(\.task) }
         tasks.forEach { $0.cancel() }
     }
 
-    private func forget(_ rideId: String, _ task: URLSessionTask?) {
-        guard let task else { return }
-        lock.withLock {
-            inFlight[rideId]?.removeAll { $0 === task }
-            if inFlight[rideId]?.isEmpty == true { inFlight[rideId] = nil }
-        }
+    public func urlSession(_ session: URLSession, task: URLSessionTask,
+                           willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                           completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
     }
-}
 
-private final class TaskHolder: @unchecked Sendable {
-    var task: URLSessionTask?
+    public func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        lock.withLock { inFlight[dataTask.taskIdentifier]?.body.append(data) }
+    }
+
+    public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard let flight = lock.withLock({ inFlight.removeValue(forKey: task.taskIdentifier) }) else { return }
+        flight.continuation.resume(returning: error == nil
+            ? endpoint.outcome(of: flight.request.call, response: task.response, body: flight.body) : .noAnswer)
+    }
 }

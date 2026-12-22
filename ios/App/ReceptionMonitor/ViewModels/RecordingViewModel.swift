@@ -14,6 +14,8 @@ final class RecordingViewModel {
     /// False until launch housekeeping (recovery and purge) has run, so Start cannot
     /// race it.
     private(set) var isReady = false
+    /// Called when a recording starts, so uploads in flight stop.
+    var onRecordingStarted: (() -> Void)?
     /// Called when a recording ends, so the upload flow can pick it up.
     var onRecordingEnded: (() -> Void)?
 
@@ -41,6 +43,7 @@ final class RecordingViewModel {
         for await next in await manager.statusUpdates() {
             let wasRecording = status.phase == .recording
             status = next
+            if !wasRecording && next.phase == .recording { onRecordingStarted?() }
             if wasRecording && next.phase != .recording { onRecordingEnded?() }
         }
     }

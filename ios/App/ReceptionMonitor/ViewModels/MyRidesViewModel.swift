@@ -7,6 +7,10 @@ import ReceptionUpload
 @MainActor
 @Observable
 final class MyRidesViewModel {
+    static let deleteFailedText = "This could not be deleted. Free some space on the phone and try again."
+
+    /// Set when a delete failed; the ride is then still listed as it was.
+    var errorText: String?
     private let uploads: UploadCoordinator
 
     init(uploads: UploadCoordinator) { self.uploads = uploads }
@@ -18,7 +22,9 @@ final class MyRidesViewModel {
         uploads.kick()
     }
 
-    func delete(_ ride: QueuedRide) async { await uploads.delete(ride) }
+    func delete(_ ride: QueuedRide) async {
+        do { try await uploads.delete(ride) } catch { errorText = Self.deleteFailedText }
+    }
 
     func canDelete(_ ride: QueuedRide) -> Bool {
         ride.status != .deleted && ride.status != .deleteFailed && ride.status != .tooShort
