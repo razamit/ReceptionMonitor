@@ -46,7 +46,7 @@ object Invariants {
             }
         }
 
-        // 4. gps and interpolated samples lie in the leg's core range; an extrapolated
+        // 4. gps and interpolated samples lie in the leg's range (F5 step 3, widened by F7); an extrapolated
         // sample only in a leg that reports f7_start or f7_end (a departure extension after
         // a reversal split lies inside the leg's range, before its first on fix).
         val kept = res.legs.filter { it.outcome == LegOutcome.KEPT }

@@ -7,7 +7,7 @@ import kotlin.math.sqrt
 
 /**
  * An applied F7 extension: the station, the mode, the extension ticks in tick order, and
- * the whole no-fix stretch it came from as a tick range (NI-4's span).
+ * the whole stretch without a usable fix it came from as a tick range (NI-4's span).
  */
 class Extension(
     val station: Int,
@@ -16,24 +16,40 @@ class Extension(
     val stretch: IntRange,
 )
 
-/** F7: extend a kept leg to an underground station across the no-fix stretch at its end. */
+/**
+ * F7: extend a kept leg to an underground station across the stretch without a usable
+ * fix at its end. When it applies, the leg's range grows to F and the chain fixes become
+ * on fixes of the leg (F8 interpolates between them).
+ */
 internal class UndergroundExtension(
     private val bundle: GeometryBundle,
     private val graph: TrackGraph,
     private val p: FilterParams,
     private val infos: List<TickInfo>,
+    private val zones: StationZones,
+    private val near: NearStations,
 ) {
+    /** offBefore[i] = number of off ticks with index below i. */
+    private val offBefore = IntArray(infos.size + 1).also { a ->
+        for (i in infos.indices) a[i + 1] = a[i] + if (infos[i].cls == TickClass.OFF) 1 else 0
+    }
+
     /** The arrival extension of [leg], or null when F7 does not apply. */
-    fun arrival(leg: Leg): Extension? {
+    fun arrival(leg: Leg, takenUntil: Int): Extension? {
+        if (!leg.outerLast) return null
         val g = leg.movingFixes.lastOrNull() ?: return null
-        val chain = listOf(g) + leg.onFixes.filter { it > g }
+        val fx = leg.run.fixes
+        val chain = listOf(g) + (g + 1 until fx.size).filter { fx[it].tick <= leg.splitLast }
         if (!stillMoving(leg.run, chain)) return null
-        val f = leg.run.fixes[chain.last()]
+        val f = fx[chain.last()]
         val stretch = mutableListOf<Int>()
         var t = f.tick + 1
-        while (t < infos.size && infos[t].cls == TickClass.NO_FIX) stretch += t++
-        val speeds = leg.movingFixes.takeLast(p.f7MeanSpeedFixes).map { leg.run.fixes[it].speed }
-        return extend(leg, f, leg.lastGroupDir, +1, stretch, speeds)
+        while (t < infos.size && infos[t].nearest == null && t > takenUntil) stretch += t++
+        val speeds = leg.movingFixes.takeLast(p.f7MeanSpeedFixes).map { fx[it].speed }
+        val e = extend(leg, f, chain, leg.lastGroupDir, +1, stretch, speeds) ?: return null
+        leg.lastTick = f.tick
+        leg.onFixes = (leg.onFixes + chain).distinct().sorted()
+        return e
     }
 
     /**
@@ -41,31 +57,40 @@ internal class UndergroundExtension(
      * previous kept leg's arrival extension (-1 when none); the stretch stops after it.
      */
     fun departure(leg: Leg, takenUntil: Int): Extension? {
+        if (!leg.outerFirst) return null
         val g = leg.movingFixes.firstOrNull() ?: return null
-        val chain = listOf(g) + leg.onFixes.filter { it < g }.reversed()
+        val fx = leg.run.fixes
+        val chain = listOf(g) + (g - 1 downTo 0).filter { fx[it].tick >= leg.splitFirst }
         if (!stillMoving(leg.run, chain)) return null
-        val f = leg.run.fixes[chain.last()]
+        val f = fx[chain.last()]
         val stretch = mutableListOf<Int>()
         var t = f.tick - 1
-        while (t >= 0 && t > takenUntil && infos[t].cls == TickClass.NO_FIX) stretch += t--
-        val speeds = leg.movingFixes.take(p.f7MeanSpeedFixes).map { leg.run.fixes[it].speed }
-        return extend(leg, f, leg.firstGroupDir, -1, stretch, speeds)?.let { e ->
-            Extension(e.station, e.mode, e.ticks.reversed(), e.stretch)
-        }
+        while (t >= 0 && t > takenUntil && infos[t].nearest == null) stretch += t--
+        val speeds = leg.movingFixes.take(p.f7MeanSpeedFixes).map { fx[it].speed }
+        val e = extend(leg, f, chain, leg.firstGroupDir, -1, stretch, speeds) ?: return null
+        leg.firstTick = f.tick
+        leg.onFixes = (leg.onFixes + chain).distinct().sorted()
+        return Extension(e.station, e.mode, e.ticks.reversed(), e.stretch)
     }
 
     /**
-     * F7 step 1: every on fix after G ([chain] holds G, then the leg's on fixes going
-     * outward) moves at the F4 speed or more. A missing speed (absent or negative) is
-     * derived from the progress change to the fix before it in the chain.
+     * F7 step 1: every on fix of [chain] after G (G first, then the split range's on
+     * fixes going outward) comes at most the F4 fix gap after the chain fix before it,
+     * with no off fix between them, and moves at the F4 speed or more. A missing speed
+     * (absent or negative) is the progress change to that chain fix over the seconds.
      */
     private fun stillMoving(run: Run, chain: List<Int>): Boolean {
         for (i in 1 until chain.size) {
             val prev = run.fixes[chain[i - 1]]
             val k = run.fixes[chain[i]]
+            val seconds = abs(k.tMs - prev.tMs) / 1000.0
+            if (seconds > p.f4MaxFixGapS) return false
+            val lo = min(prev.tick, k.tick)
+            val hi = max(prev.tick, k.tick)
+            if (offBefore[hi] - offBefore[lo + 1] > 0) return false
             val fx = infos[k.tick].fix
             val reported = fx?.takeIf { it.speedPresent && it.speedMps!! >= 0 }?.speedMps
-            val speed = reported ?: (abs(k.p - prev.p) / (abs(k.tMs - prev.tMs) / 1000.0))
+            val speed = reported ?: (abs(k.p - prev.p) / seconds)
             if (speed < p.f4MinSpeedMps) return false
         }
         return true
@@ -91,10 +116,13 @@ internal class UndergroundExtension(
 
     /**
      * [side] +1 for an arrival (leave F along the heading), -1 for a departure (against
-     * it). [stretch] holds the no-fix ticks moving away from F, nearest first. [speeds]
+     * it). [chain] holds G and the fixes out to F. [stretch] holds the ticks without a
+     * usable fix moving away from F, nearest first. [speeds]
      * are the speeds of the moving fixes that give v (all at least the F4 speed).
      */
-    private fun extend(leg: Leg, f: OnFix, groupDir: Int, side: Int, stretch: List<Int>, speeds: List<Double>): Extension? {
+    private fun extend(
+        leg: Leg, f: OnFix, chain: List<Int>, groupDir: Int, side: Int, stretch: List<Int>, speeds: List<Double>,
+    ): Extension? {
         val orient = leg.run.orientation[f.pos.line] ?: return null
         if (groupDir == 0 || orient == 0) return null
         val leaveDir = orient * groupDir * side
@@ -112,6 +140,10 @@ internal class UndergroundExtension(
             }
         }
         val path = bestPath ?: return null
+        // Station before the target: a stop at or a pass through a station near it means a
+        // bus or a car could have followed the track from there (no second target tried).
+        val nearIds = near.of(bestStation)
+        if ((leg.onFixes + chain).any { zones.stationAt(leg.run.fixes[it].pos) in nearIds }) return null
         val dist = path.length
         val a = p.f7BrakeMps2
         val bigT = if (stretch.isEmpty()) 0.0 else abs(infos[stretch.last()].tMs - f.tMs) / 1000.0
