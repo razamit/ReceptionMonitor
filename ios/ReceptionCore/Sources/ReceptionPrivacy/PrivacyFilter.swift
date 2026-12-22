@@ -24,16 +24,28 @@ public struct PrivacyFilter: Sendable {
     }
 
     public func run(_ recording: FilterRecording) -> FilterResult {
+        var spans: [ClosedRange<Int>] = []
+        return run(recording, spans: &spans)
+    }
+
+    /// Runs the filter and gives, per ride, NI-4's span (SPEC.md section 5): from the
+    /// first tick of the start station visit to the last tick of the end station visit,
+    /// widened to the whole F7 stretch at either end where F7 applied. The spans do not
+    /// change the result; only the property tests read them.
+    func run(_ recording: FilterRecording, spans: inout [ClosedRange<Int>]) -> FilterResult {
+        spans = []
         do {
-            return try evaluate(recording)
+            return try evaluate(recording, spans: &spans)
         } catch let error as FilterError {
+            spans = []
             return .failed(error)
         } catch {
+            spans = []
             return .failed(.computation)
         }
     }
 
-    private func evaluate(_ recording: FilterRecording) throws -> FilterResult {
+    private func evaluate(_ recording: FilterRecording, spans: inout [ClosedRange<Int>]) throws -> FilterResult {
         let checked: CheckedRecording
         switch TickClassifier.check(recording, geometry: geometry, params: params,
                                     builtFilterVersion: Self.builtFilterVersion) {
@@ -72,7 +84,9 @@ public struct PrivacyFilter: Sendable {
             }
             switch try writer.write(placed[clip.kept], from: clip.from, to: clip.to, ticks: ticks,
                                     wallMsAtT0: checked.wallMsAtT0) {
-            case let .ride(ride): rides.append(ride)
+            case let .ride(ride):
+                rides.append(ride)
+                spans.append(span(placed, clip: clip, start: starts[i], end: ends[i]))
             case let .dropped(outcome): legs[i].outcome = outcome
             }
         }
@@ -82,5 +96,19 @@ public struct PrivacyFilter: Sendable {
                       f7Start: starts[i].map { ExtensionReport(station: geometry.stations[$0.station].id, mode: $0.mode) })
         }
         return FilterResult(status: .ok, error: nil, legs: reports, rides: rides)
+    }
+
+    /// NI-4's span for one ride: the placed ticks in S1 right up to `a`, and in Sn from
+    /// `b` on, widened to the F7 stretches.
+    private func span(_ placed: [PlacedTick], clip: StationClipper.Clip, start: Extension?, end: Extension?) -> ClosedRange<Int> {
+        var byTick: [Int: PlacedTick] = [:]
+        for p in placed { byTick[p.tick] = p }
+        var lo = clip.aTick + 1
+        while let p = byTick[lo - 1], geometry.station(at: p.pos) == clip.from { lo -= 1 }
+        var hi = clip.bTick - 1
+        while let p = byTick[hi + 1], geometry.station(at: p.pos) == clip.to { hi += 1 }
+        if let start { lo = min(lo, start.stretch.lowerBound) }
+        if let end { hi = max(hi, end.stretch.upperBound) }
+        return lo...hi
     }
 }
