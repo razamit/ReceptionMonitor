@@ -1,6 +1,7 @@
 package com.rzailabs.receptionmonitor.recorder.session
 
 import com.rzailabs.receptionmonitor.model.RawFix
+import com.rzailabs.receptionmonitor.model.TickReadings
 
 /** What the recorder is doing, for the UI and the notification. */
 sealed interface RecorderStatus {
@@ -21,6 +22,8 @@ sealed interface RecorderStatus {
         /** Age of [lastFix] at the last tick, in seconds. */
         val lastFixAgeS: Long?,
         val gps: GpsState,
+        /** Radio, network, test and device values of the last tick, shown to the rider only. */
+        val readings: TickReadings? = null,
     ) : RecorderStatus
 
     data object Stopping : RecorderStatus

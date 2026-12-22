@@ -62,7 +62,7 @@ class ViewModelTest {
 
     @Test
     fun rideRowFormatsInTheGivenZone() {
-        val vm = RideListViewModel(emptyFlow(), ZoneId.of("Asia/Jerusalem"), Locale.ENGLISH)
+        val vm = RideListViewModel(emptyFlow(), zone = ZoneId.of("Asia/Jerusalem"), locale = Locale.ENGLISH)
         val row = vm.toRow(
             RecordingSummary("a", 1_799_996_400_000L, 1_799_996_400_000L + 6_120_000, 6_120,
                 RecordingState.RECORDED, EndReason.USER, 1_224, 1_100, ticksPurged = true),

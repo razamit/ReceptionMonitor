@@ -1,23 +1,117 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Hebrew is the default language; English is in values-en. -->
 <resources>
-    <string name="app_name">ReceptionMonitor</string>
-    <string name="start_ride">Start ride</string>
-    <string name="stop_ride">Stop</string>
-    <string name="stopping">Stopping</string>
-    <string name="starting">Starting</string>
-    <string name="idle_hint">Press Start when you board the train, and Stop after you get off.</string>
-    <string name="need_location">Recording needs precise location. Allow it to start a ride.</string>
-    <string name="need_notifications">Notifications are off, so the recording notification may not show.</string>
-    <string name="status_running">Running %1$s</string>
-    <string name="status_ticks">Ticks: %1$d, with a fresh fix: %2$d</string>
-    <string name="status_gps_waiting">GPS: waiting for a fix</string>
-    <string name="status_gps_fix">GPS: fix, accuracy %1$s m, %2$d s old</string>
-    <string name="status_gps_lost">GPS: no fix now, last one %1$d s old</string>
-    <string name="last_end">Last recording ended: %1$s</string>
-    <string name="rides_title">Recordings</string>
-    <string name="rides_empty">No recordings yet.</string>
-    <string name="ride_row">%1$s, %2$s, %3$d ticks, %4$d with fix</string>
-    <string name="ride_recording">recording now</string>
-    <string name="ride_purged">raw data purged</string>
-    <string name="unknown">unknown</string>
+    <string name="app_name" translatable="false">ReceptionMonitor</string>
+    <string name="text_lang">he</string>
+    <string name="tab_status">נסיעה</string>
+    <string name="tab_rides">הנסיעות שלי</string>
+    <string name="tab_settings">הגדרות</string>
+    <string name="back">חזרה</string>
+    <string name="cancel">ביטול</string>
+    <string name="yes">כן</string>
+    <string name="no">לא</string>
+    <string name="dash">-</string>
+    <string name="unknown">לא ידוע</string>
+    <string name="not_now">לא עכשיו</string>
+    <string name="text_missing">לא הצלחנו לטעון את הטקסט. ההקלטה נשארת כבויה.</string>
+
+    <string name="consent_continue">המשך</string>
+    <string name="privacy_policy">מדיניות פרטיות</string>
+
+    <string name="perm_continue">המשך</string>
+    <string name="perm_open_settings">פתיחת ההגדרות</string>
+    <string name="perm_location_title">מיקום בזמן הנסיעה</string>
+    <string name="perm_location_body">האפליקציה רושמת איפה על הקו נלקחה כל מדידה, רק בזמן שנסיעה מוקלטת. בחלון הבא בחרו מדויק ובזמן השימוש באפליקציה.</string>
+    <string name="perm_precise_title">צריך מיקום מדויק</string>
+    <string name="perm_precise_body">מיקום משוער לא מספיק כדי לדעת על איזה חלק של הקו אתם. בחלון הבא בחרו מדויק.</string>
+    <string name="perm_blocked_title">המיקום כבוי לאפליקציה הזו</string>
+    <string name="perm_blocked_body">אנדרואיד לא ישאל שוב. פתחו את הגדרות האפליקציה, הרשאות, מיקום, ובחרו לאפשר רק בזמן השימוש באפליקציה, עם מיקום מדויק פעיל.</string>
+    <string name="perm_notif_title">התראת הקלטה</string>
+    <string name="perm_notif_body">בזמן ההקלטה התראה מראה שהנסיעה מוקלטת, עם כפתור עצירה. אם תסרבו, הנסיעה עדיין תוקלט.</string>
+
+    <string name="start_ride">התחלת נסיעה</string>
+    <string name="stop_ride">עצירה</string>
+    <string name="starting">מתחילים</string>
+    <string name="stopping">עוצרים</string>
+    <string name="idle_hint">לחצו התחלה כשאתם עולים לרכבת, ועצירה אחרי שירדתם.</string>
+    <string name="stop_hint">לחצו עצירה רק אחרי שירדתם מהרכבת. לפני ירושלים הקטע האחרון ארוך.</string>
+    <string name="need_location">ההקלטה צריכה מיקום מדויק. אשרו אותו כדי להתחיל נסיעה.</string>
+    <string name="last_end">ההקלטה האחרונה הסתיימה: %1$s</string>
+    <string name="status_running">מקליטים %1$s</string>
+
+    <string name="section_location">מיקום</string>
+    <string name="section_network">רשת</string>
+    <string name="section_signal">אות</string>
+    <string name="section_tests">בדיקות וסוללה</string>
+    <string name="status_gps_waiting">GPS: ממתינים למיקום</string>
+    <string name="status_gps_fix">GPS: דיוק %1$s מ\', מיקום מלפני %2$d ש\'</string>
+    <string name="status_gps_lost">GPS: אין כרגע מיקום שמיש, האחרון מלפני %1$d ש\'</string>
+    <string name="corridor_in">מסנן הפרטיות: על מסדרון המסילה</string>
+    <string name="corridor_out">מסנן הפרטיות: מחוץ למסדרון, הנקודה הזו לא נשמרת</string>
+    <string name="corridor_no_fix">מסנן הפרטיות: עדיין אין מיקום</string>
+    <string name="corridor_no_geometry">מסנן הפרטיות: מפת המסילה חסרה, שום דבר לא יישמר</string>
+    <string name="field_ticks">דגימות (עם מיקום עדכני)</string>
+    <string name="ticks_value">%1$d (%2$d)</string>
+    <string name="field_operator">מפעיל</string>
+    <string name="field_sim">מפעיל ה-SIM</string>
+    <string name="field_rat">רשת רדיו</string>
+    <string name="field_override">תצוגה (override)</string>
+    <string name="field_service">בשירות</string>
+    <string name="field_data">נתונים</string>
+    <string name="field_transport">רשת ברירת מחדל</string>
+    <string name="field_roaming">נדידה</string>
+    <string name="field_lte_rsrp">LTE RSRP</string>
+    <string name="field_lte_rsrq">LTE RSRQ</string>
+    <string name="field_lte_sinr">LTE SINR</string>
+    <string name="field_nr_rsrp">5G SS-RSRP</string>
+    <string name="field_nr_rsrq">5G SS-RSRQ</string>
+    <string name="field_nr_sinr">5G SS-SINR</string>
+    <string name="field_cell_id">מזהה תא</string>
+    <string name="field_pci">PCI</string>
+    <string name="field_band">תדר (band)</string>
+    <string name="field_arfcn">ערוץ (ARFCN)</string>
+    <string name="field_cell_age">גיל נתוני התא</string>
+    <string name="ms_value">%1$d מ\"ש</string>
+    <string name="field_latency">השהיה אחרונה</string>
+    <string name="latency_value">%1$d מ\"ש, לפני %2$d ש\'</string>
+    <string name="field_colo">אתר Cloudflare</string>
+    <string name="field_throughput">בדיקת מהירות אחרונה</string>
+    <string name="throughput_value">הורדה %1$s, העלאה %2$s kbps, לפני %3$d ש\'</string>
+    <string name="test_failed">נכשלה (%1$s), לפני %2$d ש\'</string>
+    <string name="field_battery">סוללה</string>
+    <string name="battery_value">%1$d%%</string>
+    <string name="battery_charging">%1$d%%, בטעינה</string>
+
+    <string name="end_user">נעצרה</string>
+    <string name="end_no_fix_after_fix">אין GPS על המסילה 15 דקות</string>
+    <string name="end_no_fix_from_start">אין GPS ב-30 הדקות הראשונות</string>
+    <string name="end_max_duration">מגבלת 5 שעות</string>
+    <string name="end_low_battery">סוללה מתחת ל-10%</string>
+    <string name="end_service_destroyed">נעצרה על ידי המערכת</string>
+    <string name="end_interrupted">נקטעה</string>
+    <string name="end_error">שגיאה</string>
+
+    <string name="upload_unavailable">העלאה לא זמינה בגרסה הזו. הנסיעות נשארות בטלפון.</string>
+    <string name="rides_empty">עדיין אין הקלטות.</string>
+    <string name="ride_recording">מקליטים עכשיו</string>
+    <string name="ride_duration">משך: %1$s</string>
+    <string name="ride_ticks">דגימות: %1$d, עם מיקום עדכני: %2$d</string>
+    <string name="ride_end">הסתיימה: %1$s</string>
+    <string name="ride_purged">הנתונים הגולמיים נמחקו אחרי 7 ימים</string>
+    <string name="filter_running">מסנן הפרטיות: עובד</string>
+    <string name="filter_none_kept">מסנן הפרטיות: לא נמצאה נסיעה מתחנה לתחנה, שום דבר לא היה עולה</string>
+    <string name="filter_kept">נשמרו %1$d נסיעות, %2$s ק\"מ, %3$d דגימות: %4$s</string>
+    <string name="filter_failed">מסנן הפרטיות נעצר (%1$s), שום דבר לא היה עולה</string>
+    <string name="export_debug">ייצוא (דיבאג)</string>
+    <string name="export_failed">הייצוא נכשל: אין נתונים גולמיים או מפת מסילה.</string>
+    <string name="delete">מחיקה</string>
+    <string name="delete_confirm">למחוק את ההקלטה הזו ואת הנתונים הגולמיים שלה מהטלפון?</string>
+
+    <string name="language_hint">שפה: עברית או אנגלית, בהגדרות אנדרואיד, אפליקציות, ReceptionMonitor, שפה.</string>
+    <string name="withdraw">ביטול ההסכמה</string>
+    <string name="withdraw_confirm">ההקלטה תיעצר והאפליקציה לא תקליט עד שתסכימו שוב. נסיעות שכבר בטלפון נשארות עד שתמחקו אותן.</string>
+    <string name="versions_title">גרסאות</string>
+    <string name="version_app">אפליקציה %1$s</string>
+    <string name="version_consent">טקסט הסכמה %1$d</string>
+    <string name="version_filter">מסנן %1$s, מפת מסילה %2$s</string>
 </resources>

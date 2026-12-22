@@ -12,4 +12,10 @@ interface RecorderHost {
 
     /** Opens the app's recording screen from the notification. */
     fun openAppIntent(): PendingIntent
+
+    /**
+     * False while the rider has not given consent to the current consent text. The
+     * launcher and the service then start nothing (plan section 4, item 2).
+     */
+    fun recordingAllowed(): Boolean = true
 }
