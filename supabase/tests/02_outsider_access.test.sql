@@ -26,9 +26,9 @@ select fx.ride_id, sha256('secret'::bytea), 'processed',
   'SM-S921B', '42502', 'api', 'cellcom', false, false, '2027-01-05T07:00:00+02:00'::timestamptz, 6120, 1,
   0, 0
 from fx;
-insert into app.samples (ride_id, idx, t_offset_s, lat, lon, loc_source, accuracy_m, rat,
+insert into app.samples (ride_id, seq, pos, idx, t_offset_s, lat, lon, loc_source, accuracy_m, rat,
   in_service, data_state, transport, cell_id)
-select fx.ride_id, 0, 0, 32.79412, 35.00231, 'gps', 12, 'LTE',
+select fx.ride_id, 0, 0, 0, 0, 32.79412, 35.00231, 'gps', 12, 'LTE',
   true, 'connected', 'cellular', 123456789 from fx;
 insert into app.limiter_keys (day, key) select fx.key_day, sha256('limiter key'::bytea) from fx;
 insert into app.deletions (ride_id, deleted_date) select fx.del_id, current_date from fx;

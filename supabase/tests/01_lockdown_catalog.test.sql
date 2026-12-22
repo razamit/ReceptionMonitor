@@ -3,7 +3,7 @@
 -- views and functions that W06, W07 and W24 add later.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(27);
 
 -- Roles that must never reach app or api. service_role is the ingest function: it gets
 -- EXECUTE on W06's RPCs only, never a table. exporter reads api views only.
@@ -53,8 +53,9 @@ $$, array['geom_versions', 'lines', 'track', 'tunnels', 'segments', 'stations',
   'station_lines', 'junctions', 'routes', 'route_parts', 'underground_reach',
   'network_groups', 'operators', 'rides', 'ride_chunks', 'samples', 'ride_segments',
   'ride_events', 'ride_stubs', 'deletions', 'segment_stats', 'field_stats', 'config',
-  'rate_limits', 'limiter_keys', 'ingest_counters'],
-  'app holds exactly the W05 tables');
+  'rate_limits', 'limiter_keys', 'ingest_counters', 'contract_schemas', 'size_measurements',
+  'test_clock'],
+  'app holds exactly the W05 and W06 tables');
 
 -- 8 no table privilege of any kind for the outsiders on any relation in app
 select is_empty($$
@@ -125,6 +126,22 @@ select is_empty($$
   where p.pronamespace in ('app'::regnamespace, 'api'::regnamespace)
     and has_function_privilege(r.role, p.oid, 'EXECUTE')
 $$, 'no outsider can execute a function in app or api (W06 RPCs live in schema rpc, see 05)');
+
+-- 16b schema rpc: only service_role executes, and only the three W06 RPCs; every one is
+-- SECURITY DEFINER with an empty search_path and VOLATILE (PostgREST answers GET for
+-- STABLE and IMMUTABLE functions).
+select set_eq($$
+  select r.role || ' ' || p.oid::regprocedure::text from outsiders r cross join pg_proc p
+  where p.pronamespace = 'rpc'::regnamespace and has_function_privilege(r.role, p.oid, 'EXECUTE')
+$$, array['service_role rpc.delete_ride(jsonb)', 'service_role rpc.finish_ride(jsonb)',
+          'service_role rpc.ingest_chunk(jsonb,bytea,boolean,integer)'],
+  'in schema rpc only service_role executes, and only ingest_chunk, finish_ride and delete_ride');
+select is_empty($$
+  select p.oid::regprocedure from pg_proc p
+  where p.pronamespace = 'rpc'::regnamespace
+    and (not p.prosecdef or p.provolatile <> 'v' or p.proowner <> 'postgres'::regrole
+         or not coalesce(p.proconfig @> array['search_path=""'], false))
+$$, 'every rpc function is a VOLATILE SECURITY DEFINER owned by postgres with an empty search_path');
 
 -- 17 a null proacl means the default ACL, which lets PUBLIC execute
 select is_empty($$
