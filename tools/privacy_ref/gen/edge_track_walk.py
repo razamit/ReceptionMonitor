@@ -53,7 +53,7 @@ KINDS = ["on_stop", "on_car12", "on_car20", "dark_on_car12", "dark_on_car20", "d
 SPEEDS, SECONDS, LATERALS = (1.0, 1.5, 2.0), (120, 300, 440, 600), (10.0, 25.0)
 RESIDUAL = list(itertools.product(sorted(PLACES), ["car_walk_car"], (0.0, 1.0, 2.0), (120, 300, 440, 480, 600),
                                   (10.0, 25.0, 35.0)))
-STRIDE = 24
+STRIDE = 23  # not a divisor of the 24 speed, time and distance combinations of a kind
 _W = {}
 
 

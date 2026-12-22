@@ -267,8 +267,10 @@ at its last on fix.
 
    What is still published, on purpose: (1) A vehicle at 8 m/s or more beside the track
    from one station zone to another (plan section 4), and now also a stop it makes on the
-   way when all conditions above hold: a stay or a walk within 40 m of the track, at most
-   480 s between two station zones. (2) A stay without a fix, when the next fix is so far
+   way when all conditions above hold: a stay or a walk within `20 + acc_m` m (at most 40)
+   of the track, at most 480 s between two station sightings. This includes a train rider
+   who goes on from a station by car or bus along the track and stops on the way: the
+   filter cannot tell the vehicle from the next train. (2) A stay without a fix, when the next fix is so far
    on that the whole step still averages 8 m/s: the samples of that time are interpolated
    along the track, so they show no real place, only a train that was slower than the real
    one (W04 re-check 2, N3). (3) A stay of up to 180 s inside the zone of a station on the

@@ -74,6 +74,24 @@ def track_stop_sum_starts_again_at_a_station(tk):
     return None, lambda r: rides(r) == WHOLE
 
 
+@case("F5", "over", "synthetic.eq1")
+def track_stop_sum_starts_again_after_a_cut(tk):
+    """Three stops of 300 s between F and B, 1 km at speed between them. The second one
+    passes 480 s in total and cuts; the sum is 0 after a cut, so the third holds. Two
+    legs, the second from the first moving fix after the second stop."""
+    _from_a(tk)
+    _to(tk, 1000, 20000, 100, 20.0)
+    _slow(tk, 59)
+    _to(tk, 20100, 21100, 100, 20.0)
+    tk.dwell("s", 21120, 59, lateral=8.0)
+    after = len(tk.ticks)
+    _to(tk, 21200, 22200, 100, 20.0)
+    tk.dwell("s", 22220, 59, lateral=8.0)
+    _to(tk, 22300, 40000, 100, 20.0)
+    tk.dwell("s", 40000, 12, lateral=5)
+    return None, lambda r: rides(r) == CUT and len(r["legs"]) == 2 and r["legs"][1]["first_tick"] == after
+
+
 # ---- distance: 20 m plus the accuracy, at most 40 m ---------------------------------
 def _one_far(lat, lateral, acc):
     def stand(t):

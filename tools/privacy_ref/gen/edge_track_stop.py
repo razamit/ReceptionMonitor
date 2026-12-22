@@ -241,6 +241,18 @@ def hof_navon_signal_stop_600s_splits(bundle, geom):
 
 
 @case
+def netivot_beer_sheva_crawl_over_junction_splits(bundle, geom):
+    """An honest crawl (6 m/s for 600 m) over the junction of negev-west (its km 60.9) and
+    south (its km 74.6): a track stop is on one line, so it is cut. No zone of negev-west
+    lies between the two m values, so only the one-line condition sees it. The price is
+    the ride after Ofakim: the rest, Beer Sheva North to Center, is too short alone."""
+    pieces = [("negev-west", 32161.0, 60948.0), ("south", 74605.0, 86728.0)]
+    crawl = ("crawl", 60948.0 - 32161.0 - 300.0, 6.0, 600.0)
+    rec, labels = ride(bundle, geom, pieces, [crawl])
+    return rec, labels, expect(labels, [("netivot", "ofakim")])
+
+
+@case
 def kiryat_haim_home_in_zone_240s_then_car(bundle, geom):
     """Re-check 2 N2: off at Kiryat Haim, 240 s at a home inside its zone (m 21100, 60 m
     from the track), then a car at 12 m/s through Kiryat Motzkin's zone. The stop splits

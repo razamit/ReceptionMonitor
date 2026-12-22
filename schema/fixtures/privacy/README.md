@@ -22,6 +22,14 @@ cd tools/privacy_ref
 - `cases/e-real-<name>.json`: hand-made rides on the real phone bundle (`case.geometry`
   is the geometry version, `case.side` is `real`): a rider who leaves the train near an
   underground station, walks above a tunnel, or has iOS speeds missing.
+- `cases/e-trackstop-<name>.json`: hand-made rides on the real phone bundle with a stop or
+  a crawl on open track (F5 step 3, track stop), which must stay whole; the controls that
+  must still be cut (600 s, a crawl over a junction, a home inside a station zone); and
+  the generated traces of ticket 0024.
+- `cases/e-trackwalk-<NNN>-<station>-<kind>-v<speed>-<seconds>s-<metres>m.json`: a train to
+  a station, then a walk beside the track, with a car or the next train after it in most
+  kinds. Every 23rd trace of the walk grid (`gen/edge_track_walk.py`, which lists the
+  kinds). No walk sample outside a station zone may be published.
 - `geometry/synthetic.N.json`, `geometry/synthetic.eqN.json`: the synthetic bundles the
   edge cases name in `case.geometry`. Same format as the phone bundle.
 

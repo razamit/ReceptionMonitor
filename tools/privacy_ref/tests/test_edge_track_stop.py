@@ -1,10 +1,13 @@
 """Decision 24 on the real bundle: honest rides with a stop or a crawl on open track are
 published whole, and walks along the track are not. make_fixtures runs every walk; this
-is a slice the stored fixtures do not hold (every 24th trace from trace 12)."""
+is a slice the stored fixtures do not hold (every 23rd trace from trace 12)."""
 
 import pytest
 
 from gen import edge_track_stop, edge_track_walk
+from gen.edge_recheck import BIN, COAST, HOF, Trace
+from gen.edge_track_stop import M
+from gen.motion import Path
 from privacy_ref.geo import Bundle
 from privacy_ref.model import filter_recording
 from privacy_ref.paths import bundle_path, latest_geom_version
@@ -41,6 +44,24 @@ def test_residual_is_bounded(seconds, published, params):
     r = filter_recording(rec, BUNDLE, params)
     walk = [s["tick"] for x in r["rides"] for s in x["samples"] if labels[s["tick"]] == "walk"]
     assert 5 * len(walk) == published
+
+
+@pytest.mark.parametrize("seconds,lateral,published", [(300, 10, 300), (450, 27, 450), (480, 10, 0), (300, 30, 0)])
+def test_residual_holds_for_a_rider_who_goes_on_by_car(seconds, lateral, published, params):
+    """The same residual after a real train ride: Hof HaCarmel to Binyamina, 60 s there, a
+    car beside the track from Binyamina's zone, a stop, the car on to the next zones.
+    Published up to f5_track_stop_max_s, within 28 m (20 m plus the accuracy, 8 m)."""
+    m_stop, m_to = edge_track_walk._open_gap(BUNDLE, BIN)
+    tr = Trace(BUNDLE)
+    tr.at(COAST, M[HOF], 8, "platform", 60)
+    edge_track_stop.Driver(tr, Path(BUNDLE, [(COAST, M[HOF], M[BIN])])).run()
+    tr.at(COAST, M[BIN], 8, "platform", 60)
+    tr.move(Path(BUNDLE, [(COAST, M[BIN], m_stop)]), 20.0, 20, "vehicle")
+    tr.at(COAST, m_stop, lateral, "home", seconds)
+    edge_track_walk._car(tr, m_stop, 1, 20.0, m_to - m_stop)
+    rec, labels = tr.recording(GEOM)
+    r = filter_recording(rec, BUNDLE, params)
+    assert 5 * sum(labels[s["tick"]] == "home" for x in r["rides"] for s in x["samples"]) == published
 
 
 def test_slow_stretch_reference():

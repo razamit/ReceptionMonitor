@@ -11,7 +11,7 @@ hit every rule F1 to F11 on both outcomes in at least 10 traces. Every 20th case
 case 3) is the "left the train near an underground station" part, every 10th (from case
 5) has a stop on open track. The 5,940 traces of gen/edge_grid.py, the 888 of
 gen/edge_grid_more.py and the walks along the track of gen/edge_track_walk.py run every
-time; every 67th, 20th and 24th are stored as edge cases. --check
+time; every 67th, 20th and 23rd are stored as edge cases. --check
 regenerates in memory and compares with the files on disk."""
 
 from __future__ import annotations
