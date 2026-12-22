@@ -9,9 +9,10 @@ import kotlin.math.ceil
 
 /**
  * What the property tests need beside the result (NI-1 window, NI-4 spans, invariant 5):
- * each tick's class and F1 verdict, the runs' core ranges, the number of moving groups,
- * and per ride the tick span NI-4 cuts the recording to (start station visit to end
- * station visit, widened to the F7 stretches).
+ * each tick's class and F1 verdict, the runs' ranges, the number of moving groups, and
+ * per ride the tick span NI-4 cuts the recording to (SPEC.md section 5: the leg's range,
+ * widened over an F5 split to the group on its other side, back to the start of F8a's
+ * line memory, and to the F7 stretches).
  */
 class FilterTrace(
     val classes: List<TickClass>,
@@ -33,6 +34,7 @@ class PrivacyFilter(
     private val params: FilterParams,
 ) {
     private val graph = bundle?.let { TrackGraph(it) }
+    private val near = bundle?.let { NearStations(it, graph!!, params) }
 
     fun filter(rec: FilterRecording): FilterResult = filterTraced(rec).first
 
@@ -63,7 +65,7 @@ class PrivacyFilter(
             legs += splitter.legs(r, groups)
         }
 
-        val f7 = UndergroundExtension(b, g, params, infos)
+        val f7 = UndergroundExtension(b, g, params, infos, zones, near!!)
         val clipper = StationClipper(zones, params)
         val reports = mutableListOf<LegReport>()
         val rides = mutableListOf<FilteredRide>()
@@ -75,7 +77,7 @@ class PrivacyFilter(
                 reports += LegReport(leg.firstTick, leg.lastTick, leg.outcome)
                 continue
             }
-            val end = f7.arrival(leg)
+            val end = f7.arrival(leg, takenUntil)
             val start = f7.departure(leg, takenUntil)
             end?.let { takenUntil = it.ticks.last().first }
             val placed = LegPositioner.place(leg, infos, start, end)
@@ -88,9 +90,7 @@ class PrivacyFilter(
                 if (outcome == LegOutcome.KEPT) {
                     rides += ride(clip, rec.wallMsAtT0!!, infos)
                     keptRuns += leg.run
-                    val lo = minOf(clip.visitFirst, start?.stretch?.first ?: Int.MAX_VALUE)
-                    val hi = maxOf(clip.visitLast, end?.stretch?.last ?: Int.MIN_VALUE)
-                    spans += lo..hi
+                    spans += cutSpan(leg, infos, start, end)
                 }
             }
             reports += LegReport(
@@ -108,6 +108,27 @@ class PrivacyFilter(
             rideSpans = spans,
         )
         return FilterResult(ok = true, error = null, legs = reports, rides = rides) to trace
+    }
+
+    /**
+     * NI-4's span for the ride of [leg] (SPEC.md section 5, the model's `_cut_span`): the
+     * leg's range; over an F5 split at either end of its split range to the whole moving
+     * group on the other side; back to the latest on fix at or before that start that F8a
+     * places on its nearest track (the line memory starts there); then the F7 stretches.
+     */
+    private fun cutSpan(leg: Leg, infos: List<TickInfo>, start: Extension?, end: Extension?): IntRange {
+        val fx = leg.run.fixes
+        var lo = leg.firstTick
+        var hi = leg.lastTick
+        leg.groups.lastOrNull { fx[it.fixes.last()].tick < leg.splitFirst }?.let { lo = minOf(lo, fx[it.fixes.first()].tick) }
+        leg.groups.firstOrNull { fx[it.fixes.last()].tick > leg.splitLast }?.let { hi = maxOf(hi, fx[it.fixes.last()].tick) }
+        lo = fx.last { f ->
+            val hit = infos[f.tick].nearest!!
+            f.tick <= lo && f.pos == TrackPos(hit.line, hit.m)
+        }.tick
+        start?.let { lo = minOf(lo, it.stretch.first) }
+        end?.let { hi = maxOf(hi, it.stretch.last) }
+        return lo..hi
     }
 
     /** F10. */

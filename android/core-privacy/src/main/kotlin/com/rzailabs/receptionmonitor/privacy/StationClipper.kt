@@ -1,16 +1,10 @@
 package com.rzailabs.receptionmonitor.privacy
 
-/**
- * The kept stretch of a leg after F6: placed ticks strictly between the two station cuts.
- * [visitFirst] and [visitLast] are the ticks where the start station visit begins (the
- * placed ticks in S1 right up to a) and the end station visit ends (from b on), for NI-4.
- */
+/** The kept stretch of a leg after F6: placed ticks strictly between the two station cuts. */
 class Clip(
     val fromStation: Int,
     val toStation: Int,
     val kept: List<Placed>,
-    val visitFirst: Int,
-    val visitLast: Int,
 )
 
 /** F6: keep a leg only from leaving its first station zone to entering its last. */
@@ -21,6 +15,9 @@ internal class StationClipper(
     /** Null when the leg touches fewer than two stations (`one_station`). */
     fun clip(placed: List<Placed>, start: Extension?, end: Extension?): Clip? {
         val station = placed.map { zones.stationAt(it.pos) }
+        // Only a gps or an extrapolated tick touches a station and so names S1 or Sn; an
+        // interpolated tick never does. a and b are still found over all placed ticks.
+        val touch = placed.indices.map { if (placed[it].source == LocSource.INTERPOLATED) null else station[it] }
         val n = placed.size
 
         // Start: a is the index of the last tick in S1. When F7 applied at the start and
@@ -35,14 +32,14 @@ internal class StationClipper(
             s1 = start.station
             a = -1
         } else {
-            s1 = station.firstOrNull { it != null } ?: return null
+            s1 = touch.firstOrNull { it != null } ?: return null
             a = station.lastIndexOf(s1)
         }
         while (!f7Start) {
             if (a + 1 >= n) return null
             if (zones.distanceToZone(placed[a + 1].pos, s1) <= p.f6MaxOvershootM) break
-            val next = (a + 1 until n).firstOrNull { station[it] != null } ?: return null
-            s1 = station[next]!!
+            val next = (a + 1 until n).firstOrNull { touch[it] != null } ?: return null
+            s1 = touch[next]!!
             a = (0 until n).last { station[it] == s1 }
         }
 
@@ -56,24 +53,19 @@ internal class StationClipper(
             sn = end.station
             b = n
         } else {
-            val last = (n - 1 downTo a + 1).firstOrNull { station[it] != null } ?: return null
-            sn = station[last]!!
+            val last = (n - 1 downTo a + 1).firstOrNull { touch[it] != null } ?: return null
+            sn = touch[last]!!
             b = (a + 1 until n).first { station[it] == sn }
         }
         if (b - 1 <= a) return null
         while (!f7End) {
             if (b - 1 <= a) return null
             if (zones.distanceToZone(placed[b - 1].pos, sn) <= p.f6MaxOvershootM) break
-            val prev = (b - 1 downTo a + 1).firstOrNull { station[it] != null } ?: return null
-            sn = station[prev]!!
+            val prev = (b - 1 downTo a + 1).firstOrNull { touch[it] != null } ?: return null
+            sn = touch[prev]!!
             b = (a + 1 until n).first { station[it] == sn }
         }
         if (s1 == sn) return null
-        // Placed ticks of a leg are consecutive, so neighbours in the list are neighbouring ticks.
-        var lo = a + 1
-        while (lo - 1 >= 0 && station[lo - 1] == s1) lo--
-        var hi = b - 1
-        while (hi + 1 < n && station[hi + 1] == sn) hi++
-        return Clip(s1, sn, placed.subList(a + 1, b), placed[lo].tick, placed[hi].tick)
+        return Clip(s1, sn, placed.subList(a + 1, b))
     }
 }
