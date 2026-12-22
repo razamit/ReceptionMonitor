@@ -26,10 +26,13 @@ struct Leg: Sendable {
     let onFixes: [Int]
     /// Indices into the run's fixes of the moving fixes inside the range, in order.
     let moving: [Int]
-    /// Direction of the group holding the first moving fix (the later group when two
-    /// share it) and of the group holding the last moving fix (the earlier one).
-    let firstGroupDir: Double
-    let lastGroupDir: Double
+    /// F7 step 1: the direction of the moving group that holds the leg's last moving fix
+    /// G and in which G is not the first fix (arrival), and of the group that holds the
+    /// first moving fix and in which it is not the last (departure). At a reversal's
+    /// turning fix, which two groups share, this picks the group before the turn for the
+    /// arrival and the one after it for the departure. Nil when no group qualifies.
+    let arrivalGroupDir: Double?
+    let departureGroupDir: Double?
     var outcome: LegOutcome
 }
 
@@ -125,10 +128,10 @@ struct LegBuilder: Sendable {
         let on = run.fixes.indices.filter(inRange)
         let moving = Array(Set(groups.flatMap(\.fixes).filter(inRange))).sorted()
         var outcome = LegOutcome.kept
-        var firstDir = 0.0, lastDir = 0.0
+        var firstDir: Double?, lastDir: Double?
         if let a = moving.first, let b = moving.last {
-            firstDir = groups.last(where: { $0.fixes.contains(a) })?.dir ?? 0
-            lastDir = groups.first(where: { $0.fixes.contains(b) })?.dir ?? 0
+            firstDir = groups.first(where: { $0.fixes.contains(a) && $0.fixes[$0.fixes.count - 1] != a })?.dir
+            lastDir = groups.last(where: { $0.fixes.contains(b) && $0.fixes[0] != b })?.dir
             let peak = moving.map { run.fixes[$0].fix.speedOrZero }.max() ?? 0
             if abs(run.fixes[b].p - run.fixes[a].p) < params.f5MinProgressM {
                 outcome = .noProgress
@@ -139,6 +142,6 @@ struct LegBuilder: Sendable {
             outcome = .noProgress
         }
         return Leg(run: index, firstTick: range.0, lastTick: range.1, onFixes: on, moving: moving,
-                   firstGroupDir: firstDir, lastGroupDir: lastDir, outcome: outcome)
+                   arrivalGroupDir: lastDir, departureGroupDir: firstDir, outcome: outcome)
     }
 }

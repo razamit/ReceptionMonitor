@@ -66,6 +66,21 @@ import Testing
         #expect(failures.isEmpty, "\(failures.prefix(20))")
     }
 
+    /// NI-4 on every shared case with a ride (generated and edge, real geometry included).
+    @Test func stationVisitsAreEnoughOnSharedFixtures() throws {
+        let s = Self.shared
+        var failures: [String] = []
+        var rides = 0
+        for c in s.cases {
+            let r = Properties.ni4(c.recording, s.filters[c.geometry]!)
+            rides += r.rides
+            failures += r.failures.map { "\(c.id): \($0)" }
+        }
+        print("NI-4 on shared fixtures: \(rides) rides, failures \(failures.count)")
+        #expect(rides >= 150)
+        #expect(failures.isEmpty, "\(failures.prefix(20))")
+    }
+
     /// The plan's version, on the upload itself: with ride ID and secret fixed, NI-1
     /// leaves every chunk byte-identical, header included.
     @Test func uploadIsByteIdenticalUnderNI1() throws {
@@ -108,6 +123,9 @@ import Testing
                     failures.append("\(c.id): sample \(a.tick) differs")
                     break
                 }
+                // The equator bundles of the exact cases lie outside the contract's Israel
+                // bounds on purpose (SPEC.md section 5); only their rides are compared.
+                guard !c.geometry.hasPrefix("synthetic.eq") else { continue }
                 let violations = ContractValidator.validate(ChunkRequest(
                     rideId: "6f1c0c1e-8f0a-4b7e-9d53-2a4c1e7b9f10", rideSecret: String(repeating: "A", count: 43), seq: 0,
                     ride: { var h = packaged.header(from: UploadHarness.template); h.geomVersion = "2026-12-20.2"; return h }(),
@@ -127,7 +145,7 @@ import Testing
         let cache = PrivacyCases.GeometryCache(dir: dir)
         var own: [String: FilterResult] = [:]
         var failures: [String] = []
-        var counts = ["cases": 0, "ni": 0, "rides": 0]
+        var counts = ["cases": 0, "ni": 0, "rides": 0, "ni4_rides": 0]
         for id in ids {
             let c = try PrivacyCases.load(id, in: dir)
             let filter = PrivacyFilter(geometry: try cache.geometry(c.geometry), params: params)
@@ -148,6 +166,9 @@ import Testing
             if let why = PrivacyCases.mismatch(result, c.expected) { failures.append("\(id): \(why.prefix(300))") }
             let bad = Properties.invariants(c.recording, result, filter: filter)
             if !bad.isEmpty { failures.append("\(id): invariants \(bad.prefix(3))") }
+            let ni4 = Properties.ni4(c.recording, filter)
+            counts["ni4_rides", default: 0] += ni4.rides
+            failures += ni4.failures.map { "\(id): \($0)" }
             if try filter.run(c.recording).canonicalJSON() != result.canonicalJSON() { failures.append("\(id): not deterministic") }
         }
         print("generated property cases: \(counts), failures \(failures.count)")

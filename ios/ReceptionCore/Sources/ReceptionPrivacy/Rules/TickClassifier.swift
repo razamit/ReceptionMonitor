@@ -69,14 +69,17 @@ struct TickClassifier: Sendable {
         return true
     }
 
-    /// F2 for a usable fix.
+    /// F2 for a usable fix. The far test comes first: a fix more than 100 m plus its
+    /// accuracy from every centerline is off even when its nearest track point lies deep
+    /// in a tunnel (W04 fix round). Only a fix closer than that can be "no fix" above a
+    /// tunnel.
     func corridor(_ fix: Fix) -> TickClass {
         let near = geometry.nearest(lat: fix.lat, lon: fix.lon)
+        if near.d > params.f2CorridorM + fix.accM { return .off }
         if geometry.isDeepInTunnel(TrackPos(line: near.line, m: near.m), portalM: params.f2TunnelPortalM) {
             return .noFix
         }
         if near.d <= params.f2CorridorM { return .on(fix, nearest: near) }
-        if near.d > params.f2CorridorM + fix.accM { return .off }
         return .noFix
     }
 }

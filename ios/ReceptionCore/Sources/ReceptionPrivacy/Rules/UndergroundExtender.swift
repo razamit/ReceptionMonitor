@@ -12,6 +12,8 @@ struct Extension: Sendable {
     let station: Int
     let mode: ExtensionMode
     let ticks: [(tick: Int, pos: TrackPos)]
+    /// The whole no-fix stretch next to the outermost fix, ends included (NI-4's span).
+    let stretch: ClosedRange<Int>
 }
 
 /// F7 underground station: extends a leg end through a tunnel to an underground station.
@@ -24,13 +26,20 @@ struct UndergroundExtender: Sendable {
     /// - Parameter floor: for a departure, the last tick taken by the previous leg's
     ///   arrival extension; the stretch does not reach back to it.
     func extend(_ leg: Leg, run: Run, end: End, ticks: [Tick], classes: [TickClass], floor: Int?) -> Extension? {
-        guard let anchorIndex = end == .arrival ? leg.onFixes.last : leg.onFixes.first else { return nil }
-        let anchor = run.fixes[anchorIndex]
+        // Step 1: G is the leg's last moving fix (departure: first); the chain runs from G
+        // outward over the leg's later (earlier) on fixes to the outermost fix F.
+        guard let g = end == .arrival ? leg.moving.last : leg.moving.first,
+              let groupDir = end == .arrival ? leg.arrivalGroupDir : leg.departureGroupDir
+        else { return nil }
+        let outward = end == .arrival ? leg.onFixes.filter { $0 > g } : leg.onFixes.filter { $0 < g }.reversed()
+        let chain = [g] + outward
+        guard stillMoving(chain, run: run) else { return nil }
+        let anchor = run.fixes[chain[chain.count - 1]]
         guard let orientation = run.orientation[anchor.pos.line] else { return nil }
-        let heading = end == .arrival ? orientation * leg.lastGroupDir : -(orientation * leg.firstGroupDir)
+        let heading = end == .arrival ? orientation * groupDir : -(orientation * groupDir)
         guard heading != 0, let reach = reach(from: anchor.pos, heading: heading) else { return nil }
 
-        // Stretch: the no-fix ticks next to the anchor.
+        // Step 3, stretch: the no-fix ticks next to the anchor.
         var stretch: [Int] = []
         if end == .arrival {
             var i = anchor.tick + 1
@@ -44,8 +53,10 @@ struct UndergroundExtender: Sendable {
         let outer = end == .arrival ? stretch.last : stretch.first
         let bigT = outer.map(tau) ?? 0
 
-        let nearOn = end == .arrival ? leg.onFixes.suffix(params.f7MeanSpeedFixes) : leg.onFixes.prefix(params.f7MeanSpeedFixes)
-        let v = nearOn.map { run.fixes[$0].fix.speedOrZero }.reduce(0, +) / Double(nearOn.count)
+        // Step 4, speed: the mean over the leg's last (first) moving fixes. Moving fixes all
+        // have a speed of at least f4_min_speed_mps, so no missing speed enters it.
+        let near = end == .arrival ? leg.moving.suffix(params.f7MeanSpeedFixes) : leg.moving.prefix(params.f7MeanSpeedFixes)
+        let v = near.map { run.fixes[$0].fix.speedOrZero }.reduce(0, +) / Double(near.count)
         let a = params.f7BrakeMps2
         let dist = reach.step.length
         let duration = v > 0 ? dist / v + v / (2 * a) : Double.infinity
@@ -72,12 +83,27 @@ struct UndergroundExtender: Sendable {
             let s = min(max(min(speed * t, dist - (a / 2) * rest * rest), 0), dist)
             out.append((i, reach.step.position(at: s, start: anchor.pos)))
         }
-        guard !out.isEmpty else { return nil }
-        return Extension(station: reach.station, mode: mode, ticks: out)
+        guard !out.isEmpty, let lo = stretch.first, let hi = stretch.last else { return nil }
+        return Extension(station: reach.station, mode: mode, ticks: out, stretch: lo...hi)
+    }
+
+    /// F7 step 1: every on fix after G, going outward, moves at `f4_min_speed_mps` or more:
+    /// its reported speed or, when that is missing, its P change from the fix before it in
+    /// the chain divided by the seconds between them. A rider who stood on the platform or
+    /// walked away fails this, so F7 does not extend a ride for a rider who left the train.
+    private func stillMoving(_ chain: [Int], run: Run) -> Bool {
+        for n in chain.indices.dropFirst() {
+            let prev = run.fixes[chain[n - 1]], cur = run.fixes[chain[n]]
+            let speed = cur.fix.speed ?? abs(cur.p - prev.p) / (abs(Double(cur.tMs - prev.tMs)) / 1000)
+            if speed < params.f4MinSpeedMps { return false }
+        }
+        return true
     }
 
     /// The nearest underground station whose path from `pos`, leaving along its line in
-    /// `heading`, is at most 20 km long with at most 3 km of open track.
+    /// `heading`, is at most 20 km long with at most 3 km of open track, and where neither
+    /// `pos` nor the path lies in a zone of another station (a train stops there, so the
+    /// rider may have got off).
     private func reach(from pos: TrackPos, heading: Double) -> (station: Int, step: Step)? {
         var best: (station: Int, step: Step)?
         for (i, s) in geometry.stations.enumerated() where s.underground {
@@ -86,10 +112,26 @@ struct UndergroundExtender: Sendable {
                       step.length <= params.f7MaxTrackM
                 else { continue }
                 let tunnel = step.stretches.reduce(0) { $0 + geometry.tunnelLength(line: $1.line, from: $1.from, to: $1.to) }
-                guard step.length - tunnel <= params.f7MaxOpenM else { continue }
+                guard step.length - tunnel <= params.f7MaxOpenM,
+                      !touchesOtherZone(pos, step: step, target: i)
+                else { continue }
                 if best == nil || step.length < best!.step.length { best = (i, step) }
             }
         }
         return best
+    }
+
+    /// True when `pos` or any stretch of the path lies in a zone (ends included, carried
+    /// zones too) of a station other than `target`.
+    private func touchesOtherZone(_ pos: TrackPos, step: Step, target: Int) -> Bool {
+        for (i, s) in geometry.stations.enumerated() where i != target {
+            for z in s.zones {
+                if z.line == pos.line && z.from <= pos.m && pos.m <= z.to { return true }
+                for r in step.stretches where r.line == z.line && min(r.from, r.to) <= z.to && max(r.from, r.to) >= z.from {
+                    return true
+                }
+            }
+        }
+        return false
     }
 }
