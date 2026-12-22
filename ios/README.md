@@ -41,8 +41,8 @@ Probes against a local `wrangler dev` of `worker/` (run `npm ci` in `worker/` on
 ios/ReceptionCore/scripts/wrangler-probes.sh
 ```
 
-The ingest base is the `RM_INGEST_ENDPOINT` build setting (placeholder until the API
-hostname is chosen). The test endpoint is the `RM_NETTEST_ENDPOINT` build setting in `project.yml`
+The ingest base is the `RM_INGEST_ENDPOINT` build setting. It is empty by default: such a
+build has no upload and says so in Settings. The test endpoint is the `RM_NETTEST_ENDPOINT` build setting in `project.yml`
 (placeholder `https://rm-test.rzailabs.com` until the hostname is chosen). On a phone
 the tests require cellular, so a LAN `http://` endpoint only works on the simulator.
 

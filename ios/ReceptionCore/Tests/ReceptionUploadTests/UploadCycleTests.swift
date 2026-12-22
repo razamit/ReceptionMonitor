@@ -176,6 +176,41 @@ import Testing
         #expect(spec.contains("RM_INGEST_ENDPOINT: \"\"\n"), "the default build has no ingest address")
     }
 
+    // MARK: waking up for owed deletes (should-fix 8)
+
+    @Test func aWakeIsAskedForOnlyWhenSomethingWaits() async throws {
+        let now = Date(timeIntervalSince1970: 1_000)
+        #expect(UploadWake.earliestBegin(after: nil, now: now) == nil)
+        #expect(UploadWake.earliestBegin(after: 60, now: now) == now.addingTimeInterval(900))
+        #expect(UploadWake.earliestBegin(after: 7200, now: now) == now.addingTimeInterval(7200))
+        #expect(UploadWake.earliestBegin(after: 9e9, now: now) == now.addingTimeInterval(86_400))
+        // An owed delete without an answer asks for one also with the switch off.
+        let rig = try Rig { r in r.call == .delete ? .noAnswer : UploadQueueTests.healthy(r) }
+        try await rig.cycle.setEnabled(true)
+        let ride = try UploadQueueTests.ride(chunks: 1)
+        try await rig.queue.enqueue(ride)
+        #expect(await rig.cycle.runOnce() == nil)
+        try await rig.cycle.delete(rideId: ride.rideId)
+        try await rig.cycle.setEnabled(false)
+        #expect(await rig.cycle.runOnce() == 60)
+    }
+
+    @Test func aCancelledWakeReturnsWhileTheRequestIsStillOut() async throws {
+        let rig = try Rig()
+        try await rig.cycle.setEnabled(true)
+        try await rig.queue.enqueue(try UploadQueueTests.ride(chunks: 1))
+        rig.transport.holdWhen { $0.call == .chunk }
+        let run = Task { _ = await rig.cycle.runOnce() }
+        let wake = Task { await UploadWake.waitUnlessCancelled(for: run) }
+        await rig.transport.waitForHeld()
+        wake.cancel()
+        await wake.value  // would hang here if it waited for the request
+        #expect(await rig.cycle.rides().map(\.status) == [.queued])
+        rig.transport.release()
+        await UploadWake.waitUnlessCancelled(for: run)
+        #expect(await rig.cycle.rides().map(\.status) == [.uploaded])
+    }
+
     // MARK: the switch on disk
 
     @Test func theSwitchIsKeptAndAFullDiskNeverLeavesItOn() throws {

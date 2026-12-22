@@ -1,3 +1,4 @@
+import BackgroundTasks
 import Foundation
 import Observation
 import ReceptionPrivacy
@@ -10,6 +11,9 @@ import ReceptionUpload
 @MainActor
 @Observable
 final class UploadCoordinator {
+    /// Also in Info.plist, `BGTaskSchedulerPermittedIdentifiers`.
+    nonisolated static let refreshTaskID = "com.rzailabs.receptionmonitor.upload-refresh"
+
     private(set) var rides: [QueuedRide] = []
     private(set) var isOn = false
     private(set) var hasConsent = false
@@ -59,6 +63,16 @@ final class UploadCoordinator {
         let due = await cycle.runOnce(prepared: { [weak self] in await self?.refresh() })
         await refresh()
         scheduleWake(after: due)
+        scheduleRefresh(after: due)
+    }
+
+    /// The system woke the app for owed deletes and due retries. Returns when the run
+    /// ended or the system's time is up; `runOnce` asks for the next wake.
+    func backgroundRefresh() async {
+        guard isAvailable else { return }
+        // Asked for first, so a run that is cut off is followed by another.
+        scheduleRefresh(after: 3600)
+        await UploadWake.waitUnlessCancelled(for: Task { await runOnce() })
     }
 
     func setEnabled(_ on: Bool) async throws {
@@ -94,6 +108,18 @@ final class UploadCoordinator {
         let gate = await cycle.gate()
         isOn = gate.uploadsOn
         hasConsent = gate.consent
+    }
+
+    /// Asks the system to wake the app when the next request is due and the app is closed.
+    /// A new request replaces the pending one. The system decides the real time.
+    private func scheduleRefresh(after due: Double?) {
+        guard let begin = UploadWake.earliestBegin(after: due, now: Date()) else {
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTaskID)
+            return
+        }
+        let request = BGAppRefreshTaskRequest(identifier: Self.refreshTaskID)
+        request.earliestBeginDate = begin
+        try? BGTaskScheduler.shared.submit(request)
     }
 
     /// While the app is open, run again when the earliest request is due.

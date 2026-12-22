@@ -56,16 +56,26 @@ struct ParsedAnswer: Equatable {
     let status: Int
     /// The body's `status` field, such as `accepted` or `quarantined`.
     let bodyStatus: String?
-    /// The longer of the body's `retry_after_s` and the `Retry-After` header, in seconds.
+    /// The longer of the body's `retry_after_s` and the `Retry-After` header, in seconds,
+    /// each read as at most a day.
     let retryAfterS: Double
+
+    /// A longer wait is read as a day, as on Android: a proxy's answer must not hold an
+    /// owed delete for good. The queue tries daily anyway.
+    static let maxRetryAfterS: Double = 86_400
 
     init(status: Int, body: Data, retryAfterHeader: String?) {
         self.status = status
         let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
         bodyStatus = object?["status"] as? String
-        let fromBody = (object?["retry_after_s"] as? NSNumber)?.doubleValue ?? 0
-        let fromHeader = retryAfterHeader.flatMap { Double($0.trimmingCharacters(in: .whitespaces)) } ?? 0
-        retryAfterS = max(0, fromBody, fromHeader)
+        retryAfterS = max(Self.wait((object?["retry_after_s"] as? NSNumber)?.doubleValue),
+                          Self.wait(retryAfterHeader.flatMap { Double($0.trimmingCharacters(in: .whitespaces)) }))
+    }
+
+    /// Missing, negative, infinite and not-a-number all mean "no wait asked for".
+    private static func wait(_ seconds: Double?) -> Double {
+        guard let seconds, seconds.isFinite, seconds > 0 else { return 0 }
+        return min(seconds, maxRetryAfterS)
     }
 }
 

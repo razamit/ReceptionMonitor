@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 import ReceptionRecorder
 import ReceptionUpload
 
@@ -24,7 +25,10 @@ struct MyRidesView: View {
                                 Text("Ride ID: \(ride.rideId)").font(.footnote).textSelection(.enabled)
                                 Text("Deletion code: \(code)").font(.footnote).textSelection(.enabled)
                                 Button("Copy ID and code") {
-                                    UIPasteboard.general.string = "\(ride.rideId) \(code)"
+                                    // Stays on this phone and goes after ten minutes.
+                                    UIPasteboard.general.setItems(
+                                        [[UTType.utf8PlainText.identifier: "\(ride.rideId) \(code)"]],
+                                        options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)])
                                 }
                                 .font(.footnote)
                             }

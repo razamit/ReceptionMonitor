@@ -4,8 +4,9 @@ Reviewer: Fable 5.2, high effort, 2026-12-22. Did not write this code. Reviewed 
 `main` at `fac8c5b` (holds "Merge W12" `39f51b7` and "Merge W21" `1f2fcaa`).
 
 Status: **S1 (privacy and deletion, by reading) and S2 (baseline runs, fault injection,
-concurrency, process death) done. S3 (mutation run, differences from the model, final
-phone test list) not done.** A finding marked "ran" was confirmed by a test that ran in a
+concurrency, process death) done. S3: the Android mutation run, the differences from the
+model and the final phone test list are done; the iOS mutation run is not finished
+(mutants 1 to 20 of 69 done).** A finding marked "ran" was confirmed by a test that ran in a
 copy of `fac8c5b` (`/tmp/rm-review-upload/repo`); "read" means by reading only. The S2
 section below lists the runs and the test files the fix round can take over.
 
@@ -16,8 +17,8 @@ Known and not repeated here: ticket 0027 (samples without a radio reading).
 | Class | Count |
 |---|---|
 | Blocker | 2 (both iOS) |
-| Should-fix | 12 (number 12 is new from S2) |
-| Note | 10 |
+| Should-fix | 13 (12 is new from S2, 13 from S3) |
+| Note | 11 (N11 is new from S3) |
 
 Android: no blocker found by reading. The switch, the consent gate, the recording gate
 and the delete rules read as the report says. iOS: the queue rules match the model by
@@ -209,6 +210,17 @@ request or sent an answered one twice.
     Fix: the transports refuse chunk and finish of a ride once `cancel` was called for
     it (the queue never sends them again), and still send the delete call.
 
+13. **iOS takes any Retry-After as it comes (read; new in S3).**
+    `UploadTransport.swift:43-49` takes the longer of the body's `retry_after_s` and the
+    `Retry-After` header with no upper limit, and `Double("inf")` parses.
+    `UploadRules.swift` uses it for uploads and for delete calls. A 429 or 503 from
+    anything between the phone and the function (gateway, proxy, captive portal) with a
+    large value holds an owed delete for that long, and deletes are never given up, so
+    "Deleting from the server" can stay for good. Android reads more than a day as a
+    day (`HttpTransport.kt:58-59`, `MAX_RETRY_AFTER_S`). Do the same on iOS. Test
+    written, not yet run: `ReviewRetryAfterTests` in
+    `tests-for-fix/ios/ReviewMutationKillTests.swift`.
+
 ## Notes
 
 - N1. Both platforms and the model: a chunk 0 that was cancelled or timed out on the
@@ -251,6 +263,12 @@ request or sent an answered one twice.
   `ios/ReceptionCore/Sources/ReceptionUpload`, `ios/App`): one log line,
   `UploadWorker.kt:31`, with the exception class name only. No HTTP logging
   interceptor, no print or logger call on iOS. No ride ID, secret or body in a log line.
+
+- N11. The generated client cases run in no CI job. `.github/workflows/ci.yml` has no
+  step that sets `INGEST_CLIENT_CASES` or calls
+  `ios/ReceptionCore/scripts/client-queue-cases.sh` (its header says "CI: 500 per run,
+  10,000 nightly"), and no job runs the Swift package at all. On Android 9 of 72
+  mutants are caught only by generated cases (S3).
 
 ## What S1 checked, and how
 
@@ -326,10 +344,119 @@ existing `overlappingRunsCoalesce` passes); on Android `UploadManager.runLock` h
 the many threads test shows. Both replay drivers do the rider's delete on a fresh queue
 object with no request out, so the model cases never reach should-fix 2 or 12.
 
+## S3: mutation run
+
+Method: one build per platform of the copy with a switch around each changed rule
+(`Mutation.active` on Android, the `RM_MUTANT` environment value on iOS), so each mutant
+is one rule changed in `UploadQueue.kt` and `QueueClock.kt`, or in `UploadQueue.swift`,
+`UploadRules.swift` and `QueueClock.swift`. With no mutant active both suites pass
+(Android: 11 tests of `ClientQueueModelTest` and `UploadManagerTest`; iOS: 31 tests).
+The mutant numbers are the same on both platforms where the rule exists. The list of
+mutants is in `/tmp/rm-review-upload/mut/mutate_android.py` and `mutate_ios.py`.
+
+### Android: done
+
+72 mutants against `ClientQueueModelTest` (40 committed cases and the 500 generated
+cases of seed 771122) and `UploadManagerTest`. Raw result:
+`/tmp/rm-review-upload/mut/android.txt`.
+
+| Result | Count | Mutants |
+|---|---|---|
+| Killed by the tests a plain `./gradlew test` runs | 39 | 1, 2, 4, 8, 11 to 17, 19 to 22, 26 to 30, 32 to 36, 39, 42, 44 to 47, 49, 50, 52 to 54, 57, 72, 78 |
+| Killed only by the 500 generated cases | 9 | 6, 7, 18, 23, 31, 37, 38, 40, 51 |
+| Survived: a test is missing | 21 | 3, 5, 9, 10, 24, 25, 41, 43, 48, 55, 58, 66 to 71, 73, 76, 79, 80 |
+| Survived: equal in effect | 3 | 56, 74, 75 |
+
+The 9 in the second row are caught only when `INGEST_CLIENT_CASES` names a case file,
+and no CI job sets it (note N11). Some of them hang on very few cases: 23 and 37 on 1 of
+500, 6, 7 and 38 on 2, 51 on 3.
+
+Survivors that need a test. Each is now killed by one test of
+`ReviewMutationKillTest.kt` (20 tests, all pass on `fac8c5b`; ran against every survivor,
+result in `tests-for-fix/android/mutation-kill-run.txt`):
+
+| Mutant | Rule that can change unnoticed | Test that catches it |
+|---|---|---|
+| 3 | A rider delete of a ride that already owes its delete owes it again: the wait the server asked for starts over and the call moves to the end of the order | `aRiderDeleteOfARideThatAlreadyOwesItsDeleteKeepsTheRetryTime` |
+| 5 | A ride given up before any chunk was handed over owes a delete, so a call names a ride the server never saw | `aRideGivenUpBeforeAnyChunkWasHandedOverOwesNoDelete` |
+| 9 | No final check before the request is picked (`UploadQueue.kt:146`): a delete between the run's check and the pick is ignored | `aDeleteBetweenTheRunsCheckAndThePickOfTheRequestSendsNothing` |
+| 10 | An answer handled after the rider deleted is applied (`:156`): the deleted ride turns `uploading` again | `anAnswerHandledAfterTheRiderDeletedChangesNothing` |
+| 24, 25 | A delete answered 404 or 410 ends in `delete_failed` | `aDeleteAnswered404Or410IsDone` |
+| 41 | A ride is given up at the age limit and not after it | `aRideExactlyAtTheAgeLimitIsStillTried` |
+| 43 | A ride given up while it waited for an app update keeps waiting, and its delete call is held until an update | `aRideGivenUpWhileWaitingForAnUpdateSendsItsDelete` |
+| 48 | Owed deletes go out in queue order | `owedDeletesGoOutInTheOrderTheyBecameOwed` |
+| 55 | `run(uploads = false)` still uploads (`:108`) | `aRunWithUploadsOffSendsOnlyOwedDeletes` |
+| 58, 67, 68, 69, 70 | Chunk and finish bodies stay after a rider delete, `uploaded`, a 410, a refusal, giving up for age. No Android test looks at the bodies of a final ride at all | `aRideDeletedByTheRiderKeepsNoChunkOrFinishBody`, `anUploadedRideKeepsNoChunkOrFinishBody`, `aRideTheServerDeletedKeepsNoChunkOrFinishBody`, `aRefusedRideKeepsNoChunkOrFinishBody`, `aRideGivenUpForAgeKeepsNoChunkOrFinishBody` |
+| 66, 79, 80 | Queue time across a reboot (`QueueClock.kt:42`, `:49`): off time not counted, a wall clock set back subtracts, the boot count ignored. No committed test reboots the Android clock | `theTimeThePhoneWasOffIsCounted`, `aWallClockSetBackAcrossARebootDoesNotMoveQueueTimeBack`, `aNewBootIsSeenEvenWhenTheUptimeIsLonger` |
+| 71 | The next due time leaves out owed deletes, so no wake is asked for a delete that waits for its retry | `theNextDueTimeIncludesTheRetryOfAnOwedDelete` |
+| 73 | The next due time counts rides that wait for an app update | `aRideWaitingForAnUpdateAsksForNoWake` |
+| 76 | A second delete call of a ride starts its backoff where the first one ended | `aSecondDeleteCallStartsItsBackoffFromTheFirstStep` |
+
+Equal in effect, no test asked:
+
+- 56 (`mayUpload` not asked per ride, `:110`): the ask before each request (`:143`)
+  stops the same request. The one difference: a ride past its age is given up in the
+  run in which the gate closed and not in the next open one.
+- 74, 75 (`appUpdate` does not move `nextAt` or `deleteNextAt` to now): a ride only
+  starts to wait for an update at a moment its request was due, so both times are
+  already in the past. Equivalent.
+
+Why 24 and 25 survive 540 model cases: the generator never answers a delete with 404,
+410 or 426 (`tools/ingest_ref/ingest_gen/scripts.py`, `DELETE_CODES`), and the model
+server answers every delete 200. The three rules are in `client.py` and in both queues,
+but only hand-written tests can reach them (426 has one on each platform).
+
+### iOS: first pass not finished
+
+The switched build passes with no mutant (31 tests). First pass is the committed suite
+(`swift test --filter ReceptionUploadTests`, 40 model cases, about 26 s per mutant), one
+process per mutant. Done so far, mutants 1 to 20:
+
+| Result | Mutants |
+|---|---|
+| Killed | 1, 2, 4, 8, 11 to 17, 19, 20 |
+| Survived the committed suite | 3, 5, 6, 7, 9, 10, 18 |
+
+Still to do: mutants 21 to 54, 58 to 66 and 71 to 76 (the jobs were running when this
+was written, logs in `/tmp/rm-review-upload/mut/ios/`), then the survivors against
+generated cases (`/tmp/rm-review-upload/cases/client-targeted.jsonl`: the 54 cases that
+kill a mutant on Android; the full 500 for the iOS-only mutants 59 to 66), then the iOS
+twin of the kill tests. `tests-for-fix/ios/ReviewMutationKillTests.swift` is written
+(11 tests for 3, 5, 10, 24, 25, 41, 43, 48, 71, 73, 76) and was never compiled.
+
+Expected by reading, to confirm by the run: 9 is an equivalent mutant on iOS (nothing
+suspends between the pass's check at `UploadQueue.swift:170` and the pick at `:191`);
+6, 7 and 18 fall to generated cases as on Android; 10 survives because the existing
+delete test answers the cancelled chunk with "no answer".
+
+## Differences from the model
+
+`client.py` against both queues, from S1, S2 and the mutants. None is a new blocker.
+
+| Where | Model | Android | iOS |
+|---|---|---|---|
+| Rider delete while a request is out | cannot happen (one thread) | cancels the request; window of should-fix 2; an answer that still comes is dropped (`:156`, untested: mutant 10) | cancels through the transport; window of should-fix 12; same drop at `UploadQueue.swift:198` |
+| Upload gate | none | `run(uploads, mayUpload)`; with the gate closed the age check is skipped too (`:108` to `:110`), so a ride is given up at the first run with the gate open | none (B1) |
+| Queue time across a reboot | one clock | adds the wall clock difference (N2) | adds nothing |
+| Retry-After | body field | longer of body and header, each read as at most a day (`HttpTransport.kt:58`) | longer of body and header, no upper limit (should-fix 13) |
+| Bodies of a final ride | kept (`src`) | chunk and finish dropped | kept, except after a rider delete (should-fix 9) |
+| A body that cannot be read | no such state | returns with no change (`:147`, `:219`): no backoff, an owed delete stays owed and unsent. Reachable only with a damaged database | counts as no answer and backs off (`:225`); after should-fix 10 this is the stuck delete |
+| After a confirmed rider delete | entry stays | code and delete body kept (N7) | code and bodies dropped |
+| Two runs at once | cannot happen | `UploadManager.runLock` | second run coalesced, `rerun` |
+| The same ride or recording queued twice | no check | `preparedRecordings` | ride ID and recording checked in `enqueue` |
+| Builder refusals, chunk split | not modelled | refused entry with reason, even split | leg dropped, chunk 0 filled first (N5) |
+| Delete answered 404, 410, 426 | in the rules, never produced by the server or the generator | hand-written tests only (426), none for 404 and 410 before S3 | same |
+| Finish answer | status | status and `release_not_before` | status |
+| Time unit | whole seconds | whole seconds (floor) | Double |
+
 ## Not checked
 
-- S3 is open in full: no mutation run, no list of differences from the model beyond
-  what reading and S2 showed, and the phone test list below is still the S1 one.
+- The iOS mutation run from mutant 21 on, the iOS survivors against generated cases, and
+  the iOS kill tests and `ReviewRetryAfterTests` (written, never compiled). Should-fix
+  13 is by reading only.
+- Mutants were run one at a time, never two together. On Android the gate has three
+  checks that cover for each other (55, 56, 57); only 57 is pinned by an old test.
+- The Android kill tests use the in-memory store, not Room.
 - Should-fix 1, 3, 4, 5, 6, 7, 8 and 11 and blocker B1 are by reading only. They sit in
   the app layer, the UI, the build file or on a device, where no test runs on this
   server.
@@ -349,17 +476,21 @@ object with no request out, so the model cases never reach should-fix 2 or 12.
 - WorkManager timing and the iOS background session (cannot run here).
 - Whether `rm-api.rzailabs.com` resolves today (not probed, to keep project details out
   of outside requests).
-- Platform differences against the model beyond what reading showed (S3).
 
-## Phone test list (from S1 and S2; S3 will make it final)
+## Phone test list (final)
 
 Android:
 - Switch off, address set: no request in a capture over a day, across app start,
   recording end and reboot. Delete with the switch off still goes out.
+- Switch off for more than 30 days with rides queued, then on: the rides are given up
+  at once and no delete call goes out for a ride of which nothing was sent.
 - Delete while a chunk is in flight on a slow link; kill the app during upload and during
   a delete; reboot between retries; Doze for a night with a ride due.
+- Delete while offline, then close the app: the delete goes out by itself when the
+  network is back (the wake time of an owed delete).
 - Two works at once (`upload-now` and `upload-later`): no chunk sent twice.
-- Wall clock changed forward and back, then reboot: rides keep their age.
+- Wall clock changed forward and back, then reboot: rides keep their age. Phone off for
+  some hours with a ride waiting for a retry: the retry comes on time.
 - Release build: no cleartext, no debug network config.
 
 iOS:
@@ -367,7 +498,8 @@ iOS:
 - Upload chain while suspended; `handleEventsForBackgroundURLSession`; an answer that
   arrives after the app was ended is taken from the journal at the next launch.
 - Delete while a background task of that ride runs, also after an app relaunch: the task
-  is cancelled and no chunk follows.
+  is cancelled and no chunk follows. Also when the chunk's answer arrives at the same
+  moment: the ride stays deleted.
 - A delete handed over while offline, app closed: does the system deliver it when the
   network returns.
 - Phone locked while a task reads its body file (data protection class).
@@ -375,3 +507,11 @@ iOS:
 - Full disk during Delete (B2) and a kill right after a delete answer (should-fix 10).
 - Delete pressed at the moment a chunk is handed to the background session, many
   times in a row with a capture running: no chunk after the tap (should-fix 12).
+- A 503 with a Retry-After of several days on a delete call (a proxy in between): the
+  delete is tried again within a day (should-fix 13).
+
+Both, against the hosted function before the switch is offered:
+- Delete of a ride the server does not hold: the answer, and "Deleted" on the phone.
+- No 401, 403 or 408 from the gateway on a plain request (N3).
+- App version too old: 426 on upload holds the ride, an update releases it (iOS:
+  should-fix 1).
