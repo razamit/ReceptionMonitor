@@ -259,3 +259,91 @@ R5. **Notes.**
 The Android and iOS filters, the server checks (C1 to C4 were read in the plan, not
 run), device behaviour, and how often a phone loses its fix for minutes after a ride.
 The first review's 68 mutants were not rerun.
+
+## Re-check 2 (2026-12-22)
+
+Reviewer: Fable 5.2, high effort, fresh. Scope: `git diff f7648b7^1 f7648b7`.
+Scratch copy of HEAD f7648b7 in `/tmp/w04recheck2` (scripts in `scripts`): 660 of 660
+tests pass, `make_fixtures --check` matches 621 files. About 350 new traces on the real
+bundle; the named ones also ran on the model before the round.
+
+Verdict: blocker R1 is fixed. No new blocker. The price is honest rides: one slow
+moment outside a station costs a stretch, sometimes the whole ride (N1).
+Two older defects stop `gen.platform_cases` on fresh seeds (N4).
+
+### Blocker R1
+
+Fixed. A ride ends only at a zone that a real fix of its leg touched, and the leg
+reaches that fix only through steps at 8 m/s or more, or of at most 15 s inside one
+station. No off-train sample in:
+
+| New trace | Traces | Result |
+|---|---|---|
+| Platform 20 or 480 s at Binyamina, slow walk out, 900 s at a home up to 1,425 m past the zone; 2 with a car afterwards | 14 | ends at Binyamina |
+| Bus from the Kiryat Haim zone with a bus stop or 6 m/s between the zones | 4 | ends at Kiryat Haim |
+| Car crawling out of the Savidor zone, then 22 m/s on the Ayalon | 2 | ends at Savidor |
+| Light rail at 5 to 14 m/s above Tunnel 4 after Navon | 9 | Airport to Navon |
+| GPS jitter of 25 to 60 m with made-up speeds at Kiryat Haim | 240 | ends at Kiryat Haim |
+| 240 to 900 s without a fix, then a car outside every zone | 3 | ends at Savidor |
+| Walk past the Binyamina zone, a stay, the train back | 2 | two rides |
+| Phone left on the train past the rider's station | 1 | train samples only |
+
+### Still published, no worse than before the round
+
+A vehicle that reaches another station zone at 8 m/s or more on every step (plan
+section 4, "what F6 does not solve"): a bus from inside the Kiryat Haim zone through
+Motzkin's, 16 off-train samples, 118 after a 540 s wait in the zone; a car from inside
+the Savidor zone on the Ayalon, 102; 240 or 600 s without a fix after Savidor, then
+car fixes at speed inside the HaHagana or Holon zone, 48 or 120 interpolated samples
+(R1's taxi, fix back 30 s earlier).
+
+### Findings
+
+N1. **Should-fix, data loss. Five seconds below 8 m/s outside a station zone cut the
+ride.** The model before the round kept every ride below whole.
+- Hof HaCarmel to Hadera West at 36 m/s, 258 samples: a 20 s signal stop between
+  Atlit and Binyamina, or 7.5 m/s for 300 m, gives no ride (both pieces `too_short`).
+  At 30 m/s: two rides, 137 of 301 samples.
+- No ride at all: Airport to Navon and back with a 60 s stop or 6 m/s for 300 m
+  (`one_station` twice); Netanya to Hadera West likewise.
+- Hof HaCarmel to Navon, 867 samples: 6 m/s for 300 m after the airport ends the ride
+  at the airport (621). 25 s without a fix at every station stop: three rides, 620.
+
+The generator has no signal stops, so the report's 149 to 130 understates it.
+Proposed, with its own grid: keep a slow stretch when none of its fixes
+and neither neighbouring moving fix is in a station zone (nobody leaves a train
+there), and a slow tail into the first zone after a moving fix outside every zone.
+
+N2. **Should-fix, privacy, not new. A stay inside a station zone in mid-ride is
+published.** Home inside the Kiryat Haim zone (m 21100, 60 m from the track), 240 s
+there, then a car at 12 m/s through Motzkin's zone: a ride to Kiryat Motzkin with 48
+gps samples at m 21100. `f5_station_stop_split_s` at about 180 (now 600) removes it.
+
+N3. **Should-fix. A step without a fix is a train step whenever its average is 8 m/s.**
+Binyamina, 300 or 600 s indoors without a fix, the next train first seen 5 to 13 km
+on: one ride with 60 or 120 interpolated samples from the stay, positions made up.
+SPEC F5 step 3 says "never published": correct it, or cap such a step on open track.
+
+N4. **Should-fix, both older than this round. `gen.platform_cases` stops on fresh
+seeds:** both bases tried here and the two seeds the Android port found. The model
+before the round gives the same rides. Two causes:
+- Twin ids. `hamifratz-central` (coast) and `hamifratz-central-emek` (emek) are one
+  place, the only such pair. Seed 21720000: the train arrives on emek, 35 s on foot
+  at the platform, then a car whose first fixes at 14 m/s snap to coast inside the
+  twin's zone. F6 ends the ride at the twin and keeps the arrival zone: 7 walk
+  samples at emek m 206. Up to 10 min on foot inside that zone can be published this
+  way, nothing outside it. Seed 31676000 (base 31400000, case 276): same ids, train
+  samples only. Fix: one station id with two `on` entries, as Lod has.
+- Line sign. `_advance` signs a line at its first use in the run, from the last piece
+  of the step. When the fix before a junction is snapped past it (7 m at ayalon and
+  rehovot, seed 64808000, base 64800000 case 8; 301 m at coast and karmiel, seed
+  14488000), the step back flips the sign and the junction becomes a reversal split.
+  That depends on fixes long before the leg, so NI-4 fails; all samples are train. It
+  loses honest rides too: the return trip of 14488000 recorded alone gives no ride.
+
+Neither is a privacy blocker. Both change expected outputs: fix before the ports are
+final.
+
+### Not checked
+
+The Android and iOS filters, the server checks, real devices, mutants.
