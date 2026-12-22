@@ -1,0 +1,22 @@
+release 1: +0 rides (0 ios), 0 new tombstones, 0 rows up, 0 rows down
+release 2: +25 rides (6 ios), 0 new tombstones, 11 rows up, 0 rows down
+release 3: +25 rides (6 ios), 0 new tombstones, 11 rows up, 0 rows down
+release 4: +25 rides (6 ios), 0 new tombstones, 11 rows up, 0 rows down
+release 5: +25 rides (6 ios), 0 new tombstones, 20 rows up, 11 rows down
+release 6: +20 rides (1 ios), 0 new tombstones, 17 rows up, 0 rows down
+  A. PINNED by an increase: ride 717c2709-2fb3-4610-ad93-f92acde68dd4 has device_model = 'iPhone16,2' (20 -> 25); truth ('Apple', 'iPhone16,2', 'ios 18')
+  A. PINNED by an increase: ride 717c2709-2fb3-4610-ad93-f92acde68dd4 has os_version = 'ios 18' (20 -> 25); truth ('Apple', 'iPhone16,2', 'ios 18')
+release 7: +0 rides (0 ios), 1 new tombstones, 3 rows up, 10 rows down
+  B. PINNED by a decrease: deleted ride 4032c8ee-04a3-4c8c-a9b4-ae47be6ecf14 had app_version = 'android 1.0.0' (95 -> 90); truth ('Google', 'Pixel 9', 'android 15')
+  B. PINNED by a decrease: deleted ride 4032c8ee-04a3-4c8c-a9b4-ae47be6ecf14 had budget_profile = 'light' (120 -> 115); truth ('Google', 'Pixel 9', 'android 15')
+  B. PINNED by a decrease: deleted ride 4032c8ee-04a3-4c8c-a9b4-ae47be6ecf14 had device_maker = 'Google' (20 -> 0); truth ('Google', 'Pixel 9', 'android 15')
+  B. PINNED by a decrease: deleted ride 4032c8ee-04a3-4c8c-a9b4-ae47be6ecf14 had device_model = 'Pixel 9' (20 -> 0); truth ('Google', 'Pixel 9', 'android 15')
+  B. PINNED by a decrease: deleted ride 4032c8ee-04a3-4c8c-a9b4-ae47be6ecf14 had filter_version = '1' (120 -> 115); truth ('Google', 'Pixel 9', 'android 15')
+  B. PINNED by a decrease: deleted ride 4032c8ee-04a3-4c8c-a9b4-ae47be6ecf14 had multi_sim = 'false' (95 -> 90); truth ('Google', 'Pixel 9', 'android 15')
+  B. PINNED by a decrease: deleted ride 4032c8ee-04a3-4c8c-a9b4-ae47be6ecf14 had operator_brand = 'Partner' (120 -> 115); truth ('Google', 'Pixel 9', 'android 15')
+  B. PINNED by a decrease: deleted ride 4032c8ee-04a3-4c8c-a9b4-ae47be6ecf14 had os_version = 'android 15' (20 -> 0); truth ('Google', 'Pixel 9', 'android 15')
+  B. PINNED by a decrease: deleted ride 4032c8ee-04a3-4c8c-a9b4-ae47be6ecf14 had roaming = 'false' (95 -> 90); truth ('Google', 'Pixel 9', 'android 15')
+  B. PINNED by a decrease: deleted ride 4032c8ee-04a3-4c8c-a9b4-ae47be6ecf14 had sim_operator = 'Partner' (95 -> 90); truth ('Google', 'Pixel 9', 'android 15')
+release 8: +0 rides (0 ios), 0 new tombstones, 0 rows up, 0 rows down
+values pinned on a ride ID: 12
+exit 1
