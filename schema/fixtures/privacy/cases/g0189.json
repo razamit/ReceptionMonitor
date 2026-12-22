@@ -239,7 +239,7 @@
 [1175646,32.792407702829955,35.03223536050937,10.9,1175405,22.02,false]
 ]},
 "expected":{"legs":[{"first_tick":98,"last_tick":220,"outcome":"kept"}],"status":"ok","rides":[
-{"duration_s":555,"from_station":"yokneam","lateral_p50_m":12.1,"lateral_p90_m":20.2,"sample_count":112,"started_hour":"2026-07-23T12:00:00+03:00","to_station":"hamifratz-central-emek","samples":[
+{"duration_s":555,"from_station":"yokneam","lateral_p50_m":12.1,"lateral_p90_m":20.2,"sample_count":112,"started_hour":"2026-07-23T12:00:00+03:00","to_station":"hamifratz-central","samples":[
 [103,0,32.68272,35.12033,"gps","emek",15557.2,6.9,25.04],
 [104,4,32.68321,35.11904,"gps","emek",15424.84,13.0,26.53],
 [105,9,32.68368,35.11779,"interpolated","emek",15296.48,null,null],

@@ -18,3 +18,6 @@ def bundle_path(geom_version=None):
 
 def load_params():
     return json.loads((SCHEMA / "params.json").read_text())
+
+
+WORKERS = min(4, os.cpu_count() or 1)  # processes of the trace grids; the build machine is shared

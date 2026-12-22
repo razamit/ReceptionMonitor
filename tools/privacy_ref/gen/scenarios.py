@@ -66,10 +66,11 @@ def _journey(w, rng, parts):
     return path, stops[i][0], stops[j][0]
 
 
-def build_trace(w, seed, long=False, truth=None, special=False):
+def build_trace(w, seed, long=False, truth=None, special=False, signal=False):
     """One seeded recording and its parts. truth, when given, is a dict that receives
     the ground truth: a label per tick and the stations of the drawn journey.
-    special draws the "left the train near an underground station" scenario."""
+    special draws the "left the train near an underground station" scenario; signal
+    adds a stop on open track to the train (decision 24)."""
     rng = random.Random(seed)
     parts = []
     tl = Timeline(w.bundle, rng)
@@ -133,6 +134,12 @@ def build_trace(w, seed, long=False, truth=None, special=False):
                 "transfer_out": rng.randint(300, 900)}[mid]
         stop_at[k] = (stop_at[k][0], wait)
         parts.append(f"mid:{mid}")
+    if signal and mid != "transfer_out":
+        where = _open_track(w.bundle, ride, rng)
+        if where is not None:
+            lo, hi = rng.choice([(15, 90), (90, 400), (500, 700)])
+            stop_at.append((where, rng.randint(lo, hi)))
+            parts.append("signal_stop")
     crawl = rng.uniform(800, 2000) if rng.random() < 0.15 else 0.0
     if crawl:
         parts.append("crawl_into_station")
@@ -208,6 +215,20 @@ def build_trace(w, seed, long=False, truth=None, special=False):
             parts.append(f"fault:{name}")
     speed_faults(rng, parts, faults)
     return _finish(w, tl, rng, parts, faults, zone_stations(w.bundle, ride), truth=truth)
+
+
+def _open_track(bundle, path, rng, clear_m=600.0):
+    """A random place on the path at least clear_m from every station zone and tunnel
+    (a train braking at 0.5 m/s2 drops below 8 m/s within 64 m of its stop)."""
+    spots = []
+    for k in range(int(path.length // 100)):
+        line, m = path.pos(100.0 * k)
+        clear = not path.tunnel_at(100.0 * k, clear_m) and not any(
+            on["line"] == line and on["zone_m"][0] - clear_m <= m <= on["zone_m"][1] + clear_m
+            for st in bundle.stations for on in st.on)
+        if clear and 1000 < 100.0 * k < path.length - 1000:
+            spots.append(100.0 * k)
+    return rng.choice(spots) if spots else None
 
 
 def zone_stations(bundle, path):

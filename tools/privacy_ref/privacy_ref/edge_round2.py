@@ -126,10 +126,11 @@ _register("F7", "under", "synthetic.eq1", "derived_speed_real_gap", lambda tk: _
 def _train_step(tk, step_m):
     """A slow fix (1 m/s reported) between two groups, step_m after the last moving
     fix and step_m before the next: at 40 m in 5 s both steps are 8 m/s, train steps,
-    so one stretch; at 20 m the stretch is cut there."""
+    so one stretch; at 20 m the stretch is cut there. The slow fix is 60 m from the
+    track, too far for a track stop (third fix round)."""
     _from_a(tk)
     _to(tk, 1000, 20000, 100, 20.0)
-    tk.on("s", 20000 + step_m, 8.0, speed=1.0)
+    tk.on("s", 20000 + step_m, 60.0, speed=1.0)
     _to(tk, 20000 + 2 * step_m, 40000, 100, 20.0)
     tk.dwell("s", 40000, 12, lateral=5)
     return None, lambda r: rides(r) == ([("A", "C")] if step_m >= 40 else [("A", "F"), ("B", "C")])
@@ -315,18 +316,23 @@ _register("F7", "over", "synthetic.eq6", "near_station_chain_fix", _near_chain)
 
 
 def _outer(tk, departure):
-    """One stuck fix (10 m back, speed 30 reported) splits a run of fixes at 30 m/s into
+    """One stuck fix (10 m back, speed 30 reported, 60 m from the track so that it is no
+    track stop) splits a run of fixes at 30 m/s into
     two train stretches between B and C, with no group break by time or speed. F7 is
     tried only on the outer end of the split range: the arrival on the second stretch,
     the departure on the first. The chain of the inner stretch would run through the
     other one (it must stay clear of the km 25 tunnel, where the chain has a gap)."""
     if departure:
         tk.none(200)
-        go(tk, [47250 - 150 * k for k in range(95)] + [33160] + [33010 - 150 * k for k in range(214)], 30.0)
+        go(tk, [47250 - 150 * k for k in range(95)], 30.0)
+        tk.on("s", 33160, 60.0, speed=30.0)
+        go(tk, [33010 - 150 * k for k in range(214)], 30.0)
         tk.dwell("s", 1000, 12, lateral=10)
         return None, lambda r: rides(r) == [("U", "C"), ("B", "A")]
     _from_a(tk)
-    go(tk, ms_range(1000, 32950, 150) + [32940] + ms_range(33090, 47040, 150), 30.0)
+    go(tk, ms_range(1000, 32950, 150), 30.0)
+    tk.on("s", 32940, 60.0, speed=30.0)
+    go(tk, ms_range(33090, 47040, 150), 30.0)
     tk.none(200)
     return None, lambda r: rides(r) == [("A", "B"), ("C", "U")]
 

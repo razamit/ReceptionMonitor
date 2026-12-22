@@ -3,48 +3,48 @@
  "params_version": 1,
  "geom_version": "2026-12-20.2",
  "generated": 300,
- "edge": 307,
- "redrawn_for_margin": 5,
+ "edge": 399,
+ "redrawn_for_margin": 3,
  "coverage": {
   "F1": {
    "pass": 282,
-   "fail": 250
+   "fail": 251
   },
   "F2": {
    "pass": 280,
-   "fail": 192
+   "fail": 188
   },
   "F3": {
    "pass": 279,
-   "fail": 58
+   "fail": 57
   },
   "F4": {
-   "pass": 262,
+   "pass": 261,
    "fail": 280
   },
   "F5": {
-   "pass": 248,
-   "fail": 84
+   "pass": 245,
+   "fail": 86
   },
   "F6": {
-   "pass": 179,
-   "fail": 94
+   "pass": 180,
+   "fail": 91
   },
   "F7": {
    "pass": 32,
-   "fail": 248
+   "fail": 245
   },
   "F8": {
-   "pass": 170,
-   "fail": 45
+   "pass": 169,
+   "fail": 40
   },
   "F9": {
-   "pass": 118,
-   "fail": 170
+   "pass": 124,
+   "fail": 164
   },
   "F10": {
-   "pass": 118,
-   "fail": 67
+   "pass": 124,
+   "fail": 64
   },
   "F11": {
    "pass": 288,
@@ -399,6 +399,26 @@
   "e-recheck-pm-car-12mps-fix-lost-at-4500",
   "e-recheck-pm-car-12mps-parks-126m-acc-30",
   "e-recheck-pm-car-12mps-parks-20s-in-corridor",
+  "e-trackstop-airport-navon-and-back-signal-stop-60s",
+  "e-trackstop-airport-navon-and-back-crawl-6mps-300m",
+  "e-trackstop-netanya-hadera-west-signal-stop-60s",
+  "e-trackstop-netanya-hadera-west-crawl-6mps-300m",
+  "e-trackstop-hof-hadera-west-30mps-signal-stop-20s",
+  "e-trackstop-hof-hadera-west-30mps-crawl-7-5mps-300m",
+  "e-trackstop-hof-hadera-west-36mps-signal-stop-20s",
+  "e-trackstop-hof-hadera-west-36mps-crawl-7-5mps-300m",
+  "e-trackstop-hof-navon-whole",
+  "e-trackstop-hof-navon-crawl-6mps-300m-after-airport",
+  "e-trackstop-hof-navon-three-signal-stops",
+  "e-trackstop-hof-navon-signal-stop-475s",
+  "e-trackstop-hof-navon-signal-stop-noisy-acc-30",
+  "e-trackstop-hof-navon-signal-stop-600s-splits",
+  "e-trackstop-kiryat-haim-home-in-zone-240s-then-car",
+  "e-trackstop-recheck2-seed-14488000",
+  "e-trackstop-recheck2-seed-64808000",
+  "e-trackstop-recheck2-seed-21720000",
+  "e-trackstop-recheck2-seed-31676000",
+  "e-trackstop-hamifratz-two-ids-platform-then-car",
   "e-grid-0000-w0-v1p4-in60-normal-stop-known",
   "e-grid-0067-w0-v1p4-in915-dark-off-every2",
   "e-grid-0134-w0-v3-in630-normal-home-none_after",
@@ -533,6 +553,56 @@
   "e-grid-navon-072",
   "e-grid-navon-092",
   "e-grid-navon-112",
+  "e-trackwalk-000-atlit-on-stop-v1-120s-10m",
+  "e-trackwalk-024-atlit-on-car12-v1-120s-10m",
+  "e-trackwalk-048-atlit-on-car20-v1-120s-10m",
+  "e-trackwalk-072-atlit-dark-on-car12-v1-120s-10m",
+  "e-trackwalk-096-atlit-dark-on-car20-v1-120s-10m",
+  "e-trackwalk-120-atlit-dark-back-car12-v1-120s-10m",
+  "e-trackwalk-144-atlit-dark-back-car20-v1-120s-10m",
+  "e-trackwalk-168-atlit-far-dark-back-car12-v1-120s-10m",
+  "e-trackwalk-192-atlit-far-dark-back-car20-v1-120s-10m",
+  "e-trackwalk-216-atlit-between-trains-v1-120s-10m",
+  "e-trackwalk-240-binyamina-on-stop-v1-120s-10m",
+  "e-trackwalk-264-binyamina-on-car12-v1-120s-10m",
+  "e-trackwalk-288-binyamina-on-car20-v1-120s-10m",
+  "e-trackwalk-312-binyamina-dark-on-car12-v1-120s-10m",
+  "e-trackwalk-336-binyamina-dark-on-car20-v1-120s-10m",
+  "e-trackwalk-360-binyamina-dark-back-car12-v1-120s-10m",
+  "e-trackwalk-384-binyamina-dark-back-car20-v1-120s-10m",
+  "e-trackwalk-408-binyamina-far-dark-back-car12-v1-120s-10m",
+  "e-trackwalk-432-binyamina-far-dark-back-car20-v1-120s-10m",
+  "e-trackwalk-456-binyamina-between-trains-v1-120s-10m",
+  "e-trackwalk-480-hadera-west-on-stop-v1-120s-10m",
+  "e-trackwalk-504-hadera-west-on-car12-v1-120s-10m",
+  "e-trackwalk-528-hadera-west-on-car20-v1-120s-10m",
+  "e-trackwalk-552-hadera-west-dark-on-car12-v1-120s-10m",
+  "e-trackwalk-576-hadera-west-dark-on-car20-v1-120s-10m",
+  "e-trackwalk-600-hadera-west-dark-back-car12-v1-120s-10m",
+  "e-trackwalk-624-hadera-west-dark-back-car20-v1-120s-10m",
+  "e-trackwalk-648-hadera-west-far-dark-back-car12-v1-120s-10m",
+  "e-trackwalk-672-hadera-west-far-dark-back-car20-v1-120s-10m",
+  "e-trackwalk-696-hadera-west-between-trains-v1-120s-10m",
+  "e-trackwalk-720-kiryat-haim-on-stop-v1-120s-10m",
+  "e-trackwalk-744-kiryat-haim-on-car12-v1-120s-10m",
+  "e-trackwalk-768-kiryat-haim-on-car20-v1-120s-10m",
+  "e-trackwalk-792-kiryat-haim-dark-on-car12-v1-120s-10m",
+  "e-trackwalk-816-kiryat-haim-dark-on-car20-v1-120s-10m",
+  "e-trackwalk-840-kiryat-haim-dark-back-car12-v1-120s-10m",
+  "e-trackwalk-864-kiryat-haim-dark-back-car20-v1-120s-10m",
+  "e-trackwalk-888-kiryat-haim-far-dark-back-car12-v1-120s-10m",
+  "e-trackwalk-912-kiryat-haim-far-dark-back-car20-v1-120s-10m",
+  "e-trackwalk-936-kiryat-haim-between-trains-v1-120s-10m",
+  "e-trackwalk-960-netanya-on-stop-v1-120s-10m",
+  "e-trackwalk-984-netanya-on-car12-v1-120s-10m",
+  "e-trackwalk-1008-netanya-on-car20-v1-120s-10m",
+  "e-trackwalk-1032-netanya-dark-on-car12-v1-120s-10m",
+  "e-trackwalk-1056-netanya-dark-on-car20-v1-120s-10m",
+  "e-trackwalk-1080-netanya-dark-back-car12-v1-120s-10m",
+  "e-trackwalk-1104-netanya-dark-back-car20-v1-120s-10m",
+  "e-trackwalk-1128-netanya-far-dark-back-car12-v1-120s-10m",
+  "e-trackwalk-1152-netanya-far-dark-back-car20-v1-120s-10m",
+  "e-trackwalk-1176-netanya-between-trains-v1-120s-10m",
   "e-f1-accuracy_50-under",
   "e-f1-accuracy_50-over",
   "e-f1-age_5000ms-under",
@@ -561,8 +631,8 @@
   "e-f4-speed_8-over",
   "e-f4-advance_60m-under",
   "e-f4-advance_60m-over",
-  "e-f5-station_stop_600s-under",
-  "e-f5-station_stop_600s-over",
+  "e-f5-station_stop_180s-under",
+  "e-f5-station_stop_180s-over",
   "e-f5-progress_2000m-under",
   "e-f5-progress_2000m-over",
   "e-f5-peak_15-under",
@@ -658,6 +728,28 @@
   "e-f7-stretch_ends_at_usable_fix_departure-over",
   "e-f7-near_station_chain_fix-over",
   "e-f7-outer_stretch_arrival-over",
-  "e-f7-outer_stretch_departure-over"
+  "e-f7-outer_stretch_departure-over",
+  "e-f5-track_stop_480s-at",
+  "e-f5-track_stop_480s-over",
+  "e-f5-track_stop_sum_480s-at",
+  "e-f5-track_stop_sum_480s-over",
+  "e-f5-track_stop_sum_starts_again_at_a_station-over",
+  "e-f5-track_stop_20m_plus_acc-at",
+  "e-f5-track_stop_20m_plus_acc-over",
+  "e-f5-track_stop_40m-at",
+  "e-f5-track_stop_40m-over",
+  "e-f5-track_stop_gap_15s-at",
+  "e-f5-track_stop_gap_15s-over",
+  "e-f5-track_stop_fast_step_20s-over",
+  "e-f5-track_stop_band_fix-over",
+  "e-f5-track_stop_off_fix-over",
+  "e-f5-track_stop_rejected_fix-under",
+  "e-f5-track_stop_zone_end-under",
+  "e-f5-track_stop_zone_end-at",
+  "e-f5-track_stop_zone_between_fixes-over",
+  "e-f5-track_stop_other_line-over",
+  "e-f5-track_stop_other_direction-over",
+  "e-f5-reversal_turn_without_fix-over",
+  "e-f5-line_sign_after_fix_past_junction-over"
  ]
 }

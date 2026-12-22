@@ -2,7 +2,8 @@
 
 Status: written for W04 (plan section 4); W04 fix round 2026-12-22 (review
 `docs/reviews/W04-review.md`) changed F2, F6 and F7, and the second fix round (the
-review's re-check) changed F5, F6, F7 and NI-4; see the two change lists at the end. The Android filter (W11), the iOS filter (W19)
+review's re-check) changed F5, F6, F7 and NI-4, and the third (decision 24, ticket 0024)
+changed progress P, F5 and F6; see the three change lists at the end. The Android filter (W11), the iOS filter (W19)
 and the Python reference model (`tools/privacy_ref/`) implement this text. Where the
 three disagree, this text decides; where this text is unclear, the reference model's
 output on the fixture set in `schema/fixtures/privacy/` decides until the text is fixed.
@@ -160,13 +161,17 @@ The core range of a run is from its first to its last on fix, ticks included.
 Inside a run every on fix gets a progress value P: the distance travelled along the
 track, counted negative when the rider goes back. The first on fix has P = 0. The run
 keeps an orientation per line (+1 or -1: the direction of increasing `m` counts as
-forward or as back) and a last sign (+1 at the start of the run). For each next on fix,
+forward or as back) and a travel sign (+1 at the start of the run). For each next on fix,
 walk the stretches of the step from the previous on fix, in order. For a stretch on
 line L with direction `dir` (+1 when `to_m > from_m`, else -1):
 
-- if L has no orientation yet, it gets `dir * last sign`;
-- the stretch adds `orientation(L) * dir * length` to P, and the last sign becomes
-  `orientation(L) * dir`.
+- if L has no orientation yet, it gets `dir * travel sign`;
+- the stretch adds `orientation(L) * dir * length` to P.
+
+After the whole step the travel sign becomes the sign of the step's total change of P; a
+total of zero leaves it as it was. The travel sign does not change inside a step: when
+the last fix before a junction is snapped past it, the step first goes back on the trunk
+and then onto the branch, and the branch is still ahead of the rider.
 
 Because each line keeps its orientation, a fix that lands on a branch just past a
 junction does not turn the ride around: the step onto the branch and the step back
@@ -195,9 +200,12 @@ closed candidate is a moving group when it holds at least `f4_min_fixes` [3] fix
 Take each pair of consecutive moving groups G, H of a run. At most one split per pair:
 
 1. **Reversal**: if their directions differ, the split tick is the on fix from G's first
-   to H's last fix with the largest `P * direction(G)`; the earliest wins a tie.
+   to H's last fix with the largest `P * direction(G)`; the earliest wins a tie. When
+   that fix is one of H's and not one of G's, the split tick is the tick before it: the
+   turn had no fix (an underground terminus such as Navon) and the fix belongs to the way
+   back.
 2. **Station stop**: otherwise, if `t(H first) - t(G last) > f5_station_stop_split_s`
-   [600] s and every on fix from G's last to H's first (both included) is placed in the
+   [180] s and every on fix from G's last to H's first (both included) is placed in the
    same station (F6 zones), the split tick is the tick from G's last to H's first whose
    `t_ms` is nearest to their mean; the earliest wins a tie.
 
@@ -216,19 +224,55 @@ at its last on fix.
    - it is the train standing at a station: both fixes are placed in the same station
      (F6 zones) and they are at most `f4_max_fix_gap_s` [15] s apart.
 
-   Otherwise the split range is cut there: the on fixes and ticks between the two
+   They also stay in the same leg when the stretch between them is a **track stop** (next
+   paragraph). Otherwise the split range is cut there: the on fixes and ticks between the two
    moving fixes belong to no leg. A leg runs from its first moving fix to its last
    moving fix (its range); the ticks of the split range before its first leg and after
    its last leg belong to no leg either. F7 can widen the range at an outer end (F7
    step 1). A split range without moving fixes is one leg over the whole split range
    (it is dropped, `no_progress`).
 
+   **Track stop** (decision 24): the train stops or crawls on open track, at a signal for
+   example, and goes on. Let a and b be the two moving fixes. All of these hold:
+   - time: `t(b) - t(a)`, plus the same time of every earlier track stop of this leg
+     since the leg's last on fix placed in a station zone, is at most
+     `f5_track_stop_max_s` [480] s;
+   - direction: the moving group that ends at a and the one that starts at b have the
+     same direction;
+   - in sight: consecutive on fixes from a to b are at most `f4_max_fix_gap_s` [15] s
+     apart, each step, also a fast one;
+   - on the track: every usable fix (F1) from a to b, both included, is an on fix placed
+     on a's line, with F2 distance `d <= min(f5_track_stop_d_m + acc_m,
+     f5_track_stop_max_d_m)` [20, 40]. One usable fix that is off, or F2 classes "no
+     fix", ends it. Rejected fixes do not count;
+   - no station: the stretch of that line from the smallest to the largest `m` of the on
+     fixes from a to b touches no zone of any station (a shared end counts as touching).
+
+   Why this is safe for a train rider: a rider can leave a train only at a station. At a
+   the rider is on the train outside every zone, and up to b no more than 15 s pass
+   without a fix, none of them near a station. A rider who got off has a zone between
+   the last train fix and the first walk fix, or a step of more than 15 s.
+
+   Why these values: 480 s covers a signal stop and a wait for a crossing train on single
+   track and stays under the server's cap (section 5, C7). 20 m is the offset of the
+   outer tracks from the bundle's centerline plus the bundle's own error; the accuracy is
+   added because a phone at rest in a train drifts by about that much; 40 m is the
+   ceiling because a fix with a stated accuracy of 50 m says nothing about 70 m.
+
    So a slow tail (the walk on after the train, a fix after minutes in a bag, a taxi
-   without a fix that ends beside the track), a stay outside a station zone between
-   two trains (a break of journey) and a stop at a station without a fix for more than
-   15 s are never published. A train that stops at a signal outside a station is cut
-   there too: that loses the stretch between the two stations around the stop, on
-   purpose (W04 re-check R1).
+   without a fix that ends beside the track), a stay outside a station zone between two
+   trains (a break of journey) and a stop at a station without a fix for more than 15 s
+   are not published. A slow stretch that is no track stop, such as a crawl that starts
+   outside a station zone and ends inside it, cuts the leg.
+
+   What is still published, on purpose: (1) A vehicle at 8 m/s or more beside the track
+   from one station zone to another (plan section 4), and now also a stop it makes on the
+   way when all conditions above hold: a stay or a walk within 40 m of the track, at most
+   480 s between two station zones. (2) A stay without a fix, when the next fix is so far
+   on that the whole step still averages 8 m/s: the samples of that time are interpolated
+   along the track, so they show no real place, only a train that was slower than the real
+   one (W04 re-check 2, N3). (3) A stay of up to 180 s inside the zone of a station on the
+   way: it looks like the train standing there.
 
 A leg is dropped whole (`no_progress`) unless `|P(last moving fix) - P(first moving
 fix)| >= f5_min_progress_m` [2000] over its moving fixes, and dropped (`no_peak`) unless
@@ -339,6 +383,13 @@ meet at coast km 26.060. The filter needs no special case: it uses `zone_m` as g
 over the junction onto the adjoining line as an extra `on` entry marked `"carried": true`
 in the phone bundle (`carried_from` in the server files).
 It is a zone of the same station like any other.
+**Same place**: `f6_same_place` lists groups of station ids that are one place [HaMifratz
+Central, which geometry 2026-12-20.2 holds under one id per line]. Before anything else
+the filter merges each group into one station: its id is the first id of the group that
+the bundle has, its place in bundle order is that of the group's earliest station, and its
+`on` entries are those of all members in bundle order; it is underground when a member is.
+Ids the bundle lacks are skipped, so the list does nothing once the geometry gives the
+place one id. Every rule here, and `from_station` and `to_station`, use the merged station.
 
 A positioned tick is in station S when its position lies in one of S's zones, ends
 included. A position in two zones (only at a clipped meeting point) belongs to the
@@ -467,6 +518,20 @@ The rider's summary screen is built from `legs` and `rides`.
    after a reversal split lies inside that leg's range, before its first on fix.)
 5. A recording with no moving group gives no ride.
 6. Determinism: the same recording gives the same result, byte for byte.
+7. No ride has a slow stretch longer than the server's C7 accepts (below).
+
+### Server check C7: the longest slow stretch
+
+`server_checks.c7_max_slow_stretch_s` [600] is the server's own cap on the track stop, for
+W06 to build. It needs only the uploaded samples. Take the samples of the ride in order,
+placed on the track as for C1 and C3. A step between two consecutive samples is slow when
+the track distance between them is less than `f4_min_speed_mps` [8] times the difference
+of their `t_offset_s`, and both samples lie outside every station zone. A slow stretch is
+a run of consecutive slow steps; its length is the last `t_offset_s` minus the first. A
+ride with a slow stretch of more than `c7_max_slow_stretch_s` fails. An honest phone never
+sends one: the filter's own limit is 480 s, and the 120 s above it cover slow steps just
+before a and after b, whole second offsets and rounded positions. The reference is
+`slow_stretch_s` in `tools/privacy_ref/privacy_ref/properties.py`.
 
 The plan also listed "filtering twice changes nothing". That cannot hold: F6 drops every
 tick inside the end stations, so a recording rebuilt from a ride's samples touches only
@@ -477,7 +542,7 @@ the stations in between, and a second pass clips again. Invariant 6 replaces it.
 The plan's test said: replace everything outside the kept legs with other non-train
 movement and the upload stays byte-identical. Re-check note 3 is right that this cannot
 pass. Dropped ticks decide the result: the last tick in the first zone and the first
-tick in the last zone set where the ride is cut; a stop over 10 min or a later reversal
+tick in the last zone set where the ride is cut; a stop over 180 s in one station or a later reversal
 splits a leg; a vehicle that reaches another zone moves the end; the no-fix ticks after
 the last fix feed F7; and F5 counts progress over moving fixes that F6 later clips. This
 is by design: the cut must happen at a station, and finding the station needs the ticks
@@ -586,3 +651,23 @@ From the re-check of `docs/reviews/W04-review.md` (R1 to R4). `filter_version` s
    on its other side, back to F8a's line memory start and to the F7 stretches; the
    cut's rides must hold the ride. The re-check traces and grids are edge cases
    (`e-recheck-*`, `e-grid-*`).
+
+## Changes in the third W04 fix round (2026-12-22)
+
+From decision 24 and ticket 0024 (`docs/reviews/W04-review.md`, "Re-check 2", N1 to N4).
+`filter_version` stays 1.
+
+1. F5 step 3, track stop: a slow or stopped stretch on open track no longer cuts the leg
+   when the rider stays in sight, on the track and away from every station, and the train
+   goes on within 480 s. Before, 5 s below 8 m/s outside a station lost most long rides.
+2. F5 rule 1: a reversal whose turn had no fix splits before the first fix of the way back.
+   Airport to Navon and back lost both rides when that fix joined the way out.
+3. F5 rule 2: a stop inside one station zone splits the leg after 180 s, not 600 (N2: a
+   home inside the zone of a station on the way was published for up to 10 min). Both
+   sides stay rides of their own.
+4. Progress P: a line's orientation comes from the travel sign before the step, not from
+   the stretch before it in the same step (N4, seeds 14488000 and 64808000).
+5. F6, same place: `f6_same_place` (N4, seeds 21720000 and 31676000).
+6. Section 5: invariant 7 and the server check C7.
+7. The second round said a stay without a fix is never published. That was wrong (N3); F5
+   step 3 now says what is.

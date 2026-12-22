@@ -113,6 +113,8 @@ def split_legs(run, groups, infos, bundle, p, hits):
         if g.direction != h.direction:
             span = [k for k in run.fixes if g.fixes[0] <= k <= h.fixes[-1]]
             best = max(span, key=lambda k: (run.P[k] * g.direction, -k))
+            if best in h.fixes and best not in g.fixes:
+                best -= 1  # the turn lies before H's fix (a terminus without a fix: Navon)
             splits.append(best)
             hits.add("F5-reversal")
             continue
@@ -150,12 +152,23 @@ def train_stretches(run, groups, infos, bundle, p, first, last, hits):
         for k in g.fixes:
             member.setdefault(k, set()).add(gi)
     pieces, cur = [], [moving[0]]
+    stop_ms = 0  # track stops of this leg since its last on fix in a station zone
     for a, b in zip(moving, moving[1:]):
+        between = [k for k in fixes if a <= k <= b]
+        if any(station_at(bundle, infos[k].pos) for k in between):
+            stop_ms = 0
         if not (member[a] & member[b]):
-            between = [k for k in fixes if a <= k <= b]
-            if not all(_train_step(x, y, run, infos, bundle, p) for x, y in zip(between, between[1:])):
+            pair_ms = infos[b].t_ms - infos[a].t_ms
+            if all(_train_step(x, y, run, infos, bundle, p) for x, y in zip(between, between[1:])):
+                pass
+            elif (stop_ms + pair_ms <= p["f5_track_stop_max_s"] * 1000
+                  and _track_stop(a, b, between, groups, member, infos, bundle, p)):
+                stop_ms += pair_ms
+                hits.add("F5-track-stop")
+            else:
                 pieces.append(cur)
                 cur = []
+                stop_ms = 0
                 hits.add("F5-cut")
         cur.append(b)
     pieces.append(cur)
@@ -178,6 +191,34 @@ def _train_step(x, y, run, infos, bundle, p):
         return False
     st = station_at(bundle, infos[x].pos)
     return st is not None and st == station_at(bundle, infos[y].pos)
+
+
+def _track_stop(a, b, between, groups, member, infos, bundle, p):
+    """F5 step 3, track stop (decision 24): the train stopped or crawled on open track
+    between moving fixes a and b of two groups (the caller checks the time). Both groups
+    have one direction; the rider stays in sight, consecutive on fixes at most
+    f4_max_fix_gap_s apart; every usable fix from a to b is an on fix on a's line, close
+    to the track; and the stretch of that line from the smallest to the largest m of
+    those fixes touches no station zone. A rider can leave a train only at a station, so
+    a rider who was on the train at a is on it at b."""
+    if any(infos[y].t_ms - infos[x].t_ms > p["f4_max_fix_gap_s"] * 1000 for x, y in zip(between, between[1:])):
+        return False
+    if groups[max(member[a])].direction != groups[min(member[b])].direction:
+        return False
+    line = infos[a].pos[0]
+    for info in infos[a:b + 1]:
+        if info.f1_ok and (info.cls != "on" or info.pos[0] != line or info.d > _track_stop_d(info, p)):
+            return False
+    ms = [infos[k].pos[1] for k in between]
+    lo, hi = min(ms), max(ms)
+    return not any(on["line"] == line and on["zone_m"][0] <= hi and lo <= on["zone_m"][1]
+                   for st in bundle.stations for on in st.on)
+
+
+def _track_stop_d(info, p):
+    """How far from the track a fix of a track stop may be: its accuracy plus a margin
+    for the track's own offset, never more than the ceiling."""
+    return min(p["f5_track_stop_d_m"] + info.fix["acc_m"], p["f5_track_stop_max_d_m"])
 
 
 def _leg(run, groups, first, last, split_first, split_last, fixes, moving):

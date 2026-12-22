@@ -499,7 +499,7 @@
 [2475262,32.000168049879505,34.87030900567571,5.8,2474035,-1,false],
 [2480342,32.000141690111136,34.87029004475291,7.7,2479552,0.0,false]
 ]},
-"expected":{"legs":[{"first_tick":350,"last_tick":422,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":349,"last_tick":422,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":349,"from_station":"tel-aviv-hahagana","lateral_p50_m":16.5,"lateral_p90_m":28.0,"sample_count":71,"started_hour":"2026-06-18T10:00:00+03:00","to_station":"ben-gurion-airport","samples":[
 [351,0,32.04958,34.78507,"gps","a1",526.6,14.2,25.54],
 [352,4,32.04853,34.78572,"gps","a1",658.6,11.0,27.49],

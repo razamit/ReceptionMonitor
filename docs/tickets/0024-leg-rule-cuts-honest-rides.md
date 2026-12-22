@@ -1,6 +1,8 @@
 # 0024: the leg rule cuts honest train rides at signal stops (top priority)
 
-Status: open. Needs an owner decision on the privacy vs data trade-off.
+Status: decision 24 (option c) is in the spec and the model (third W04 fix round, docs/reports/W04.md).
+Open until the third review, the ports (W11, W19) and the server cap C7 (W06) are done.
+N3 is noted in SPEC.md F5, not fixed. The geometry part of the twin id is ticket 0026.
 
 ## Symptom
 After the second W04 fix round, any 5 s below 8 m/s outside a station zone cuts the

@@ -48,6 +48,7 @@ def filter_recording(rec, bundle, params, hits=None, debug=None):
 
 def _filter(rec, bundle, p, max_recording_s, hits, debug):
     validate(rec, bundle, p, max_recording_s)
+    bundle = bundle.same_place(p["f6_same_place"])
     infos = classify(rec, bundle, p, hits)
     runs = make_runs(infos, bundle, p, hits)
     legs = []

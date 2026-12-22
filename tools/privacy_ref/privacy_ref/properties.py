@@ -4,13 +4,15 @@ own tests and the generator can check every case."""
 from __future__ import annotations
 
 import copy
+import functools
 import json
 import math
 
 from .classify import classify, make_runs
 from .geo import scales
-from .legs import moving_groups, zone_distance
+from .legs import moving_groups, station_at, zone_distance
 from .model import filter_recording
+from .paths import load_params
 
 
 def protected_window(rec, bundle, params, result):
@@ -89,6 +91,15 @@ FORBIDDEN = {"walk", "home", "indoors"}  # ground truth labels no sample may com
 EXTRAPOLATED_OK = {"train", "tunnel", "platform"}
 
 
+@functools.lru_cache(maxsize=None)
+def same_place_id(sid):
+    """The station id the filter reports for sid (params `f6_same_place`)."""
+    for g in load_params()["filter"]["f6_same_place"]:
+        if sid in g:
+            return g[0]
+    return sid
+
+
 def ground_truth(result, truth):
     """Review finding 4: no kept sample comes from a tick the generator labelled walk,
     home or indoors, an extrapolated sample only from the train, a tunnel or a
@@ -105,8 +116,9 @@ def ground_truth(result, truth):
             if lab in forbidden or (s["loc_source"] == "extrapolated" and lab not in EXTRAPOLATED_OK):
                 bad.append(f"sample {s['tick']} ({s['loc_source']}) from a {lab} tick")
         if "vehicle" not in kinds:
+            journey = {same_place_id(s) for s in truth["journey"]}
             for st in (ride["from_station"], ride["to_station"]):
-                if st not in truth["journey"]:
+                if st not in journey:
                     bad.append(f"station {st} not on the journey")
     return bad
 
@@ -129,12 +141,30 @@ def ni4(rec, bundle, params, result, debug):
     return bad
 
 
+def slow_stretch_s(samples, bundle, p):
+    """The server's C7 (SPEC.md section 5): the longest run of consecutive steps, in
+    seconds, that are slower than f4_min_speed_mps by position with both samples
+    outside every station zone."""
+    longest, start = 0, None
+    for a, b in zip(samples, samples[1:]):
+        pa, pb = (a["line"], a["m"]), (b["line"], b["m"])
+        seconds = b["t_offset_s"] - a["t_offset_s"]
+        slow = bundle.step(pa, pb)[0] < p["f4_min_speed_mps"] * seconds
+        if slow and station_at(bundle, pa) is None and station_at(bundle, pb) is None:
+            start = a["t_offset_s"] if start is None else start
+            longest = max(longest, b["t_offset_s"] - start)
+        else:
+            start = None
+    return longest
+
+
 def check_invariants(rec, bundle, params, result):
-    """Invariants 1 to 5 of SPEC.md section 5 (6, determinism, is checked by the
+    """Invariants 1 to 5 and 7 of SPEC.md section 5 (6, determinism, is checked by the
     callers that run a case twice); returns a list of failures."""
     bad = []
     seen = set()
     n = len(rec["ticks"])
+    bundle = bundle.same_place(params["filter"]["f6_same_place"])
     legs = {(l["first_tick"], l["last_tick"]) for l in result["legs"]}
     for ride in result["rides"]:
         ticks = [s["tick"] for s in ride["samples"]]
@@ -152,6 +182,9 @@ def check_invariants(rec, bundle, params, result):
             dz = zone_distance(bundle, (s["line"], s["m"]), st)
             if dz is None or dz > params["filter"]["f6_max_overshoot_m"] + 0.01:
                 bad.append(f"end {s['tick']} {dz} m from {st}")
+        slow = slow_stretch_s(ride["samples"], bundle, params["filter"])
+        if slow > params["server_checks"]["c7_max_slow_stretch_s"]:  # invariant 7
+            bad.append(f"slow stretch of {slow} s outside the stations")
         if ride["from_station"] == ride["to_station"]:
             bad.append("same station")
     if result["status"] == "ok" and not result["legs"] and result["rides"]:

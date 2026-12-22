@@ -28,7 +28,7 @@ class Run:
     fixes: list = field(default_factory=list)  # tick indices of on fixes
     P: dict = field(default_factory=dict)  # tick index -> progress
     orient: dict = field(default_factory=dict)  # line id -> +1 or -1
-    last_sign: int = 1
+    travel: int = 1  # sign of the latest non-zero P change between on fixes (+1 at the start)
     steps: dict = field(default_factory=dict)  # tick index -> step from previous on fix
     groups: list = field(default_factory=list)  # F4 moving groups (set by the model)
 
@@ -165,15 +165,20 @@ def make_runs(infos, bundle, p, hits):
 
 
 def _advance(run, idx, step):
-    """Progress P with one orientation per line (SPEC.md, Progress P)."""
+    """Progress P with one orientation per line (SPEC.md, Progress P). A line without
+    an orientation takes it from the run's travel sign before this step, not from the
+    piece before it in the step: a fix snapped past a junction makes the step go back
+    on the trunk before it turns onto the branch, and that back piece must not turn the
+    branch around (W04 re-check 2, N4, seed 14488000)."""
     prev = run.fixes[-1]
     P = run.P[prev]
     for line, m1, m2 in step[1]:
         d = 1 if m2 > m1 else -1
         if line not in run.orient:
-            run.orient[line] = d * run.last_sign
+            run.orient[line] = d * run.travel
         P += run.orient[line] * d * abs(m2 - m1)
-        run.last_sign = run.orient[line] * d
+    if P != run.P[prev]:
+        run.travel = 1 if P > run.P[prev] else -1
     run.fixes.append(idx)
     run.P[idx] = P
     run.steps[idx] = step

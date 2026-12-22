@@ -141,6 +141,38 @@ class Bundle:
             bundle.nodes[l.id] = sorted(ms)
         return bundle
 
+    def same_place(self, groups):
+        """The bundle as the filter sees it (SPEC.md F6, same place): the stations of
+        each group in `f6_same_place` are one station. It takes the id listed first, the
+        bundle position of its earliest member and the `on` entries of all members in
+        bundle order. Ids the bundle lacks are skipped, so the list is harmless once the
+        geometry gives such a place one id. The view shares the track caches."""
+        key = tuple(tuple(g) for g in groups)
+        views = self.__dict__.setdefault("_same_place", {})
+        if key in views:
+            return views[key]
+        alias = {}
+        for g in groups:
+            present = [sid for sid in g if any(st.id == sid for st in self.stations)]
+            for sid in present[1:]:
+                alias[sid] = present[0]
+        if not alias:
+            views[key] = self
+            return self
+        merged, order = {}, []
+        for st in self.stations:
+            sid = alias.get(st.id, st.id)
+            if sid not in merged:
+                merged[sid] = Station(sid, len(order), st.underground, [])
+                order.append(sid)
+            merged[sid].on.extend(dict(on) for on in st.on)
+            merged[sid].underground = merged[sid].underground or st.underground
+        view = Bundle(self.geom_version, self.lines, self.by_id, [merged[sid] for sid in order],
+                      self.junctions, self.nodes)
+        view.__dict__["_near_cache"] = self.__dict__.setdefault("_near_cache", {})
+        views[key] = view
+        return view
+
     # ---- nearest track -------------------------------------------------------
     def nearest(self, lat, lon):
         """(d, line_id, m) of the nearest track; earlier line wins ties. Results are

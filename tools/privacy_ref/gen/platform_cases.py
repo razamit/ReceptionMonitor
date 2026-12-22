@@ -39,7 +39,8 @@ def draw(world, bundle, params, loose, strict, i, seed_base):
     for attempt in range(10):
         seed = seed_base + 1000 * i + attempt
         truth = {}
-        rec, parts = build_trace(world, seed, long=(i % 100 == 7), truth=truth, special=(i % 20 == 3))
+        rec, parts = build_trace(world, seed, long=(i % 100 == 7), truth=truth, special=(i % 20 == 3),
+                                 signal=(i % 10 == 5))
         if i % 25 == 11:
             kind = CORRUPTIONS[(i // 25) % len(CORRUPTIONS)]
             corrupt(rec, random.Random(seed), kind)
