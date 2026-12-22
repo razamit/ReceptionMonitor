@@ -1,13 +1,14 @@
 """The stable interface: one Model, one event at a time.
 
-    m = Model(cfg, now, gate=False)          # gate=True adds the function's own limits
+    m = Model(cfg, now, gate=False)          # gate=True adds the function's own checks
     out = m.apply({"op": "chunk", "body": {...}, "ctx": {...}})   # -> response or None
     m.snapshot("rpc" | "http" | "publication")                     # -> comparable dict
 
 Events (all JSON):
   chunk, finish, delete   {"body": request body, "ctx": {"addr", "attested",
-                           "gzip_bytes", "json_bytes"}}; ctx is used with gate=True only,
-                           except "attested" (the verifier's verdict for chunk 0)
+                           "gzip_bytes", "json_bytes"}}; a chunk reads addr, attested
+                           and gzip_bytes (the ingest_chunk inputs, admission.py); the
+                           gate also reads addr and both sizes on every call
   advance                 {"s": seconds}
   housekeeping            nightly removal of expired open rides, stubs, limiter windows
   measure                 {"db_bytes", "storage_bytes"}: the nightly size measurement
@@ -46,7 +47,7 @@ class Model:
         elif op == "housekeeping":
             s.housekeeping()
         elif op == "measure":
-            s.gate.measure(event["db_bytes"], event["storage_bytes"])
+            s.admission.measure(event["db_bytes"], event["storage_bytes"])
         elif op == "stage":
             self.publication.stage(s)
         elif op == "nightly":
@@ -76,12 +77,12 @@ class Model:
             "tombstones": {rid: dict(t) for rid, t in sorted(s.tombstones.items())},
             "files": {k: sorted(v) for k, v in s.files.items()},
             "counters": {"|".join(k): v for k, v in sorted(s.counters.items())},
+            "admission": {
+                "rides_day": {f"{k}|{d}": n for (k, d), n in sorted(s.admission.rides_day.items())},
+                "breaker": s.admission.level(s.cfg)},
         }
         if view == "http" and s.gate:
-            out["limits"] = {
-                "requests": {f"{k}|{h}": n for (k, h), n in sorted(s.gate.requests.items())},
-                "rides_day": {f"{k}|{d}": n for (k, d), n in sorted(s.gate.rides_day.items())},
-                "breaker": s.gate.level(s.cfg)}
+            out["requests"] = {f"{k}|{h}": n for (k, h), n in sorted(s.gate.requests.items())}
         if view == "publication":
             out["public"] = copy.deepcopy(self.publication.public)
         return out

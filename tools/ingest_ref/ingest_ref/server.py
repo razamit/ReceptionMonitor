@@ -1,6 +1,7 @@
 """Ride states on the server (plan section 5, "Ride states on the server"): the core that
 the RPCs ingest_chunk, finish_ride, delete_ride and housekeeping (W06) are tested against.
-With a Gate (gate.py) in front it is also the ingest function (W07).
+Admission of new rides (admission.py) is part of ingest_chunk. With a Gate (gate.py) in
+front, the function's own checks (W07) run before every call.
 
 State is plain dicts so a harness can compare it (see snapshot.py). Order of decisions in
 a chunk call, the first that applies wins:
@@ -11,8 +12,10 @@ a chunk call, the first that applies wins:
       ride_finished
   no ride: seq above 0 -> 404; header version not accepted -> 426
   hard checks (schema, limits, C2, C1, C3) fail -> ride removed, stub, 422
-  no ride: admission (gate only) -> 429 or 503; ride opened
-  chunk stored -> 200 stored"""
+  no ride: admission (breaker 503, rides per address 429, budgets 429); ride opened
+  chunk stored, archive bytes charged -> 200 stored
+With a gate, the function's request limit (429) and payload cap (413) come first.
+Stored expiry times (open_until, stub expires_at) are rounded up to the hour."""
 
 from __future__ import annotations
 
@@ -22,6 +25,7 @@ import hmac
 import re
 
 from . import checks, clock, schema
+from .admission import Admission
 from .responses import conflict, invalid, resp
 
 _ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\Z")
@@ -43,6 +47,9 @@ class Server:
         self.cfg = cfg
         self.now = now
         self.gate = gate
+        self.admission = Admission()
+        self.last = None  # why the last refusal happened; diagnostics, not state
+        self.by = None    # who answered the last call: "function" (gate) or "rpc"
         # (ride) -> (ride_segments rows, ride_events rows). process_ride (W06 S2) owns
         # these counts; the model only applies the cap. Harnesses pass their own counts.
         self.summary_rows = summary_rows or (lambda ride: (0, 0))
@@ -95,16 +102,19 @@ class Server:
         if rid in self.rides:
             self._remove(rid)
         hours = self.cfg["housekeeping"]["rejected_stub_hours"]
-        self.stubs[rid] = {"check": check, "expires_at": self.now + hours * clock.HOUR_S}
+        self.stubs[rid] = {"check": check,
+                           "expires_at": clock.ceil_hour(self.now + hours * clock.HOUR_S)}
         self.count("rejected", trust_class)
         return invalid(check)
 
     # ---- calls ------------------------------------------------------------------------
     def chunk(self, body, ctx=None):
         ctx = ctx or {}
+        self.by = "rpc"
         if self.gate:
             early = self.gate.before_call(self, ctx)
             if early:
+                self.by = "function"
                 return early
         env = self._envelope(body, ["seq"])
         if env is None:
@@ -145,29 +155,29 @@ class Server:
         if check:
             return self._reject(rid, check, trust_class)
         if ride is None:
-            if self.gate:
-                refused = self.gate.admit(self, header, ctx, trust_class)
-                if refused:
-                    return refused
+            refused = self.admission.admit(self, rid, header, ctx, trust_class)
+            if refused:
+                return refused
             hours = self.cfg["housekeeping"]["open_ride_hours"]
             ride = self.rides[rid] = {
                 "secret_hash": secret_hash(secret), "status": "open",
                 "trust": 2 if trust_class == "attested" else 1,
                 "received_date": clock.date_str(self.now),
-                "open_until": self.now + hours * clock.HOUR_S,
+                "open_until": clock.ceil_hour(self.now + hours * clock.HOUR_S),
                 "header": header, "chunks": {}, "finish_answer": None,
                 "content_hash": None, "from_station": None, "to_station": None,
                 "quarantine": [], "staged_on": None, "publish_batch": None}
         ride["chunks"][seq] = {"hash": h, "samples": body["samples"]}
-        if self.gate:
-            self.gate.charge_archive(self, ctx, trust_class)
+        self.admission.charge_archive(self, ctx, trust_class)
         return resp("stored")
 
     def finish(self, body, ctx=None):
         ctx = ctx or {}
+        self.by = "rpc"
         if self.gate:
             early = self.gate.before_call(self, ctx)
             if early:
+                self.by = "function"
                 return early
         if not schema.valid("finish", body):
             return invalid("schema")
@@ -222,9 +232,11 @@ class Server:
 
     def delete(self, body, ctx=None):
         ctx = ctx or {}
+        self.by = "rpc"
         if self.gate:
             early = self.gate.before_call(self, ctx)
             if early:
+                self.by = "function"
                 return early
         if not schema.valid("delete", body):
             return invalid("schema")
@@ -249,5 +261,6 @@ class Server:
             self._remove(rid)
         for rid in [r for r, s in self.stubs.items() if self.now >= s["expires_at"]]:
             del self.stubs[rid]
+        self.admission.housekeeping(self)
         if self.gate:
             self.gate.housekeeping(self)

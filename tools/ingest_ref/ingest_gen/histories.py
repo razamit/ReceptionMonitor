@@ -14,7 +14,10 @@ from ingest_ref.model import Model
 from . import rides as R
 from .sequences import Recorder
 
-START = dt.date(2027, 1, 4)  # a Monday
+# A Monday. The weeks of 29 March and 26 April 2027 span a month end, so the month of a
+# batch (its Thursday's month) differs from the month of receipt for some uploads (W30
+# review finding 5).
+START = dt.date(2027, 3, 22)
 
 
 def scaled_config(cfg):
@@ -68,12 +71,14 @@ def timed(rng, plan, weeks):
     return sorted(out, key=lambda x: (x[0], x[1], x[2]))
 
 
-def run_history(cfg, timeline, on_weekly=None):
+def run_history(cfg, timeline, on_weekly=None, publication=None):
     c = scaled_config(cfg)
+    if publication:  # tests change single publication values
+        c = with_values(c, publication=publication)
     start = timeline[0][0] - 60
     m = Model(c, start)
     rec = Recorder(m)
-    weekly = []
+    weekly, nightly = [], []
     for t, _, _, p in timeline:
         if t > m.now:
             rec.apply({"op": "advance", "s": t - m.now})
@@ -88,7 +93,11 @@ def run_history(cfg, timeline, on_weekly=None):
         elif k == "allow":
             rec.apply({"op": "set_config", "key": "publish_filter_versions", "value": p["value"]})
         elif k == "nightly":
+            before = set(m.publication.public["ride_files"])
             rec.apply({"op": "nightly"})
+            removed = sorted(before - set(m.publication.public["ride_files"]))
+            if removed:  # the nightly job's one public act (finding 6)
+                nightly.append({"at": m.now, "removed": removed})
         elif k == "weekly":
             rec.apply({"op": "weekly"})
             pub = m.publication.public
@@ -97,7 +106,7 @@ def run_history(cfg, timeline, on_weekly=None):
             weekly.append({"at": m.now, "released": rec.events[-1]["expect"]["released"],
                            "rides": sorted(pub["rides"]), "tombstones": list(pub["tombstones"])})
     return {"start": start, "config": c, "events": rec.events, "weekly": weekly,
-            "final": m.snapshot("publication")}, m
+            "nightly": nightly, "final": m.snapshot("publication")}, m
 
 
 def make_history(rng, g, cfg, weeks=8):

@@ -15,7 +15,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 - `ingest_ref/model.py`: the interface, `Model.apply(event)` and `Model.snapshot(view)`.
 - `ingest_ref/server.py`: ride states (RPC level). `checks.py`: C1 to C5. `schema.py`: v1
-  schemas. `gate.py`: request limit, payload cap, breaker, rides per address, budgets.
+  schemas. `admission.py` (inside ingest_chunk, W06): breaker, rides per address,
+  budgets. `gate.py` (the function, W07): request limit, payload cap.
 - `ingest_ref/publication.py`: nightly staging and the weekly release.
 - `ingest_ref/client.py`, `scripts.py`: the phone's upload queue and the script runner.
 - `ingest_ref/concurrency.py`: every serial order of a group of concurrent calls.

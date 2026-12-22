@@ -20,7 +20,8 @@ from __future__ import annotations
 from .client import FINAL, Client, Killed
 from .server import Server
 
-INJECTED = {404: {"status": "unknown_ride"}, 409: {"status": "conflict", "conflict": "seq_content"},
+INJECTED = {403: {"status": "wrong_secret"}, 404: {"status": "unknown_ride"},
+            409: {"status": "conflict", "conflict": "seq_content"}, 410: {"status": "gone"},
             413: {"status": "too_large"}, 422: {"status": "invalid", "check": "C1"},
             426: {"status": "upgrade_required"}, 429: {"status": "rate_limited"},
             503: {"status": "unavailable"}, 500: {}, 502: {}, 504: {}}

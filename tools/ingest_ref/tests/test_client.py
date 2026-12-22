@@ -122,6 +122,12 @@ def test_properties_over_generated_scripts(generated):
             soft_only = seen <= {None, 200, 429, 503} and not (faults & {"status_500", "status_502"})
             if soft_only and i not in deleted_at and r["status"] == "rejected":
                 assert r["reason"] == "expired"
+            rid = script["rides"][i]["delete"]["ride_id"]
             if r["status"] == "deleted" and not r["delete_pending"]:
-                rid = script["rides"][i]["delete"]["ride_id"]
                 assert rid not in exp["server"]["rides"]
+            if r["status"] == "rejected" and r["reason"] == "expired" and not r["delete_pending"]:
+                assert rid not in exp["server"]["rides"], "given up, yet kept by the server"
+            if r["status"] == "delete_failed":
+                assert any(e["ride"] == i and e["call"] == "delete" and e["http"] not in
+                           (None, 200, 404, 410, 426, 429) and e["http"] < 500
+                           for e in exp["exchanges"])

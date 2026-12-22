@@ -28,10 +28,17 @@ def replay(fx, cfg, gate=False, view="rpc"):
 @pytest.mark.parametrize("kind", ["validation", "sequences", "limits"])
 def test_replay(kind):
     cfg = MANIFEST["config"]
+    by = set()
     for name in MANIFEST["files"]:
         if name.startswith(kind + "/"):
             fx = load(name)
             assert replay(fx, cfg, gate=kind == "limits", view="http" if kind == "limits" else "rpc") == fx["final"]
+            if kind == "limits":  # W06 alone: only the calls the function passed on
+                rpc = dict(fx, events=[e for e in resolve(fx["events"]) if e.get("by") != "function"])
+                rpc["events"] = [{k: v for k, v in e.items() if k != "by"} for e in rpc["events"]]
+                assert replay(rpc, cfg) == fx["final_rpc"]
+                by |= {e["by"] for e in fx["events"] if e["op"] in ("chunk", "finish", "delete")}
+    assert kind != "limits" or by == {"function", "rpc"}
 
 
 def test_replay_publication():
@@ -39,8 +46,13 @@ def test_replay_publication():
         if name.startswith("publication/"):
             fx = load(name)
             m = Model(fx["config"], fx["start"])
+            removed = []
             for e in resolve(fx["events"]):
+                before = set(m.publication.public["ride_files"])
                 assert m.apply({k: v for k, v in e.items() if k != "expect"}) == e["expect"]
+                if e["op"] == "nightly" and before - set(m.publication.public["ride_files"]):
+                    removed.append({"at": m.now, "removed": sorted(before - set(m.publication.public["ride_files"]))})
+            assert removed == fx["nightly"]
             assert m.snapshot("publication") == fx["final"]
 
 

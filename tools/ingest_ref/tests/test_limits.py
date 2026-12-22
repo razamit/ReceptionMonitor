@@ -73,7 +73,7 @@ def test_unattested_share_and_pressure(cfg, g, rng):
     for k in range(14):
         assert status(chunk0(m, new_ride(rng, g), f"10.3.0.{k + 1}")) == "stored"
     assert chunk0(m, new_ride(rng, g), "10.4.0.1")["http"] == 429  # share full
-    assert m.server.gate.last == "budget_rides_unattested"
+    assert m.server.last == "budget_rides_unattested"
     for k in range(5):
         assert status(chunk0(m, new_ride(rng, g, attest=True), f"10.5.0.{k + 1}", True)) == "stored"
 

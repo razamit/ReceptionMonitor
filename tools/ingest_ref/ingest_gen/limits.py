@@ -11,7 +11,7 @@ from ingest_ref.gate import body_sizes
 from ingest_ref.model import Model
 
 from . import rides as R
-from .sequences import Recorder
+from .sequences import Recorder, resolve
 
 ADDRS = ["10.0.0.1", "10.0.0.2", "192.0.2.7", "2001:db8:1:2::5", "2001:db8:1:2:ffff::9",
          "2001:db8:1:3::1"]
@@ -60,16 +60,16 @@ def make_limit_sequence(rng, g, cfg, variant=None):
             sizes = R.split_counts(rng, len(r["samples"]), max_chunks=3)
             r["bodies"], r["sizes"], r["addr"], r["attested"] = R.chunks_of(r, sizes), sizes, addr, attested
             body = r["bodies"][0]
-            m.server.gate.last = None
+            m.server.last = None
             out = rec.apply({"op": "chunk", "body": body, "ctx": ctx_for(body, addr, attested)})
             if out["body"]["status"] == "stored":
                 opened.append(r)
                 if attested and refused_unattested_today == clock.date_str(m.now):
                     tags.add("attested_in_while_unattested_refused")
-            elif m.server.gate.last:
-                tags.add(m.server.gate.last.replace("_unattested", "").replace("_attested", "")
-                         if m.server.gate.last.startswith("budget") else m.server.gate.last)
-                if not attested and m.server.gate.last.startswith(("budget", "breaker_attested")):
+            elif m.server.last:
+                tags.add(m.server.last.replace("_unattested", "").replace("_attested", "")
+                         if m.server.last.startswith("budget") else m.server.last)
+                if not attested and m.server.last.startswith(("budget", "breaker_attested")):
                     refused_unattested_today = clock.date_str(m.now)
         elif a == "finish" and opened:
             r = opened.pop(rng.randrange(len(opened)))
@@ -92,23 +92,39 @@ def make_limit_sequence(rng, g, cfg, variant=None):
             cap = c["payload"]["max_chunk_gzip_bytes" if kind == "gzip" else "max_chunk_json_bytes"]
             ctx = {"addr": addr, "attested": False, "json_bytes": 0, "gzip_bytes": 0}
             ctx[f"{kind}_bytes"] = cap + 1
-            m.server.gate.last = None
+            m.server.last = None
             rec.apply({"op": "chunk", "body": None, "oversize": kind, "ctx": ctx})
-            if m.server.gate.last:
-                tags.add(m.server.gate.last)
+            if m.server.last:
+                tags.add(m.server.last)
         elif a == "burst":
             for _ in range(rng.randint(5, 25)):
                 body = R.delete_of({"ride_id": R.new_id(rng), "ride_secret": R.new_secret(rng)})
-                m.server.gate.last = None
+                m.server.last = None
                 rec.apply({"op": "delete", "body": body, "ctx": ctx_for(body, addr, False)})
-                if m.server.gate.last:
-                    tags.add(m.server.gate.last)
+                if m.server.last:
+                    tags.add(m.server.last)
         elif a == "housekeeping":
             rec.apply({"op": "housekeeping"})
-        if m.server.gate.pressure(m.server, "unattested") or m.server.gate.pressure(m.server, "attested"):
+        adm = m.server.admission
+        if adm.pressure(m.server, "unattested") or adm.pressure(m.server, "attested"):
             tags.add("pressure")
-    return {"start": now0, "variant": variant, "config": c, "events": rec.events,
+    case = {"start": now0, "variant": variant, "config": c, "events": rec.events,
             "final": m.snapshot("http"), "tags": sorted(tags)}
+    case["final_rpc"] = rpc_final(case)
+    return case
+
+
+def rpc_final(case):
+    """The state W06 must reach when it runs only the events the function passed on
+    (`by` is "rpc") through the RPCs, with the other events as they are. Checks on the
+    way that every passed-on call gets the same answer without the function in front."""
+    m = Model(case["config"], case["start"])
+    for e in resolve(case["events"]):
+        if e.get("by") == "function":
+            continue
+        out = m.apply({k: v for k, v in e.items() if k not in ("expect", "by")})
+        assert out == e["expect"], (e, out)
+    return m.snapshot("rpc")
 
 
 def fill_unattested_share(g, cfg, rng):
@@ -127,8 +143,10 @@ def fill_unattested_share(g, cfg, rng):
                     max_m=9000, platform="android", attest=True)
     body = R.chunks_of(r, [len(r["samples"])])[0]
     rec.apply({"op": "chunk", "body": body, "ctx": ctx_for(body, "10.9.9.9", True)})
-    return {"start": now0, "variant": "real", "config": cfg, "events": rec.events,
+    case = {"start": now0, "variant": "real", "config": cfg, "events": rec.events,
             "final": m.snapshot("http"), "tags": ["named:fill_unattested_share"]}
+    case["final_rpc"] = rpc_final(case)
+    return case
 
 
 def make_set(rng, g, cfg, count):
