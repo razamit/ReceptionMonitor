@@ -1,0 +1,35 @@
+name: release
+
+# Weekly export job (plan section 4, W24): releases one batch and rewrites the public
+# files. Runs early on Monday, after the nightly job. Log rule, switch and the --r2 stub:
+# see nightly.yml.
+
+on:
+  schedule:
+    - cron: "30 1 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: export
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: vars.EXPORT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r tools/export/requirements.txt
+      - name: Weekly job
+        working-directory: tools/export
+        env:
+          RM_DB_URL: ${{ secrets.RM_DB_URL }}
+          RM_EXPORTER_DB_URL: ${{ secrets.RM_EXPORTER_DB_URL }}
+        run: python -m export weekly --r2 --private "$RUNNER_TEMP/private" --public "$RUNNER_TEMP/public"

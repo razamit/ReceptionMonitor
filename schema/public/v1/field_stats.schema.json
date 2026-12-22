@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:receptionmonitor:public:v1:field_stats",
+  "title": "field_stats.json: ride counts per value of one header field",
+  "description": "Plan section 4: one table per field, never beside a ride ID, never crossed with another field, a station pair or a period. A value is named only with enough rides, station pairs and release batches; an unnamed device model folds into '<maker> (other models)', the rest into 'other'. rides is rounded down to a multiple of the publication rounding step. The medians are coarse (latency to 10 ms, throughput to 2 significant digits, signal and SINR to 2 dB) and null for a row below the naming threshold.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format_version": {"const": 1},
+    "fake": {"type": "boolean", "description": "True for generated sample data. The site shows a banner."},
+    "notice": {"type": "string"},
+    "columns": {"const": ["field", "value", "rides", "latency_ms_p50", "down_kbps_p50", "up_kbps_p50", "rsrp_p50", "sinr_p50"]},
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 8,
+        "maxItems": 8,
+        "prefixItems": [
+          {"enum": ["device_maker", "device_model", "os_version", "app_version", "operator_brand", "sim_operator", "roaming", "multi_sim", "budget_profile", "filter_version", "day_type"]},
+          {"type": "string"},
+          {"type": "integer", "minimum": 1},
+          {"$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"},
+          {"$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"},
+          {"$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"},
+          {"$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"},
+          {"$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"}
+        ]
+      }
+    }
+  },
+  "required": ["format_version", "fake", "columns", "rows"]
+}
