@@ -9,7 +9,7 @@ class MovingGroup(val fixes: List<Int>, val direction: Int)
 /**
  * A leg of a run: tick range [firstTick, lastTick] (its core range), the indices of the
  * run's on fixes inside it, its moving fixes, and the directions of the moving groups
- * that hold its first and last moving fix (F7 headings).
+ * that hold its first and last moving fix (F7 headings, 0 when no group qualifies).
  */
 class Leg(
     val run: Run,
@@ -136,8 +136,13 @@ internal class LegSplitter(
             outcome = LegOutcome.NO_PEAK
         }
         if (moving.isNotEmpty()) {
-            firstDir = groups.last { moving.first() in it.fixes }.direction
-            lastDir = groups.first { moving.last() in it.fixes }.direction
+            // F7 heading: the group that holds G and in which G is not the first fix
+            // (departure: not the last). At a reversal's turning fix this picks the group
+            // on the leg's own side. No such group: 0, and F7 does not apply.
+            val g = moving.last()
+            lastDir = groups.lastOrNull { g in it.fixes && it.fixes.first() != g }?.direction ?: 0
+            val h = moving.first()
+            firstDir = groups.firstOrNull { h in it.fixes && it.fixes.last() != h }?.direction ?: 0
         }
         return Leg(run, first, last, onFixes, moving, firstDir, lastDir, outcome)
     }

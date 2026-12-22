@@ -69,11 +69,14 @@ internal class TickClassifier(
         return true
     }
 
-    /** F2 for a usable fix. */
+    /**
+     * F2 for a usable fix. A fix more than corridor plus accuracy from every track is off
+     * first, even above a deep tunnel; the tunnel rule only covers the band near it.
+     */
     fun corridorClass(hit: LineHit, accM: Double): TickClass {
+        if (hit.d > p.f2CorridorM + accM) return TickClass.OFF
         if (inDeepTunnel(hit)) return TickClass.NO_FIX
         if (hit.d <= p.f2CorridorM) return TickClass.ON
-        if (hit.d > p.f2CorridorM + accM) return TickClass.OFF
         return TickClass.NO_FIX
     }
 
