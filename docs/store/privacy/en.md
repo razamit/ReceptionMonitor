@@ -97,7 +97,7 @@ Outside Israel.
 - A ride deleted in its first week is never published.
 - After release, deletion removes the ride from our server, from the public files and from every later release, and lists its ID as deleted. Copies that others already downloaded are beyond our reach. The deleted list lets users of old copies drop the ride.
 - Correct or ask: write to privacy@rzailabs.com with the ride ID and code. We hold no name or account, so the ID and code are the only way to find your ride.
-- Withdraw consent: in the settings of the app, at any time. Recording stops. Rides already uploaded stay until you delete them.
+- Withdraw consent: in the settings of the app, at any time. Recording stops and unsent rides are dropped. Uploaded rides stay until you delete them, which needs no new consent.
 
 ## What it costs you
 
