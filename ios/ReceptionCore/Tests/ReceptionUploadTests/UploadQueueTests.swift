@@ -25,6 +25,7 @@ import Testing
         private var answers: (UploadRequest) -> TransportOutcome
         private var hold: ((UploadRequest) -> Bool)?
         private var held: CheckedContinuation<Void, Never>?
+        private var heldStopped = false
         private var heldStarted: CheckedContinuation<Void, Never>?
         private(set) var sent: [UploadRequest] = []
         private(set) var cancelled: [String] = []
@@ -65,7 +66,10 @@ import Testing
                     }
                     started?.resume()
                 }
-                let wasCancelled = lock.withLock { cancelled.contains(request.rideId) }
+                let wasCancelled = lock.withLock { () -> Bool in
+                    defer { heldStopped = false }
+                    return heldStopped || cancelled.contains(request.rideId)
+                }
                 return wasCancelled ? .noAnswer : answer
             }
             return answer
@@ -75,6 +79,16 @@ import Testing
             let c = lock.withLock { () -> CheckedContinuation<Void, Never>? in
                 cancelled.append(rideId)
                 defer { held = nil }
+                return held
+            }
+            c?.resume()
+        }
+
+        /// Tests hold only chunks and finishes, so whatever is held is an upload.
+        func cancelUploads() async {
+            let c = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+                defer { held = nil }
+                if held != nil { heldStopped = true }
                 return held
             }
             c?.resume()
@@ -262,5 +276,41 @@ import Testing
         _ = await queue.run()
         let done = await queue.rides()[1]
         #expect(!done.deletePending && done.status == .deleted)
+    }
+
+    /// B2 beyond the review's tests: once the disk has room again the same Delete works,
+    /// and until then the ride keeps the state the file has.
+    @Test func aDeleteThatFailedToSaveCanBeRepeated() async throws {
+        let dir = TestSupport.tempDir()
+        let store = try FaultyStore(root: dir)
+        let transport = ScriptedTransport(Self.healthy)
+        let queue = try UploadQueue(store: store, transport: transport, clock: ManualClock())
+        let ride = try Self.ride(chunks: 1)
+        try await queue.enqueue(ride)
+        _ = await queue.run()
+        store.diskFull(fromSave: store.saves + 1)
+        await #expect(throws: FaultyStore.DiskFull.self) { try await queue.userDelete(rideId: ride.rideId) }
+        await #expect(throws: FaultyStore.DiskFull.self) { try await queue.deleteRecording("some recording") }
+        #expect(await queue.rides().first?.status == .uploaded)
+        #expect(await queue.rides() == (try UploadQueue(store: store, transport: transport, clock: ManualClock()).rides()))
+        store.diskFull(fromSave: nil)
+        try await queue.userDelete(rideId: ride.rideId)
+        _ = await queue.run()
+        #expect(transport.sent.map(\.call) == [.chunk, .finish, .delete])
+        #expect(await queue.rides().first?.deletePending == false)
+    }
+
+    /// An enqueue that cannot be saved leaves no body behind and can be repeated.
+    @Test func anEnqueueThatFailsLeavesNothing() async throws {
+        let dir = TestSupport.tempDir()
+        let store = try FaultyStore(root: dir)
+        let queue = try UploadQueue(store: store, transport: ScriptedTransport(Self.healthy), clock: ManualClock())
+        let ride = try Self.ride(chunks: 1)
+        store.diskFull(fromSave: 1)
+        await #expect(throws: FaultyStore.DiskFull.self) { try await queue.enqueue([ride], recording: "r") }
+        #expect(await queue.rides().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent(ride.rideId).path))
+        store.diskFull(fromSave: nil)
+        #expect(try await queue.enqueue([ride], recording: "r"))
     }
 }

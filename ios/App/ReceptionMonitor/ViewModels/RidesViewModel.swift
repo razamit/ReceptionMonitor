@@ -7,16 +7,23 @@ import ReceptionRecorder
 @Observable
 final class RidesViewModel {
     private(set) var recordings: [RecordingMeta] = []
+    /// Set when a delete failed; the recording is then still there.
+    var errorText: String?
     private let store: FileRideStore
+    private let uploads: UploadCoordinator
 
-    init(store: FileRideStore) { self.store = store }
+    init(store: FileRideStore, uploads: UploadCoordinator) {
+        self.store = store
+        self.uploads = uploads
+    }
 
     func reload() async {
         recordings = (try? await store.list()) ?? []
     }
 
+    /// The rides made from the recording go too, on the server as well.
     func delete(_ id: RecordingID) async {
-        try? await store.discard(id)
+        do { try await uploads.deleteRecording(id) } catch { errorText = MyRidesViewModel.deleteFailedText }
         await reload()
     }
 }

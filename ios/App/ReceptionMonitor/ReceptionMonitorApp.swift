@@ -15,5 +15,8 @@ struct ReceptionMonitorApp: App {
                     if phase == .active { coordinator.uploads.kick() }
                 }
         }
+        .backgroundTask(.appRefresh(UploadCoordinator.refreshTaskID)) {
+            await coordinator.uploads.backgroundRefresh()
+        }
     }
 }

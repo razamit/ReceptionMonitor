@@ -14,6 +14,7 @@ final class AppCoordinator {
     enum Tab: Hashable {
         case record
         case rides
+        case settings
     }
 
     var tab: Tab = .record
@@ -21,6 +22,7 @@ final class AppCoordinator {
     let rides: RidesViewModel
     let uploads: UploadCoordinator
     let myRides: MyRidesViewModel
+    let settings: SettingsViewModel
 
     private let store: FileRideStore
     private let params: RecordingParams
@@ -54,10 +56,19 @@ final class AppCoordinator {
             activeTests: activeTests
         )
         recording = RecordingViewModel(manager: manager, location: location, appVersion: Self.appVersion)
-        rides = RidesViewModel(store: store)
-        uploads = UploadCoordinator(store: store, filterParams: Self.loadFilterParams(), support: support)
+        uploads = UploadCoordinator(
+            store: store, filterParams: Self.loadFilterParams(), support: support, appVersion: Self.fullVersion,
+            // No consent is stored on iOS yet, so nothing is uploaded (fail closed). W22 adds
+            // the consent screen and gives its stored answer here.
+            consent: { false },
+            recording: { await manager.isRecording }
+        )
+        rides = RidesViewModel(store: store, uploads: uploads)
         myRides = MyRidesViewModel(uploads: uploads)
-        // A recording that ends is filtered and queued at once.
+        settings = SettingsViewModel(uploads: uploads)
+        // A recording that starts stops uploads in flight.
+        recording.onRecordingStarted = { [weak self] in self?.uploads.kick() }
+        // A recording that ends is filtered and queued at once, when uploads are on.
         recording.onRecordingEnded = { [weak self] in
             Task { await self?.rides.reload() }
             self?.uploads.kick()
@@ -75,6 +86,11 @@ final class AppCoordinator {
 
     static var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
+    }
+
+    /// Version and build, to notice an update (rides held by a 426 answer go again).
+    private static var fullVersion: String {
+        "\(appVersion) (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"))"
     }
 
     /// From the `RMNetTestEndpoint` Info.plist key (build setting `RM_NETTEST_ENDPOINT`).

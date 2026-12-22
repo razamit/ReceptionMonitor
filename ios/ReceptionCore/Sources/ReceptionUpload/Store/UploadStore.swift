@@ -64,7 +64,9 @@ final class FileUploadStore: UploadStore, @unchecked Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         try encoder.encode(state).write(to: stateURL, options: protection.writeOptions.union(.atomic))
-        try protection.protect(file: stateURL)
+        // The new state is on disk now, written with the protection class in the options and
+        // in a folder kept out of backups. Failing here would call a saved change unsaved.
+        try? protection.protect(file: stateURL)
     }
 
     func writeBodies(of ride: PreparedRide) throws {

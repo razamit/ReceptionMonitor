@@ -11,6 +11,9 @@ struct RootView: View {
             MyRidesView(model: coordinator.myRides, recordings: coordinator.rides)
                 .tabItem { Label("My rides", systemImage: "list.bullet") }
                 .tag(AppCoordinator.Tab.rides)
+            SettingsView(model: coordinator.settings)
+                .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tag(AppCoordinator.Tab.settings)
         }
     }
 }
