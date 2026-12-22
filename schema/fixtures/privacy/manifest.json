@@ -3,48 +3,48 @@
  "params_version": 1,
  "geom_version": "2026-12-20.2",
  "generated": 300,
- "edge": 109,
- "redrawn_for_margin": 10,
+ "edge": 141,
+ "redrawn_for_margin": 5,
  "coverage": {
   "F1": {
-   "pass": 281,
-   "fail": 252
+   "pass": 282,
+   "fail": 250
   },
   "F2": {
-   "pass": 279,
-   "fail": 190
+   "pass": 280,
+   "fail": 192
   },
   "F3": {
-   "pass": 278,
+   "pass": 279,
    "fail": 58
   },
   "F4": {
-   "pass": 261,
-   "fail": 278
+   "pass": 262,
+   "fail": 280
   },
   "F5": {
-   "pass": 247,
-   "fail": 83
+   "pass": 248,
+   "fail": 84
   },
   "F6": {
-   "pass": 207,
-   "fail": 60
+   "pass": 179,
+   "fail": 94
   },
   "F7": {
-   "pass": 51,
-   "fail": 247
+   "pass": 32,
+   "fail": 248
   },
   "F8": {
-   "pass": 190,
-   "fail": 144
+   "pass": 170,
+   "fail": 45
   },
   "F9": {
-   "pass": 132,
-   "fail": 156
+   "pass": 118,
+   "fail": 170
   },
   "F10": {
-   "pass": 132,
-   "fail": 84
+   "pass": 118,
+   "fail": 67
   },
   "F11": {
    "pass": 288,
@@ -367,6 +367,38 @@
   "e-real-navon-city-walk-then-departure",
   "e-real-jerusalem-tunnel3-walk-above",
   "e-real-tel-aviv-ayalon-tunnel-walk-above",
+  "e-recheck-kiryat-haim-bag-then-home-past-motzkin",
+  "e-recheck-kiryat-haim-mirror-home-then-train",
+  "e-recheck-savidor-taxi-no-fix-home-at-holon",
+  "e-recheck-binyamina-break-5min-500m-past-zone",
+  "e-recheck-binyamina-break-5min-indoors-125m",
+  "e-recheck-binyamina-break-12min-500m-past-zone",
+  "e-recheck-binyamina-break-12min-indoors-125m",
+  "e-recheck-binyamina-break-25min-500m-past-zone",
+  "e-recheck-binyamina-break-25min-indoors-125m",
+  "e-recheck-binyamina-break-5min-indoors-no-walk-fix",
+  "e-recheck-binyamina-no-fix-4min-at-station",
+  "e-recheck-kiryat-haim-on-along-track-1-4mps",
+  "e-recheck-kiryat-haim-on-along-track-3-5mps",
+  "e-recheck-kiryat-haim-on-along-track-6-0mps",
+  "e-recheck-savidor-walk-to-hashalom",
+  "e-recheck-home-between-zones-noise-15m",
+  "e-recheck-home-between-zones-noise-25m",
+  "e-recheck-home-between-zones-noise-35m",
+  "e-recheck-p00119-navon-airport-then-home-on-lod-line",
+  "e-recheck-pm-bus-9mps-above-tunnel-off-at-5600",
+  "e-recheck-pm-bus-12mps-above-tunnel-off-at-5600",
+  "e-recheck-pm-bus-16mps-above-tunnel-off-at-5600",
+  "e-recheck-pm-car-9mps-fix-lost-at-3000",
+  "e-recheck-pm-car-9mps-fix-lost-at-4000",
+  "e-recheck-pm-car-9mps-fix-lost-at-4500",
+  "e-recheck-pm-car-9mps-parks-126m-acc-30",
+  "e-recheck-pm-car-9mps-parks-20s-in-corridor",
+  "e-recheck-pm-car-12mps-fix-lost-at-3000",
+  "e-recheck-pm-car-12mps-fix-lost-at-4000",
+  "e-recheck-pm-car-12mps-fix-lost-at-4500",
+  "e-recheck-pm-car-12mps-parks-126m-acc-30",
+  "e-recheck-pm-car-12mps-parks-20s-in-corridor",
   "e-f1-accuracy_50-under",
   "e-f1-accuracy_50-over",
   "e-f1-age_5000ms-under",

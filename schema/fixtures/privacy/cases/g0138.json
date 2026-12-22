@@ -241,7 +241,7 @@
 [1230250,32.91211520023641,35.13154486956586,14.7,1229397,28.52,false],
 [1235464,32.91238051816418,35.13007024581678,16.6,1234353,29.74,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":238,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":105,"last_tick":238,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":394,"from_station":"karmiel","lateral_p50_m":8.0,"lateral_p90_m":16.8,"sample_count":80,"started_hour":"2026-03-25T18:00:00+02:00","to_station":"ahihud","samples":[
 [110,0,32.9246,35.29165,"gps","karmiel",20335.4,12.1,25.15],
 [111,4,32.92465,35.29024,"gps","karmiel",20203.55,4.9,27.36],

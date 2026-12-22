@@ -333,7 +333,7 @@
 [1645000,32.05446176072099,34.78501852760739,8.0,1645000,0.0,false],
 [1650000,32.05446176072099,34.78501852760739,8.0,1650000,0.0,false]
 ]},
-"expected":{"legs":[{"first_tick":157,"last_tick":330,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":185,"last_tick":317,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":605,"from_station":"yavne-west","lateral_p50_m":6.0,"lateral_p90_m":6.0,"sample_count":122,"started_hour":"2026-12-22T08:00:00+02:00","to_station":"tel-aviv-hahagana","samples":[
 [190,0,31.89529,34.73316,"gps","ayalon",26047.0,8.0,24.0],
 [191,5,31.89637,34.73367,"gps","ayalon",25918.0,8.0,27.0],

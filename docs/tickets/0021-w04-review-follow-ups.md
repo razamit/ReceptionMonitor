@@ -21,7 +21,7 @@ docs/reports/W04.md, "Fix round").
    full `make_fixtures --check` catches pass it. The CI job (plan W04 S3, not built)
    must run `--check`, and NI-4 should join `gen/platform_cases.py` so the platforms
    test it too (it moves tick indices, so the platform harness needs a rule for it).
-4. New, found in this round (plan section 4 class, not a blocker): a leg holds its slow
+4. Done in the second fix round (SPEC F5 step 3; it was the re-check's blocker R1). New, found in this round (plan section 4 class, not a blocker): a leg holds its slow
    tail. A rider who gets off at station X and walks on inside the corridor, or walks
    with no usable fix, to the zone of the next station Y within 20 minutes (Tel Aviv
    HaShalom to HaHagana is about a 17 minute walk between zones) is published from X to
@@ -39,3 +39,11 @@ docs/reports/W04.md, "Fix round").
    off the track inside tunnels with a stated accuracy of 50 m or better. Two such fixes
    in a row end the run, and F7 then sees a short stretch. Check on the first Jerusalem
    rides (W14, W23): fixes inside Tunnel 3 and their accuracy.
+   Since the second fix round a single usable fix inside a tunnel (any F2 class) also
+   ends the F7 stretch, so even one dead-reckoned fix within 100 m of the line can cost
+   the airport to Navon end of a Jerusalem ride.
+7. Second fix round, data loss to check on real rides: a train that crawls into a
+   station below 8 m/s, or stops at a signal outside a station, is cut there (11 of the
+   34 generated cases that changed were crawls). If real rides lose much, consider a
+   signal stop rule (slow fixes outside every zone, both neighbouring moving fixes
+   outside every zone, within a few hundred metres) as a new filter version.

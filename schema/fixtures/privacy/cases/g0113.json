@@ -1,5 +1,5 @@
 {
-"case":{"case_id":"g0113","geometry":"2026-12-20.2","kind":"generated","parts":["journey:underground","pre:road_beside","descend_underground","post:car_after","climb_underground","fault:duplicate","fault:tick_gaps"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F2-band","F2-tunnel","F3+","F4+","F4-","F4-slow","F5+","F6+","F7+","F7-moving","F8-drop","F8-interp","F9+"],"seed":113000},
+"case":{"case_id":"g0113","geometry":"2026-12-20.2","kind":"generated","parts":["journey:underground","pre:road_beside","descend_underground","post:car_after","climb_underground","fault:duplicate","fault:tick_gaps"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F2-band","F2-tunnel","F3+","F4+","F4-","F4-slow","F5+","F6+","F7+","F7-moving","F8-interp","F9+"],"seed":113000},
 "recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1776074189730,"ticks":[
 [335,32.00766701593797,34.85027685581405,7.8,-196,11.54,false],
 [5531,32.00778077079591,34.85086855417858,6.5,5067,11.0,false],
@@ -333,7 +333,7 @@
 [1815617,31.78775219919669,35.20269168697275,12.3,1814415,22.76,false],
 [1820107,31.78755819352792,35.2039262033934,11.4,1818912,24.46,false]
 ]},
-"expected":{"legs":[{"f7_end":{"mode":"profile","station":"jerusalem-navon"},"first_tick":45,"last_tick":273,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"f7_end":{"mode":"profile","station":"jerusalem-navon"},"first_tick":104,"last_tick":273,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":990,"from_station":"ben-gurion-airport","lateral_p50_m":17.5,"lateral_p90_m":31.1,"sample_count":175,"started_hour":"2026-04-13T13:00:00+03:00","to_station":"jerusalem-navon","samples":[
 [109,0,31.99791,34.87509,"gps","a1",11458.6,7.9,24.43],
 [110,4,31.99734,34.87632,"gps","a1",11590.6,5.2,27.23],

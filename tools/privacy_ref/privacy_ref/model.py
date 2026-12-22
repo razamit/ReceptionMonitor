@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from .classify import FilterError, classify, make_runs, validate
 from .ends import clip, f7, positions
-from .legs import moving_groups, split_legs, station_at
+from .legs import moving_groups, split_legs
 
 ISRAEL = ZoneInfo("Asia/Jerusalem")
 
@@ -89,7 +89,7 @@ def _ride(leg, infos, bundle, p, wall_ms_at_t0, hits):
         hits.add("F6-")
         return None, "one_station", None
     hits.add("F6+")
-    kept, s1, sn, a, b = res
+    kept, s1, sn, _, _ = res
     if len(kept) > p["f10_max_ticks"]:
         hits.add("F10-")
         return None, "too_long", None
@@ -124,18 +124,13 @@ def _ride(leg, infos, bundle, p, wall_ms_at_t0, hits):
         ride["lateral_p50_m"] = round(nearest_rank(lateral, 50), ld)
         ride["lateral_p90_m"] = round(nearest_rank(lateral, 90), ld)
     ride["samples"] = samples
-    return ride, "kept", _cut_span(leg, placed, bundle, a, b, s1, sn)
+    return ride, "kept", _cut_span(leg)
 
 
-def _cut_span(leg, placed, bundle, a, b, s1, sn):
-    """NI-4's span for one ride: the start station visit (the placed ticks in S1 right
-    up to a) and the end station visit (from b on), widened to the F7 stretches."""
-    lo = a + 1
-    while lo - 1 in placed and station_at(bundle, placed[lo - 1][0]) == s1:
-        lo -= 1
-    hi = b - 1
-    while hi + 1 in placed and station_at(bundle, placed[hi + 1][0]) == sn:
-        hi += 1
+def _cut_span(leg):
+    """NI-4's span for one ride: the leg's range (its train stretch, from its first to
+    its last train fix, F7's outward chain included), widened to the F7 stretches."""
+    lo, hi = leg.first, leg.last
     if leg.ext_start:
         lo = min(lo, leg.ext_start["stretch"][0])
     if leg.ext_end:

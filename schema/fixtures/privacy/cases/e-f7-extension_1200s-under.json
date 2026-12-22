@@ -616,7 +616,7 @@
 [3060000],
 [3065000]
 ]},
-"expected":{"legs":[{"f7_end":{"mode":"profile","station":"U"},"first_tick":0,"last_tick":313,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"f7_end":{"mode":"profile","station":"U"},"first_tick":12,"last_tick":313,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":2645,"from_station":"A","lateral_p50_m":8.0,"lateral_p90_m":8.0,"sample_count":530,"started_hour":"2026-12-22T08:00:00+02:00","to_station":"U","samples":[
 [15,0,31.01308,35.0,"gps","s",1450.0,8.0,30.0],
 [16,5,31.01443,35.0,"gps","s",1600.0,8.0,30.0],

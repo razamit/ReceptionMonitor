@@ -1,5 +1,5 @@
 {
-"case":{"case_id":"g0016","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:none_prefix","mid:transfer_out","post:stop_early_tunnel","fault:stale"],"rules_hit":["F1+","F1-","F10+","F10-","F11+","F2+","F2-","F2-band","F3+","F3-off","F4+","F4-slow","F5+","F6+","F7-moving","F8-drop","F9+"],"seed":16000},
+"case":{"case_id":"g0016","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:none_prefix","mid:transfer_out","post:stop_early_tunnel","fault:stale"],"rules_hit":["F1+","F1-","F10+","F10-","F11+","F2+","F2-","F2-band","F3+","F3-off","F4+","F4-slow","F5+","F6+","F7-moving","F9+"],"seed":16000},
 "recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1789557115936,"ticks":[
 [585],
 [5546],
@@ -487,7 +487,7 @@
 [2415168,32.11986661822595,34.934030034375645,9.0,2413836,9.48,false],
 [2420121,32.12026346182691,34.93406276521123,14.3,2419842,7.53,false]
 ]},
-"expected":{"legs":[{"first_tick":83,"last_tick":127,"outcome":"too_short"},{"first_tick":395,"last_tick":484,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":86,"last_tick":110,"outcome":"too_short"},{"first_tick":412,"last_tick":483,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":305,"from_station":"petah-tikva-kiryat-arye","lateral_p50_m":14.3,"lateral_p90_m":24.4,"sample_count":62,"started_hour":"2026-09-16T14:00:00+03:00","to_station":"rosh-haayin-north","samples":[
 [417,0,32.10756,34.86781,"gps","petah-tikva",7365.0,15.9,24.26],
 [418,5,32.10792,34.86912,"gps","petah-tikva",7236.0,12.2,26.7],

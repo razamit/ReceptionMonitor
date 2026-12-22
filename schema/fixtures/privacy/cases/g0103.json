@@ -321,7 +321,7 @@
 [1585586,31.88257161459525,34.95825960299597,6.9,1585355,0.53,false],
 [1590207,31.882461989585344,34.958234223070406,6.6,1589286,0.0,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":189,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":15,"last_tick":189,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":839,"from_station":"tel-aviv-hahagana","lateral_p50_m":8.6,"lateral_p90_m":13.9,"sample_count":169,"started_hour":"2026-04-19T21:00:00+03:00","to_station":"paatei-modiin","samples":[
 [20,0,32.04917,34.78532,"gps","a1",577.6,5.6,25.99],
 [21,4,32.04808,34.78601,"gps","a1",715.6,8.4,28.99],

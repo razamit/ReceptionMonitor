@@ -325,7 +325,7 @@
 [1605257,31.93256115446241,34.830589876410414,15.2,1604896,0.04,false],
 [1610604,31.932542303503787,34.83058635972229,10.2,1610108,0.0,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":322,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":70,"last_tick":177,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":480,"from_station":"yavne-east","lateral_p50_m":9.9,"lateral_p90_m":24.2,"sample_count":97,"started_hour":"2026-05-21T06:00:00+03:00","to_station":"beer-yaakov","samples":[
 [75,0,31.86415,34.74819,"gps","rehovot",15987.94,9.8,22.41],
 [76,5,31.86475,34.74919,"gps","rehovot",15872.17,17.5,22.75],

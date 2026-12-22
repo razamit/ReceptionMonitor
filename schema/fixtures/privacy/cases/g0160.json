@@ -354,7 +354,7 @@
 [1750345,31.77393542386019,34.66634931000101,13.1,1748903,0.01,false],
 [1755386,31.7739340672259,34.666364693883644,14.9,1755260,0.34,false]
 ]},
-"expected":{"legs":[{"first_tick":25,"last_tick":169,"outcome":"kept"},{"first_tick":170,"last_tick":351,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":42,"last_tick":131,"outcome":"kept"},{"first_tick":183,"last_tick":272,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":395,"from_station":"ashdod","lateral_p50_m":5.3,"lateral_p90_m":14.5,"sample_count":80,"started_hour":"2026-10-16T13:00:00+03:00","to_station":"ashkelon","samples":[
 [47,0,31.76909,34.66557,"gps","ayalon",42057.8,17.5,25.48],
 [48,5,31.76792,34.66519,"gps","ayalon",42192.8,10.3,28.87],

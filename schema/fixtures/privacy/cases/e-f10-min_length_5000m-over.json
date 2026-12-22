@@ -103,6 +103,6 @@
 [495000,31.063137003205174,34.99994760937622,8.0,495000,0.0,false],
 [500000,31.063137003205174,34.99994760937622,8.0,500000,0.0,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":100,"outcome":"too_short"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":12,"last_tick":88,"outcome":"too_short"}],"status":"ok","rides":[
 
 ]}}

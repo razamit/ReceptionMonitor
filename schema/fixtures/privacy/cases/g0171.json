@@ -583,7 +583,7 @@
 [2895192],
 [2900577]
 ]},
-"expected":{"legs":[{"f7_end":{"mode":"profile","station":"jerusalem-navon"},"first_tick":0,"last_tick":476,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"f7_end":{"mode":"profile","station":"jerusalem-navon"},"first_tick":187,"last_tick":476,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":1475,"from_station":"tel-aviv-hahagana","lateral_p50_m":5.0,"lateral_p90_m":9.9,"sample_count":296,"started_hour":"2026-04-25T21:00:00+03:00","to_station":"jerusalem-navon","samples":[
 [192,0,32.04978,34.78496,"gps","a1",502.0,11.6,24.45],
 [193,5,32.04875,34.78558,"gps","a1",631.0,3.1,27.05],

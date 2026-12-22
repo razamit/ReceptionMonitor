@@ -208,7 +208,7 @@
 [1030000,31.270582796857767,34.999936994376796,8.0,1030000,0.0,false],
 [1035000,31.270582796857767,34.999936994376796,8.0,1035000,0.0,false]
 ]},
-"expected":{"legs":[{"f7_start":{"mode":"profile","station":"U"},"first_tick":78,"last_tick":205,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"f7_start":{"mode":"profile","station":"U"},"first_tick":78,"last_tick":193,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":905,"from_station":"U","lateral_p50_m":8.0,"lateral_p90_m":8.0,"sample_count":182,"started_hour":"2026-12-22T08:00:00+02:00","to_station":"B","samples":[
 [9,0,31.51888,35.0,"extrapolated","s",57530.56,null,null],
 [10,5,31.51785,35.0,"extrapolated","s",57415.97,null,null],

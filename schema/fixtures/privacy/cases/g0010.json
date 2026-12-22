@@ -402,7 +402,7 @@
 [1990103,32.760783464755924,34.954002964743644,12.0,1989261,16.07,false],
 [1995468,32.760041219558204,34.953865827021325,5.1,1994311,16.32,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":399,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":152,"last_tick":399,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":965,"from_station":"kiryat-motzkin","lateral_p50_m":21.5,"lateral_p90_m":27.1,"sample_count":194,"started_hour":"2026-05-06T10:00:00+03:00","to_station":"haifa-hof-hacarmel","samples":[
 [157,0,32.82896,35.06711,"gps","coast",20884.5,17.0,23.2],
 [158,5,32.82811,35.0665,"gps","coast",20994.5,7.5,21.38],

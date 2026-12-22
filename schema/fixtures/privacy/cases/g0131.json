@@ -1,5 +1,5 @@
 {
-"case":{"case_id":"g0131","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:home_60m","dead_reckoning_in_tunnel","post:walk_home","fault:outliers"],"rules_hit":["F1+","F10+","F11+","F2+","F2-","F2-band","F3+","F3-off","F4+","F4-slow","F5+","F5-","F6+","F7-moving","F8-drop","F9+"],"seed":131000},
+"case":{"case_id":"g0131","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:home_60m","dead_reckoning_in_tunnel","post:walk_home","fault:outliers"],"rules_hit":["F1+","F10+","F11+","F2+","F2-","F2-band","F3+","F3-off","F4+","F4-slow","F5+","F5-","F6+","F7-moving","F9+"],"seed":131000},
 "recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1771192062838,"ticks":[
 [609,31.908894763173482,34.807647500861904,15.7,-52,0.0,false],
 [5107,31.908868066136094,34.80766657144764,6.0,4471,0.71,false],
@@ -570,7 +570,7 @@
 [2830357,31.851006434542896,34.75443043575545,5.2,2829508,0.0,false],
 [2835374,31.851218734977284,34.75421381057206,9.0,2834224,0.0,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":271,"outcome":"kept"},{"first_tick":344,"last_tick":344,"outcome":"no_progress"},{"first_tick":348,"last_tick":349,"outcome":"no_progress"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":177,"last_tick":255,"outcome":"kept"},{"first_tick":344,"last_tick":344,"outcome":"no_progress"},{"first_tick":348,"last_tick":349,"outcome":"no_progress"}],"status":"ok","rides":[
 {"duration_s":340,"from_station":"rehovot","lateral_p50_m":5.9,"lateral_p90_m":10.9,"sample_count":69,"started_hour":"2026-02-16T00:00:00+02:00","to_station":"yavne-east","samples":[
 [182,0,31.90665,34.80216,"gps","rehovot",8917.53,9.3,21.32],
 [183,4,31.9062,34.80118,"gps","rehovot",9022.91,11.8,20.66],

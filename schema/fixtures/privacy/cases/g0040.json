@@ -684,7 +684,7 @@
 [3400149,32.751958471787084,34.95222811609769,15.0,3399695,28.29,false],
 [3405462,32.75320319461429,34.952267421698124,8.1,3405064,27.25,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":318,"outcome":"kept"},{"first_tick":319,"last_tick":681,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":0,"last_tick":173,"outcome":"kept"},{"first_tick":464,"last_tick":681,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":589,"from_station":"netanya","lateral_p50_m":6.5,"lateral_p90_m":16.3,"sample_count":119,"started_hour":"2026-07-08T00:00:00+03:00","to_station":"caesarea-pardes-hana","samples":[
 [50,0,32.32411,34.87019,"gps","coast",94970.0,8.4,24.02],
 [51,4,32.32523,34.87042,"gps","coast",94844.0,14.2,27.42],

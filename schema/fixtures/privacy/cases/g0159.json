@@ -138,6 +138,6 @@
 [670605],
 [675632]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":27,"outcome":"no_progress"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":3,"last_tick":14,"outcome":"no_progress"}],"status":"ok","rides":[
 
 ]}}

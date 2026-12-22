@@ -157,12 +157,14 @@ pair("F3", "off_fixes_2", "synthetic.1", 1, 2, _offs)
 
 
 def _gap(tk, gap_ms):
+    """No fix for 20 minutes while the train covers 10 km (8.3 m/s on average, a train
+    step by F5 step 3): the run gap alone decides whether the ride is cut."""
     tk.dwell("s", 1000, 12, lateral=10)
-    go(tk, ms_range(1000, 35000, 150))
-    tk.on("s", 35150, 8.0, speed=30.0, gap_ms=gap_ms)
-    go(tk, ms_range(35300, 40000, 150))
+    go(tk, ms_range(1000, 19000, 150))
+    tk.on("s", 29000, 8.0, speed=30.0, gap_ms=gap_ms)
+    go(tk, ms_range(29150, 40000, 150))
     tk.dwell("s", 40000, 12, lateral=5)
-    want = [("A", "C")] if gap_ms <= 1200000 else [("A", "B")]
+    want = [("A", "C")] if gap_ms <= 1200000 else [("B", "C")]  # A to D is too short
     return None, lambda r: rides(r) == want
 
 

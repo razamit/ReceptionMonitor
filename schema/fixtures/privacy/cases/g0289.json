@@ -1,5 +1,5 @@
 {
-"case":{"case_id":"g0289","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:road_beside","post:bus_above_tunnel","fault:outliers"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F2-band","F2-tunnel","F3+","F4+","F4-slow","F5+","F6+","F7-moving","F8-drop","F8-interp","F9+"],"seed":289000},
+"case":{"case_id":"g0289","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:road_beside","post:bus_above_tunnel","fault:outliers"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F2-band","F2-tunnel","F3+","F4+","F4-slow","F5+","F6+","F7-moving","F8-interp","F9+"],"seed":289000},
 "recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1770669134586,"ticks":[
 [348,32.926812362644256,35.29892263596748,14.1,-1108,19.98,false],
 [5548,32.92683000732039,35.29783900914488,5.6,4402,20.86,false],
@@ -113,7 +113,7 @@
 [545477,32.61594665492151,35.302105668814264,8.9,544543,11.09,false],
 [550373,32.61548525996903,35.3023933711833,10.0,550119,11.27,false]
 ]},
-"expected":{"legs":[{"first_tick":5,"last_tick":106,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":22,"last_tick":104,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":359,"from_station":"karmiel","lateral_p50_m":2.9,"lateral_p90_m":6.7,"sample_count":73,"started_hour":"2026-02-09T22:00:00+02:00","to_station":"ahihud","samples":[
 [27,0,32.92463,35.2911,"gps","karmiel",20284.4,14.3,25.77],
 [28,4,32.92464,35.28963,"gps","karmiel",20146.4,12.6,28.34],

@@ -497,7 +497,7 @@
 [2465296,32.479246184347566,34.95380857908652,8.1,2464004,24.1,false],
 [2470205,32.47836470426359,34.953113571370864,8.1,2469736,22.53,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":494,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":130,"last_tick":492,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":1680,"from_station":"haifa-center","lateral_p50_m":18.7,"lateral_p90_m":40.9,"sample_count":337,"started_hour":"2026-08-17T13:00:00+03:00","to_station":"caesarea-pardes-hana","samples":[
 [135,0,32.82432,34.99298,"gps","coast",31489.0,10.9,23.53],
 [136,5,32.82485,34.99178,"gps","coast",31615.0,9.5,26.71],

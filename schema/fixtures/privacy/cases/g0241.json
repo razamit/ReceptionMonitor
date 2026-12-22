@@ -1,5 +1,5 @@
 {
-"case":{"case_id":"g0241","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:start_in_tunnel","post:walk_home","fault:stale","fault:tick_gaps"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F2-band","F3+","F4+","F4-slow","F5+","F6+","F7-moving","F8-drop","F8-interp","F9+"],"seed":241000},
+"case":{"case_id":"g0241","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:start_in_tunnel","post:walk_home","fault:stale","fault:tick_gaps"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F2-band","F3+","F4+","F4-slow","F5+","F6+","F7-moving","F9+"],"seed":241000},
 "recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1774857510191,"ticks":[
 [391],
 [5522],
@@ -546,7 +546,7 @@
 [2755523,32.43740027047202,34.93701374708696,3.6,2754903,0.0,false],
 [2760571,32.43739039497188,34.93699174889111,10.3,2760094,0.05,false]
 ]},
-"expected":{"legs":[{"first_tick":39,"last_tick":259,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":42,"last_tick":242,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":950,"from_station":"shomron-tayibe","lateral_p50_m":4.7,"lateral_p90_m":10.9,"sample_count":191,"started_hour":"2026-03-30T11:00:00+03:00","to_station":"hadera-east","samples":[
 [47,0,32.28083,34.99891,"gps","east",23081.18,13.8,20.78],
 [48,5,32.28165,34.99947,"gps","east",22976.27,7.1,20.01],

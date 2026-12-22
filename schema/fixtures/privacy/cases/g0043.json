@@ -267,7 +267,7 @@
 [1315138,31.891459915172096,34.96798674752887,4.4,1314252,0.0,false],
 [1320394,31.8914065021236,34.967983691399,15.7,1320199,0.59,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":264,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":17,"last_tick":159,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":639,"from_station":"ben-gurion-airport","lateral_p50_m":5.2,"lateral_p90_m":11.3,"sample_count":129,"started_hour":"2026-08-08T03:00:00+03:00","to_station":"paatei-modiin","samples":[
 [23,0,31.99764,34.87564,"gps","a1",11518.7,13.8,22.65],
 [24,5,31.99719,34.87669,"gps","a1",11629.38,16.2,21.74],

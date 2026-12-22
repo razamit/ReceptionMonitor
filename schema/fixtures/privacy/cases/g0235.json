@@ -1,5 +1,5 @@
 {
-"case":{"case_id":"g0235","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:platform_wait","post:walk_home"],"rules_hit":["F1+","F10+","F11+","F2+","F2-","F2-band","F3+","F4+","F4-slow","F5+","F6+","F7-moving","F8-drop","F9+"],"seed":235000},
+"case":{"case_id":"g0235","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:platform_wait","post:walk_home"],"rules_hit":["F1+","F10+","F11+","F2+","F2-","F2-band","F3+","F4+","F4-slow","F5+","F6+","F7-moving","F9+"],"seed":235000},
 "recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1773173239512,"ticks":[
 [203,31.515767877364105,34.58547426587419,5.4,-584,0.0,false],
 [5300,31.515766917779267,34.585496124079754,14.9,4817,0.0,false],
@@ -396,7 +396,7 @@
 [1960466,31.309887179768264,34.62646271367717,3.8,1960092,0.0,false],
 [1965101,31.309870882884102,34.62645181994881,7.0,1964581,0.15,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":236,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":41,"last_tick":220,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":840,"from_station":"sderot","lateral_p50_m":19.4,"lateral_p90_m":26.0,"sample_count":169,"started_hour":"2026-03-10T22:00:00+02:00","to_station":"ofakim","samples":[
 [46,0,31.5109,34.58506,"gps","negev-west",19460.8,16.5,25.1],
 [47,4,31.50969,34.58516,"gps","negev-west",19595.8,5.8,28.16],

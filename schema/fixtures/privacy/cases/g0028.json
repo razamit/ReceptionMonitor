@@ -955,7 +955,7 @@
 [4755633,32.05416447452458,34.784450526850506,9.0,4754403,0.08,false],
 [4760658,32.05416457069688,34.78447761076502,6.1,4759985,0.4,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":526,"outcome":"kept"},{"first_tick":527,"last_tick":799,"outcome":"kept"},{"first_tick":800,"last_tick":801,"outcome":"no_progress"},{"first_tick":802,"last_tick":952,"outcome":"no_progress"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":111,"last_tick":365,"outcome":"kept"},{"first_tick":530,"last_tick":799,"outcome":"kept"},{"first_tick":800,"last_tick":801,"outcome":"no_progress"},{"first_tick":802,"last_tick":803,"outcome":"no_progress"}],"status":"ok","rides":[
 {"duration_s":685,"from_station":"ben-gurion-airport","lateral_p50_m":11.6,"lateral_p90_m":21.8,"sample_count":138,"started_hour":"2026-11-22T18:00:00+02:00","to_station":"paatei-modiin","samples":[
 [221,0,31.99799,34.87494,"gps","a1",11441.09,10.9,20.88],
 [222,4,31.99753,34.8759,"gps","a1",11545.56,13.3,20.74],

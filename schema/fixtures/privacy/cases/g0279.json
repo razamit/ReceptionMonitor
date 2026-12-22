@@ -33,6 +33,6 @@
 [315229,32.80530223582536,35.01146064565278,8.8,285375,34.19,false],
 [320483,32.806400569329774,35.01016970064107,7.8,319017,33.64,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":30,"outcome":"no_progress"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":22,"last_tick":26,"outcome":"no_progress"}],"status":"ok","rides":[
 
 ]}}

@@ -1237,7 +1237,7 @@
 [6165163,31.774600579218873,35.20000542444464,12.2,6163854,0.0,false],
 [6170657,31.774914885197692,35.20006962249588,7.7,6169469,0.23,false]
 ]},
-"expected":{"legs":[{"f7_start":{"mode":"profile","station":"jerusalem-navon"},"first_tick":99,"last_tick":643,"outcome":"kept"},{"first_tick":646,"last_tick":763,"outcome":"one_station"},{"f7_end":{"mode":"profile","station":"jerusalem-navon"},"first_tick":767,"last_tick":971,"outcome":"one_station"}],"status":"ok","rides":[
+"expected":{"legs":[{"f7_start":{"mode":"profile","station":"jerusalem-navon"},"first_tick":99,"last_tick":428,"outcome":"kept"},{"first_tick":646,"last_tick":763,"outcome":"one_station"},{"f7_end":{"mode":"profile","station":"jerusalem-navon"},"first_tick":770,"last_tick":971,"outcome":"one_station"}],"status":"ok","rides":[
 {"duration_s":1689,"from_station":"jerusalem-navon","lateral_p50_m":6.7,"lateral_p90_m":17.8,"sample_count":339,"started_hour":"2026-04-05T16:00:00+03:00","to_station":"ben-gurion-airport","samples":[
 [85,0,31.78946,35.1991,"extrapolated","a1",53510.14,null,null],
 [86,4,31.79001,35.19836,"extrapolated","a1",53416.65,null,null],

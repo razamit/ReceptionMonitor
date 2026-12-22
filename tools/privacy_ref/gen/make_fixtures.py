@@ -25,7 +25,7 @@ from privacy_ref.model import filter_recording
 from privacy_ref.paths import SCHEMA, bundle_path, latest_geom_version, load_params
 from privacy_ref.properties import check_invariants, ground_truth, ni1, ni2, ni3, ni4
 
-from . import edge_real
+from . import edge_real, edge_recheck
 from .codec import encode_case
 from .scenarios import World, build_trace
 
@@ -131,6 +131,16 @@ def edge(params, bundle, geom):
         rec, check = edge_real.build(c, bundle, geom)
         res = filter_recording(rec, bundle, params)
         assert check(res), c["id"]
+        out.append({"case_id": f"e-{c['id']}", "kind": "edge", "rule": c["rule"], "side": "real",
+                    "geometry": geom, "recording": rec, "expected": res})
+    for c in edge_recheck.CASES:
+        rec, labels, check = edge_recheck.build(c, bundle, geom)
+        debug = []
+        res = filter_recording(rec, bundle, params, None, debug)
+        assert check(res), c["id"]
+        bad = check_invariants(rec, bundle, params, res) + (ni4(rec, bundle, params, res, debug) if res["rides"] else [])
+        if bad:
+            raise SystemExit(f"edge case {c['id']}: {bad[:5]}")
         out.append({"case_id": f"e-{c['id']}", "kind": "edge", "rule": c["rule"], "side": "real",
                     "geometry": geom, "recording": rec, "expected": res})
     for c in edge_cases.CASES:

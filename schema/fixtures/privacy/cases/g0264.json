@@ -303,7 +303,7 @@
 [1495654,31.746904155628204,34.82258545073178,5.2,1495536,0.0,false],
 [1500415,31.74690877427955,34.8225271785008,8.7,1499690,-1,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":300,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":4,"last_tick":190,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":725,"from_station":"ramla","lateral_p50_m":13.5,"lateral_p90_m":25.8,"sample_count":146,"started_hour":"2026-12-09T00:00:00+02:00","to_station":"kiryat-malakhi-yoav","samples":[
 [39,0,31.92607,34.88002,"gps","south",3087.0,9.9,23.27],
 [40,5,31.9252,34.88088,"gps","south",3213.0,15.4,26.09],

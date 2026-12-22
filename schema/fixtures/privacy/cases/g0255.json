@@ -1,5 +1,5 @@
 {
-"case":{"case_id":"g0255","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:car_in_corridor","post:bus_above_tunnel","climb_underground","fault:duplicate","speed:minus_one:some"],"rules_hit":["F1+","F1-","F10-","F11+","F2+","F2-tunnel","F3+","F4+","F4-","F4-slow","F5+","F6+","F7+","F7-reach","F8-interp","F9-"],"seed":255000},
+"case":{"case_id":"g0255","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:car_in_corridor","post:bus_above_tunnel","climb_underground","fault:duplicate","speed:minus_one:some"],"rules_hit":["F1+","F1-","F11+","F2+","F2-tunnel","F3+","F4+","F4-","F4-slow","F5+","F6-","F7-moving","F7-reach","F8-interp","F9-"],"seed":255000},
 "recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1776798433786,"ticks":[
 [389,31.90000964415113,34.941133335902805,4.2,-942,20.99,false],
 [5138,31.899207107294853,34.941678683304445,12.6,4382,-1,false],
@@ -128,6 +128,6 @@
 [620256,32.61579756255087,35.30267796551834,12.3,620194,9.68,false],
 [625521,32.61542979147214,35.302992726631615,17.2,625309,10.09,false]
 ]},
-"expected":{"legs":[{"f7_end":{"mode":"profile","station":"modiin-center"},"first_tick":0,"last_tick":59,"outcome":"too_short"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":2,"last_tick":41,"outcome":"one_station"}],"status":"ok","rides":[
 
 ]}}
