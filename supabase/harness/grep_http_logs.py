@@ -17,9 +17,11 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import secrets
 import subprocess
 import sys
+import uuid
 
 from grep_logs import needles_of
 from rpcdb import connect
@@ -49,8 +51,9 @@ def main() -> int:
                     payloads += 1
                     needles |= needles_of(e["body"])
     marker = "w07-log-control-" + secrets.token_hex(8)
+    control_id = str(uuid.uuid4())  # must be found by the token match in the db log
     with connect() as c:
-        c.execute(f"do $$ begin raise warning '{marker}'; end $$")
+        c.execute(f"do $$ begin raise warning '{marker} {control_id}'; end $$")
     logs = {n: docker_log(n, a.since) for n in ("db", "kong", "rest", "edge_runtime")}
     with open(SERVE_LOG, encoding="utf-8", errors="replace") as f:
         logs["serve"] = f.read()
@@ -58,7 +61,15 @@ def main() -> int:
                 "serve": "serving the request" in logs["serve"]}
     failed = False
     for name, text in logs.items():
-        hits = sorted(n for n in needles if n in text)
+        # Every token that could be a needle (UUID, secret, coordinate), then a set match:
+        # a substring search per needle is too slow for hundreds of thousands of values.
+        # Timestamps are removed first: their seconds (".264460Z") would read as coordinates.
+        bare = re.sub(r"[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]+", " ", text)
+        tokens = set(re.findall(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                                r"|[A-Za-z0-9_-]{43}|-?[0-9]+\.[0-9]{5}", bare))
+        if name == "db":
+            controls["db_token_match"] = control_id in tokens
+        hits = sorted(needles & tokens)
         lines = text.splitlines()
         errors = [ln for ln in lines if "ERROR" in ln or "[Error]" in ln]
         print(f"{name}: {len(lines)} lines, {len(errors)} error lines, {len(hits)} payload values found")

@@ -115,7 +115,10 @@ def main():
     by = collections.Counter()
     for kind, cases in sources:
         for header, case in cases:
-            problems = run_case(db, kind, case, case.get("config") or header["config"])
+            try:
+                problems = run_case(db, kind, case, case.get("config") or header["config"])
+            except Exception as exc:  # noqa: BLE001 (a hung or failed request fails the case)
+                problems = [f"{type(exc).__name__}: {str(exc)[:200]}"]
             total += 1
             tags.update(case.get("tags", []))
             by.update(f"{op}:{who}" for op, who in db.by)
