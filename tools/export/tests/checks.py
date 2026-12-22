@@ -48,6 +48,8 @@ def after_weekly(rp):
     pub = m.publication.public
     after_nightly(rp)
     index = rp.public_json("rides/index.json")
+    ids = [r["ride_id"] for r in index["rides"]]
+    assert ids == sorted(ids)  # ride_id order is random, so the list shows no upload order
     got = {r["ride_id"]: without_route(r) for r in index["rides"]}
     want = {rid: model_record(r) for rid, r in pub["rides"].items()}
     assert got == want
@@ -159,12 +161,23 @@ def _ride_values(rows):
     return out
 
 
+def _ride_shares(rows):
+    """connected_share and nr_share of a ride: seconds to the next sample, at most 60."""
+    secs = [min(b["t_offset_s"] - a["t_offset_s"], 60) for a, b in zip(rows, rows[1:])] + [0]
+    total = sum(secs)
+    if not total:
+        return {}
+    return {"connected_share": sum(s for s, r in zip(secs, rows)
+                                   if r.get("in_service") and r.get("data_state") == "connected") / total,
+            "nr_share": sum(s for s, r in zip(secs, rows) if r.get("rat") == "NR") / total}
+
+
 def _close(a, b):
     return a is not None and abs(a - b) <= 1e-4 * max(1.0, abs(b))
 
 
 def medians(rp, records):
-    """Every rsrp, latency and throughput count and quantile of route_stats, and the
+    """Every count and median of route_stats except the dropout rate, and the
     latency and throughput ones of segment_stats, equals one recomputed from the ride
     files that are public now. So a deleted ride's values are in none of them."""
     index = rp.public_json("index.json")
@@ -174,7 +187,7 @@ def medians(rp, records):
     for r in records:
         f = rp.public_json(f"rides/{r['ride_id']}.json")
         rows = [dict(zip(f["samples"]["columns"], x)) for x in f["samples"]["rows"]]
-        whole = _ride_values(rows)
+        whole = {**_ride_values(rows), **_ride_shares(rows)}
         by_seg = {}
         for x in rows:
             if x.get("segment_id") is not None:
@@ -189,7 +202,7 @@ def medians(rp, records):
     rs = rp.public_json("route_stats.json")
     for row in rs["rows"]:
         x = dict(zip(rs["columns"], row))
-        for m in ("rsrp", "latency_ms", "down_kbps", "up_kbps"):
+        for m in ("rsrp", "latency_ms", "down_kbps", "up_kbps", "connected_share", "nr_share"):
             want = route.get((*row[:5], m), [])
             assert x[f"{m}_n"] == len(want), (row[:5], m)
             assert _close(x[f"{m}_p50"], quantile(want, 0.5)) if want else x[f"{m}_p50"] is None, (row[:5], m)

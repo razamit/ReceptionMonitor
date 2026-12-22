@@ -16,6 +16,7 @@ npm test              # unit tests of the data layer, fixtures checked against t
 npm run build:fake    # static site in dist/ on the fake fixtures
 npm run build         # real build: needs PUBLIC_DATA_BASE and PUBLIC_INGEST_BASE
 npm run test:smoke    # Playwright: every page in Hebrew and English, no console errors (needs a build)
+npm run test:export   # Playwright on a real local export of ../tools/export (see playwright.export.config.ts)
 npm run check         # astro check (types)
 ```
 
@@ -27,6 +28,9 @@ Environment (build time):
 - `PUBLIC_INGEST_BASE`: base of the ingest function; the deletion form posts to
   `<base>/ingest/v1/delete`. Required unless fake; a fake build defaults to the local Supabase
   stack, `http://127.0.0.1:54321/functions/v1`. In production both bases must be https.
+
+Before the first weekly release there is no `index.json`. The build does not read it, so it
+works; the data pages show their "could not load" message until the first release.
 
 The origins of these three go into the Content Security Policy that Astro writes on every
 page (`src/lib/site/csp.mjs`). `netlify.toml` adds the header-only rules, caching and
