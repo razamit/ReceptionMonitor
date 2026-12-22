@@ -51,10 +51,30 @@ class MainActivity : ComponentActivity() {
                     summaries = container.summaries.summaries,
                     onFinished = { id -> container.scope.launch { container.summaries.summarize(id) } },
                     deleteRide = { id ->
+                        // Its rides in the upload queue go too, on the server as well.
+                        container.upload?.deleteRecording(id)
                         container.store.deleteRecording(id)
                         container.summaries.forget(id)
                     },
                 )
+            }
+        }
+    }
+    private val uploadsViewModel: UploadsViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val upload = container.upload
+                if (upload == null) {
+                    UploadsViewModel(available = false)
+                } else {
+                    UploadsViewModel(
+                        available = true,
+                        enabled = upload.enabled,
+                        rides = upload.observe(),
+                        onSetEnabled = upload::setEnabled,
+                        onDelete = upload::deleteUpload,
+                    )
+                }
             }
         }
     }
@@ -84,6 +104,8 @@ class MainActivity : ComponentActivity() {
             onDismissPrompt = startRide::dismissPrompt,
             onExport = ::export,
             onDelete = rideListViewModel::delete,
+            onDeleteUpload = uploadsViewModel::delete,
+            onToggleUpload = uploadsViewModel::setEnabled,
             onWithdraw = {
                 container.consent.withdraw()
                 RecorderLauncher.stop(this)
@@ -98,10 +120,12 @@ class MainActivity : ComponentActivity() {
                     val nav = remember { AppCoordinator() }
                     val recorder by recorderViewModel.uiState.collectAsStateWithLifecycle()
                     val rows by rideListViewModel.rows.collectAsStateWithLifecycle()
+                    val uploads by uploadsViewModel.state.collectAsStateWithLifecycle()
                     AppRoot(
                         nav = nav,
                         recorder = recorder,
                         rows = rows,
+                        uploads = uploads,
                         prompt = startRide.prompt,
                         locationMissing = startRide.locationMissing,
                         locationOff = startRide.locationOff,

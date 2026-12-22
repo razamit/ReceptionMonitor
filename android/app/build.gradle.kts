@@ -82,6 +82,7 @@ dependencies {
     implementation(project(":core-recorder"))
     implementation(project(":core-nettest"))
     implementation(project(":core-privacy"))
+    implementation(project(":core-upload"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
