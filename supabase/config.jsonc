@@ -471,6 +471,16 @@
     // },
   },
 
+  // ReceptionMonitor W07: the ingest function is public by design (no accounts; plan
+  // section 5). The gateway must not demand a JWT, or the website's CORS preflight and
+  // the apps without a key would be refused. On the hosted project deploy it with
+  // `supabase functions deploy ingest --no-verify-jwt`.
+  "functions": {
+    "ingest": {
+      "verify_jwt": false
+    }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

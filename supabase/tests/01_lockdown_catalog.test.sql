@@ -53,9 +53,9 @@ $$, array['geom_versions', 'lines', 'track', 'tunnels', 'segments', 'stations',
   'station_lines', 'junctions', 'routes', 'route_parts', 'underground_reach',
   'network_groups', 'operators', 'rides', 'ride_chunks', 'samples', 'ride_segments',
   'ride_events', 'ride_stubs', 'deletions', 'segment_stats', 'field_stats', 'config',
-  'rate_limits', 'limiter_keys', 'ingest_counters', 'contract_schemas', 'size_measurements',
+  'rate_limits', 'ingest_counters', 'contract_schemas', 'size_measurements',
   'test_clock'],
-  'app holds exactly the W05 and W06 tables');
+  'app holds exactly the W05 and W06 tables (W07 dropped limiter_keys)');
 
 -- 8 no table privilege of any kind for the outsiders on any relation in app
 select is_empty($$
@@ -127,15 +127,17 @@ select is_empty($$
     and has_function_privilege(r.role, p.oid, 'EXECUTE')
 $$, 'no outsider can execute a function in app or api (W06 RPCs live in schema rpc, see 05)');
 
--- 16b schema rpc: only service_role executes, and only the three W06 RPCs; every one is
+-- 16b schema rpc: only service_role executes, and only the three W06 RPCs and W07's
+-- gate_request; every one is
 -- SECURITY DEFINER with an empty search_path and VOLATILE (PostgREST answers GET for
 -- STABLE and IMMUTABLE functions).
 select set_eq($$
   select r.role || ' ' || p.oid::regprocedure::text from outsiders r cross join pg_proc p
   where p.pronamespace = 'rpc'::regnamespace and has_function_privilege(r.role, p.oid, 'EXECUTE')
 $$, array['service_role rpc.delete_ride(jsonb)', 'service_role rpc.finish_ride(jsonb)',
+          'service_role rpc.gate_request(bytea,boolean)',
           'service_role rpc.ingest_chunk(jsonb,bytea,boolean,integer)'],
-  'in schema rpc only service_role executes, and only ingest_chunk, finish_ride and delete_ride');
+  'in schema rpc only service_role executes, and only ingest_chunk, finish_ride, delete_ride and gate_request');
 select is_empty($$
   select p.oid::regprocedure from pg_proc p
   where p.pronamespace = 'rpc'::regnamespace
