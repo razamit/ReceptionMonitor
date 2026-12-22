@@ -16,8 +16,10 @@ Model definitions where the plan is silent (see INTERFACE.md):
   whose filter_version is in publish_filter_versions.
 - Station pairs ignore direction everywhere.
 - Small pair rule, decided once per ride (W30 review blocker 4): at the first weekly run
-  where a ride is due, it is counted with the other undecided due rides of its own batch
-  (received ISO week) on the same pair. Under small_pair_rides, it is held: it waits
+  where a ride is due and that releases rides, it is counted with the other undecided
+  due rides of its own batch (received ISO week) on the same pair. A run under the
+  minimum batch decides nothing, so deletions before the releasing run count (W30
+  re-check, ticket 0020; changed by W24). Under small_pair_rides, it is held: it waits
   until the month of its batch has ended, then goes out with that month as its period.
   Otherwise it goes out with its week. The decision (ride["period_rule"], a column for
   W24) never changes, so held rides cannot later be counted into a week cell. The month
@@ -118,17 +120,19 @@ class Publication:
         undecided = [r for _, r in due if r.get("period_rule") is None]
         for r in undecided:
             cells[batch_pair(r)] = cells.get(batch_pair(r), 0) + 1
-        for r in undecided:
-            r["period_rule"] = "month" if cells[batch_pair(r)] < pc["small_pair_rides"] else "week"
+        rule = {id(r): r.get("period_rule") or
+                ("month" if cells[batch_pair(r)] < pc["small_pair_rides"] else "week") for _, r in due}
         release = []
         for rid, r in due:
-            if r["period_rule"] == "month":
+            if rule[id(r)] == "month":
                 month = clock.batch_month(dt.date.fromisoformat(r["received_date"]))
                 if today >= clock.next_month(month):
                     release.append((rid, r, clock.month_label(month)))
             else:
                 release.append((rid, r, clock.week_label(started_local(r).date())))
         if len(release) >= pc["min_batch_rides"]:
+            for r in undecided:  # decided only in a run that releases (W30 re-check)
+                r["period_rule"] = rule[id(r)]
             batch = clock.week_label(today - dt.timedelta(days=14))
             for rid, r, period in release:
                 r.update(status="published", publish_batch=batch, period=period,

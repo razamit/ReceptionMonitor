@@ -6,7 +6,7 @@
 -- private column.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(22);
 
 -- Columns that must never appear in a public view. Device and build fields reach the
 -- public only through field_stats tables, which W24 builds with other column names.
@@ -23,8 +23,10 @@ $$, 'no api view has a server-only column');
 
 select set_eq($$ select c.relname::text from pg_class c where c.relnamespace = 'api'::regnamespace $$,
   array['geom_versions_public', 'lines_public', 'tunnels_public', 'segments_public',
-        'stations_public', 'station_lines_public', 'routes_public', 'route_parts_public'],
-  'api holds the W05 geometry views (W24 adds the ride views)');
+        'stations_public', 'station_lines_public', 'routes_public', 'route_parts_public',
+        'rides_public', 'samples_public', 'ride_events_public', 'segment_stats_public',
+        'route_stats_public', 'field_stats_public', 'deletions_public', 'releases_public'],
+  'api holds the W05 geometry views and the W24 ride and statistics views');
 
 -- The exact output of every api view: name, column and type. A new or renamed column
 -- fails here and gets a review. W24 adds its ride views to this list.
@@ -87,7 +89,111 @@ insert into public_columns values
 ('tunnels_public', 'km_start', 'double precision'),
 ('tunnels_public', 'km_end', 'double precision'),
 ('tunnels_public', 'length_m', 'double precision'),
-('tunnels_public', 'portals', 'jsonb');
+('tunnels_public', 'portals', 'jsonb'),
+-- W24 (reviewed: the public ride record of plan section 4, the public sample fields of
+-- section 2 without lat, lon and cell_id, events without values, the statistics)
+('deletions_public', 'ride_id', 'uuid'),
+('field_stats_public', 'field', 'text'),
+('field_stats_public', 'value', 'text'),
+('field_stats_public', 'ride_count', 'integer'),
+('field_stats_public', 'latency_med', 'real'),
+('field_stats_public', 'down_kbps_med', 'real'),
+('field_stats_public', 'up_kbps_med', 'real'),
+('field_stats_public', 'rsrp_med', 'real'),
+('field_stats_public', 'sinr_med', 'real'),
+('releases_public', 'batch', 'text'),
+('releases_public', 'released_on', 'date'),
+('ride_events_public', 'ride_id', 'uuid'),
+('ride_events_public', 'idx', 'smallint'),
+('ride_events_public', 'kind', 'text'),
+('ride_events_public', 't_offset_s', 'integer'),
+('ride_events_public', 'duration_s', 'integer'),
+('ride_events_public', 'line_id', 'text'),
+('ride_events_public', 'track_km', 'double precision'),
+('ride_events_public', 'segment_id', 'text'),
+('rides_public', 'ride_id', 'uuid'),
+('rides_public', 'route_id', 'text'),
+('rides_public', 'line_ids', 'text[]'),
+('rides_public', 'from_station', 'text'),
+('rides_public', 'to_station', 'text'),
+('rides_public', 'period', 'text'),
+('rides_public', 'day_part', 'text'),
+('rides_public', 'network_group', 'text'),
+('rides_public', 'platform', 'text'),
+('rides_public', 'trust', 'text'),
+('rides_public', 'schema_version', 'smallint'),
+('rides_public', 'geom_version', 'text'),
+('rides_public', 'duration_s', 'integer'),
+('rides_public', 'sample_count', 'integer'),
+('rides_public', 'test_bytes_down', 'bigint'),
+('rides_public', 'test_bytes_up', 'bigint'),
+('route_stats_public', 'route_id', 'text'),
+('route_stats_public', 'period', 'text'),
+('route_stats_public', 'network_group', 'text'),
+('route_stats_public', 'platform', 'text'),
+('route_stats_public', 'trust_level', 'text'),
+('route_stats_public', 'metric', 'text'),
+('route_stats_public', 'ride_count', 'integer'),
+('route_stats_public', 'p50', 'real'),
+('samples_public', 'ride_id', 'uuid'),
+('samples_public', 'idx', 'smallint'),
+('samples_public', 't_offset_s', 'integer'),
+('samples_public', 'line_id', 'text'),
+('samples_public', 'track_km', 'double precision'),
+('samples_public', 'segment_id', 'text'),
+('samples_public', 'loc_source', 'text'),
+('samples_public', 'accuracy_m', 'real'),
+('samples_public', 'speed_mps', 'real'),
+('samples_public', 'rat', 'text'),
+('samples_public', 'in_service', 'boolean'),
+('samples_public', 'data_state', 'text'),
+('samples_public', 'transport', 'text'),
+('samples_public', 'display_override', 'text'),
+('samples_public', 'rsrp', 'smallint'),
+('samples_public', 'rsrq', 'smallint'),
+('samples_public', 'rssi', 'smallint'),
+('samples_public', 'sinr', 'smallint'),
+('samples_public', 'cqi', 'smallint'),
+('samples_public', 'timing_advance', 'smallint'),
+('samples_public', 'nr_ss_rsrp', 'smallint'),
+('samples_public', 'nr_ss_rsrq', 'smallint'),
+('samples_public', 'nr_ss_sinr', 'smallint'),
+('samples_public', 'pci', 'smallint'),
+('samples_public', 'tac', 'integer'),
+('samples_public', 'arfcn', 'integer'),
+('samples_public', 'band', 'smallint'),
+('samples_public', 'bandwidth_khz', 'integer'),
+('samples_public', 'neighbour_count', 'smallint'),
+('samples_public', 'cell_info_age_ms', 'integer'),
+('samples_public', 'latency_ms', 'real'),
+('samples_public', 'probe_ok', 'boolean'),
+('samples_public', 'probe_err', 'text'),
+('samples_public', 'conn_reused', 'boolean'),
+('samples_public', 'connect_ms', 'real'),
+('samples_public', 'colo', 'text'),
+('samples_public', 'asn_group', 'text'),
+('samples_public', 'down_kbps', 'real'),
+('samples_public', 'down_bytes', 'integer'),
+('samples_public', 'down_ms', 'integer'),
+('samples_public', 'up_kbps', 'real'),
+('samples_public', 'up_bytes', 'integer'),
+('samples_public', 'up_ms', 'integer'),
+('samples_public', 'test_err', 'text'),
+('samples_public', 'battery_pct', 'smallint'),
+('samples_public', 'charging', 'boolean'),
+('samples_public', 'screen_on', 'boolean'),
+('segment_stats_public', 'geom_version', 'text'),
+('segment_stats_public', 'segment_id', 'text'),
+('segment_stats_public', 'network_group', 'text'),
+('segment_stats_public', 'rat_class', 'text'),
+('segment_stats_public', 'platform', 'text'),
+('segment_stats_public', 'period', 'text'),
+('segment_stats_public', 'trust_level', 'text'),
+('segment_stats_public', 'metric', 'text'),
+('segment_stats_public', 'ride_count', 'integer'),
+('segment_stats_public', 'p10', 'real'),
+('segment_stats_public', 'p50', 'real'),
+('segment_stats_public', 'p90', 'real');
 
 select set_eq($$
   select c.relname::text, a.attname::text, format_type(a.atttypid, a.atttypmod)
@@ -126,14 +232,82 @@ select is_empty($$
                 'app.ride_stubs', 'app.ride_chunks')
 $$, 'no api view reads a control table');
 
--- The tables the views may read today: geometry only. W24 adds its ride tables here,
--- each with a review of the columns its view reads.
+-- The geometry views read only the geometry tables.
 select is_empty($$
   select distinct view, rel from view_reads
-  where rel not in ('app.geom_versions', 'app.lines', 'app.track', 'app.tunnels',
+  where view not in (select view from public_columns where view in ('rides_public',
+          'samples_public', 'ride_events_public', 'segment_stats_public', 'route_stats_public',
+          'field_stats_public', 'deletions_public', 'releases_public'))
+    and rel not in ('app.geom_versions', 'app.lines', 'app.track', 'app.tunnels',
                     'app.segments', 'app.stations', 'app.station_lines', 'app.routes',
                     'app.route_parts')
-$$, 'api views read only the geometry tables (W24 adds the ride tables)');
+$$, 'the geometry views read only the geometry tables');
+
+-- W24 ride and statistics views: every base column each one reads, select list and
+-- filters alike, pinned and reviewed (ticket 0015). Filters read: rides.status,
+-- staged_on and filter_version, config key and value (publish_filter_versions),
+-- deletions.was_published, field_stats.ride_count. Never secret_hash, received_date,
+-- started_hour, device or build fields, lat, lon, cell IDs or event values.
+create temp table ride_view_reads (view text, rel text, col text) on commit drop;
+insert into ride_view_reads
+select 'deletions_public', 'app.deletions', unnest(array['ride_id', 'was_published'])
+union all select 'field_stats_public', 'app.field_stats', unnest(array['field', 'value', 'ride_count',
+  'latency_med', 'down_kbps_med', 'up_kbps_med', 'rsrp_med', 'sinr_med'])
+union all select 'releases_public', 'app.releases', unnest(array['batch', 'released_on'])
+union all select 'ride_events_public', 'app.ride_events', unnest(array['ride_id', 'idx', 'kind',
+  't_offset_s', 'duration_s', 'line_id', 'track_km', 'segment_id'])
+union all select 'ride_events_public', 'app.rides', unnest(array['ride_id', 'status', 'staged_on'])
+union all select 'rides_public', 'app.config', unnest(array['key', 'value'])
+union all select 'rides_public', 'app.rides', unnest(array['ride_id', 'route_id', 'line_ids',
+  'from_station', 'to_station', 'period', 'day_part', 'network_group', 'platform', 'trust',
+  'schema_version', 'geom_version', 'duration_s', 'sample_count', 'test_bytes_down',
+  'test_bytes_up', 'status', 'filter_version'])
+union all select 'route_stats_public', 'app.route_stats', unnest(array['route_id', 'period',
+  'network_group', 'platform', 'trust_level', 'metric', 'ride_count', 'p50'])
+union all select 'samples_public', 'app.rides', unnest(array['ride_id', 'status', 'staged_on'])
+union all select 'samples_public', 'app.samples', unnest(array['ride_id', 'idx', 't_offset_s',
+  'line_id', 'track_km', 'segment_id', 'loc_source', 'accuracy_m', 'speed_mps', 'rat',
+  'in_service', 'data_state', 'transport', 'display_override', 'rsrp', 'rsrq', 'rssi', 'sinr',
+  'cqi', 'timing_advance', 'nr_ss_rsrp', 'nr_ss_rsrq', 'nr_ss_sinr', 'pci', 'tac', 'arfcn',
+  'band', 'bandwidth_khz', 'neighbour_count', 'cell_info_age_ms', 'latency_ms', 'probe_ok',
+  'probe_err', 'conn_reused', 'connect_ms', 'colo', 'asn_group', 'down_kbps', 'down_bytes',
+  'down_ms', 'up_kbps', 'up_bytes', 'up_ms', 'test_err', 'battery_pct', 'charging', 'screen_on'])
+union all select 'segment_stats_public', 'app.segment_stats', unnest(array['geom_version',
+  'segment_id', 'network_group', 'rat_class', 'platform', 'period', 'trust_level', 'metric',
+  'ride_count', 'p10', 'p50', 'p90']);
+
+select set_eq($$
+  select view, rel, col from view_reads
+  where view in (select distinct view from ride_view_reads)
+$$, $$ select view, rel, col from ride_view_reads $$,
+  'each ride and statistics view reads exactly its reviewed base columns');
+
+-- Ticket 0015: a view with a WHERE clause is security_barrier, so a function in the
+-- caller's query cannot see a row before the view's filter. Every W24 view is.
+select is_empty($$
+  select c.relname from pg_class c
+  where c.relnamespace = 'api'::regnamespace and c.relkind = 'v'
+    and (pg_get_viewdef(c.oid) ~* '\mwhere\M' or c.relname in (select view from ride_view_reads))
+    and not coalesce('security_barrier=true' = any (c.reloptions), false)
+$$, 'every api view with a WHERE clause, and every ride view, is security_barrier');
+
+-- Ticket 0015 finding 14: a whole-row reference such as to_jsonb(r) depends on no column
+-- in pg_depend, so the read checks above cannot see what it publishes. No api view may
+-- hold one: in the stored rule a whole-row Var has varattno 0.
+create function pg_temp.whole_row_views() returns setof text language sql as $f$
+  select v.relname::text from pg_class v join pg_rewrite rw on rw.ev_class = v.oid
+  where v.relnamespace = 'api'::regnamespace and rw.ev_action::text ~ ':varattno 0 '
+$f$;
+select is_empty($$ select * from pg_temp.whole_row_views() $$,
+  'no api view holds a whole-row reference');
+create view api.w24_probe_whole_row as
+  select to_jsonb(r) ->> 'secret_hash' as x from app.rides r;
+select results_eq($$ select * from pg_temp.whole_row_views() $$,
+  array['w24_probe_whole_row'],
+  'the whole-row check catches to_jsonb(r) over app.rides (mutation N01)');
+select ok((select count(*) = 0 from view_reads where view = 'w24_probe_whole_row' and col = 'secret_hash'),
+  'pg_depend alone does not see it, which is why the rule check exists');
+drop view api.w24_probe_whole_row;
 
 -- A function in a view could read a private column out of sight of pg_depend. Views may
 -- call only built-in functions and extension functions (PostGIS), never one of ours.

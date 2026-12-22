@@ -251,7 +251,8 @@ tombstones must equal the case's `weekly` list. After each `nightly` event, the 
 files it removed must equal the case's `nightly` entry for that time (none when there
 is no entry), while dumps, aggregates and tombstones stay as they were. The small pair
 decision is stored per ride (a column such as `period_rule`: `week` or `month`) at the
-first weekly run where the ride is due, and never recounted. At the end, parse the written files into
+first weekly run where the ride is due and that releases rides, and never recounted. A
+run under the minimum batch decides nothing (W30 re-check, changed by W24). At the end, parse the written files into
 the `public` part of the `publication` view and compare every field. Shuffle check: a
 history re-timed with its `shuffle_seed` must give byte-identical files.
 
@@ -295,7 +296,7 @@ the changes of the W30 fix round (`docs/reports/W30.md`, "Fix round").
 10. Publication: the month of a batch is the month of its ISO week's Thursday, so 29
     March and 4 April 2027 both give `2027-M04`; station pairs ignore direction;
     `publish_batch` is the run date minus 14 days. The small pair rule is decided once
-    per ride, at the first weekly run where it is due, by counting the undecided due
+    per ride, at the first weekly run where it is due and rides are released, by counting the undecided due
     rides of its own batch (received ISO week) on its pair. A held ride goes out after
     its batch month with the month as period; the decision is never recounted.
 
