@@ -222,3 +222,28 @@ def line_sign_after_fix_past_junction(tk):
         tk.on("t", float(m), 8.0, speed=30.0)
     tk.dwell("t", 15000, 12, lateral=5)
     return None, lambda r: rides(r) == [("A", "T")] and sample_at(r, k) is not None
+
+
+# ---- turn-off without a track (ticket 0028) ---------------------------------------------
+def _turn_off(tk, k0, l1, holds):
+    """C to B on s, down to `k0`, 5 s later on line t at `l1`, on to T. Both ends lie on the
+    side where s and t rise together (their sign is +1), so the way over the junction is a
+    turn-around (C to B, T alone gives no ride) unless it counts as a turn-off."""
+    tk.dwell("s", 40000, 12, lateral=5)
+    go(tk, [float(m) for m in range(39900, 20600, -150)] + [k0 + 300.0, k0 + 150.0], 30.0)
+    tk.on("s", k0, 0.0, speed=30.0)
+    for i in range(80):
+        tk.on("t", l1 + 150.0 * i, 0.0 if i == 0 else 8.0, speed=30.0)
+    for m in range(int(l1) + 12000, 15001, 150):
+        tk.on("t", float(m), 8.0, speed=30.0)
+    tk.dwell("t", 15000, 12, lateral=5)
+    return None, lambda r: rides(r) == ([("C", "T")] if holds else [("C", "B")])
+
+
+for _name, _under, _over, _held in (
+        ("turn_off_100m_from_the_new_line", (20099.5, 200.0), (20100.5, 200.0), "over"),
+        ("turn_off_100m_from_the_old_line", (20200.0, 99.5), (20200.0, 100.5), "over"),
+        ("turn_off_50mps", (20150.0, 199.5), (20150.0, 200.5), "under")):
+    for _side, _at in (("under", _under), ("over", _over)):
+        _register("F5", _side, "synthetic.1", _name,
+                  lambda tk, v=_at, h=_side == _held: _turn_off(tk, v[0], v[1], h))
