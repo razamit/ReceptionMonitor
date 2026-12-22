@@ -1,4 +1,4 @@
-# 0024: Server re-check (C3 with F7) after the W04 second fix round
+# 0025: Server re-check (C3 with F7) after the W04 second fix round
 
 Status: open. Owner: a W06 follow-up package, after the privacy spec settles.
 Source: docs/reviews/W06-review.md findings 3 and 4 (left out of the W06 fix round on
