@@ -97,6 +97,10 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    // Compose screens under Robolectric, and WorkManager without its real scheduler.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.work.testing)
     testImplementation(libs.json.schema.validator)
     // RecorderService is a LifecycleService; the consent gate test builds it.
     testImplementation(libs.androidx.lifecycle.service)

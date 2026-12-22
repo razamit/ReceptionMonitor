@@ -1,6 +1,7 @@
 package com.rzailabs.receptionmonitor.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,13 +28,30 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rzailabs.receptionmonitor.R
 import com.rzailabs.receptionmonitor.consent.ConsentText
 import com.rzailabs.receptionmonitor.consent.ConsentViewModel
+import com.rzailabs.receptionmonitor.ui.UploadRow
 import com.rzailabs.receptionmonitor.ui.theme.AppSpacing
 
-/** Shown before the first recording and again when the consent text changes. */
+/**
+ * Shown before the first recording, again when the consent text changes, and after a
+ * withdrawal. [uploaded] are the rides the server may hold: with any, the screen has an
+ * entry to their list, usable without agreeing.
+ */
 @Composable
-fun ConsentScreen(viewModel: ConsentViewModel, policy: ConsentText?, onAccepted: () -> Unit) {
+fun ConsentScreen(
+    viewModel: ConsentViewModel,
+    policy: ConsentText?,
+    uploaded: List<UploadRow>,
+    onDeleteUpload: (Long) -> Unit,
+    onAccepted: () -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Surface(Modifier.fillMaxSize()) {
+        if (state.showUploaded) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                UploadedRidesView(uploaded, onDeleteUpload, onBack = { viewModel.showUploaded(false) })
+            }
+            return@Surface
+        }
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(AppSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.block),
@@ -43,6 +61,7 @@ fun ConsentScreen(viewModel: ConsentViewModel, policy: ConsentText?, onAccepted:
                 if (policy != null) StoreTextView(policy.blocks) else Text(stringResource(R.string.text_missing))
                 return@Column
             }
+            if (uploaded.isNotEmpty()) UploadedRidesEntry(onOpen = { viewModel.showUploaded(true) })
             val text = state.text
             if (text == null) {
                 Text(stringResource(R.string.text_missing), color = MaterialTheme.colorScheme.error)

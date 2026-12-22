@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-class ReceptionMonitorApp : Application(), RecorderHost, UploadHost {
+open class ReceptionMonitorApp : Application(), RecorderHost, UploadHost {
 
     lateinit var container: AppContainer
         private set
@@ -25,7 +25,7 @@ class ReceptionMonitorApp : Application(), RecorderHost, UploadHost {
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer(this)
+        container = createContainer()
         // Close recordings a dead process left open, purge raw ticks past 7 days.
         container.scope.launch { container.recordingManager.housekeeping() }
         // A recording that ends may have rides to send; uploads wait while one runs. The
@@ -40,6 +40,9 @@ class ReceptionMonitorApp : Application(), RecorderHost, UploadHost {
             }
         }
     }
+
+    /** Tests put in a container with their own upload transport. */
+    protected open fun createContainer() = AppContainer(this)
 
     override fun recordingAllowed(): Boolean = container.consent.isGranted()
 

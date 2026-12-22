@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -14,12 +15,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.rzailabs.receptionmonitor.R
 import com.rzailabs.receptionmonitor.ui.UploadRow
 import com.rzailabs.receptionmonitor.ui.UploadsUiState
+import com.rzailabs.receptionmonitor.ui.statusText
 import com.rzailabs.receptionmonitor.ui.theme.AppSpacing
-import com.rzailabs.receptionmonitor.upload.queue.RideStatus
 
 /** Settings: the "Upload rides" switch, or why there is none. */
 @Composable
@@ -53,11 +55,11 @@ fun UploadCard(row: UploadRow, onDelete: () -> Unit) {
         Column(Modifier.padding(AppSpacing.screen), verticalArrangement = Arrangement.spacedBy(AppSpacing.line)) {
             Text(stringResource(R.string.upload_route, row.fromStation, row.toStation), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.upload_hour, row.startedHour))
-            Text(statusText(row))
-            if (row.rideId != null && row.status != RideStatus.DELETED) {
+            Text(statusLine(row))
+            if (row.showCode) {
                 SelectionContainer {
                     Column {
-                        Text(stringResource(R.string.upload_ride_id, row.rideId))
+                        Text(stringResource(R.string.upload_ride_id, row.rideId.orEmpty()))
                         row.deletionCode?.let { Text(stringResource(R.string.upload_code, it)) }
                     }
                 }
@@ -67,17 +69,37 @@ fun UploadCard(row: UploadRow, onDelete: () -> Unit) {
     }
 }
 
+/** Asks before a ride is deleted from the phone and the server. */
 @Composable
-private fun statusText(row: UploadRow): String {
-    if (row.waitingUpdate) return stringResource(R.string.upload_needs_update)
-    val reason = row.reason ?: "-"
-    return when (row.status) {
-        RideStatus.QUEUED -> stringResource(R.string.upload_queued)
-        RideStatus.UPLOADING -> stringResource(R.string.upload_uploading)
-        RideStatus.UPLOADED -> stringResource(R.string.upload_done)
-        RideStatus.REJECTED -> stringResource(R.string.upload_rejected, reason)
-        RideStatus.TOO_SHORT -> stringResource(R.string.upload_too_short)
-        RideStatus.DELETED -> if (row.deletePending) stringResource(R.string.upload_deleting) else stringResource(R.string.upload_deleted)
-        RideStatus.DELETE_FAILED -> stringResource(R.string.upload_delete_failed, reason)
-    }
+fun UploadDeleteDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Text(stringResource(R.string.upload_delete_confirm)) },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onDismiss()
+                    onConfirm()
+                },
+                modifier = Modifier.testTag("confirm_delete"),
+            ) { Text(stringResource(R.string.delete)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** A delete that could not be stored: nothing is shown as deleted, the rider tries again. */
+@Composable
+fun DeleteFailedDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Text(stringResource(R.string.delete_not_saved)) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+    )
+}
+
+@Composable
+private fun statusLine(row: UploadRow): String {
+    val text = row.statusText()
+    return if (text.arg == null) stringResource(text.id) else stringResource(text.id, text.arg)
 }

@@ -1,14 +1,19 @@
 package com.rzailabs.receptionmonitor.upload
 
 import com.rzailabs.receptionmonitor.privacy.PhonePrivacy
+import com.rzailabs.receptionmonitor.recorder.store.RecordingOrigin
 import com.rzailabs.receptionmonitor.recorder.store.RecordingSummary
 import com.rzailabs.receptionmonitor.recorder.store.RideStore
 import com.rzailabs.receptionmonitor.upload.chunk.HeaderContext
 import com.rzailabs.receptionmonitor.upload.queue.QueuedRide
 import com.rzailabs.receptionmonitor.upload.work.UploadCycle
 import com.rzailabs.receptionmonitor.upload.work.UploadGate
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Connects the recorder's rides, the privacy filter and the upload queue.
@@ -17,6 +22,9 @@ import kotlinx.coroutines.flow.first
  * [PhonePrivacy.keepForUpload] and handed to the queue once. Uploads wait while a
  * recording runs. [schedule] asks WorkManager for a run soon (switch on, delete,
  * recording ended).
+ *
+ * A delete or a withdrawal runs to its end once started, also when the screen that asked
+ * for it goes away.
  */
 class UploadCoordinator(
     private val service: UploadService,
@@ -30,11 +38,19 @@ class UploadCoordinator(
     private val schedule: () -> Unit,
 ) {
     private val manager get() = service.manager
+    private val withdrawLock = Mutex()
 
     val cycle = UploadCycle(
         manager = service.manager,
-        gate = { UploadGate(uploadsOn = settings.enabled.value, consent = consent(), recording = recording()) },
+        gate = {
+            UploadGate(
+                uploadsOn = settings.enabled.value && !settings.withdrawalPending,
+                consent = consent(),
+                recording = recording(),
+            )
+        },
         noteAppVersion = { settings.onNewVersion(appVersionCode) { service.manager.appUpdate() } },
+        finishWithdrawal = ::dropWithdrawnRides,
         prepareFinished = ::prepareFinished,
     )
 
@@ -47,13 +63,35 @@ class UploadCoordinator(
         schedule()
     }
 
-    suspend fun deleteUpload(order: Long) {
+    /**
+     * The rider withdraws consent (decision 28), first half: uploads are off when this
+     * returns, also after an app kill. [finishWithdrawal] drops the rides.
+     */
+    fun markWithdrawn() = settings.markWithdrawn()
+
+    /** Second half. The background run does it when this was cut off or failed. */
+    suspend fun finishWithdrawal() = withContext(NonCancellable) {
+        try {
+            dropWithdrawnRides()
+        } finally {
+            // Sends the owed deletes, and tries again when the step above failed.
+            schedule()
+        }
+    }
+
+    private suspend fun dropWithdrawnRides() = withdrawLock.withLock {
+        if (!settings.withdrawalPending) return@withLock
+        manager.withdraw(rides.recordings().first().map { it.id })
+        settings.withdrawalFinished()
+    }
+
+    suspend fun deleteUpload(order: Long) = withContext(NonCancellable) {
         manager.delete(order)
         schedule()
     }
 
     /** The rider deleted a recording from the phone: its rides are deleted everywhere. */
-    suspend fun deleteRecording(recordingId: String) {
+    suspend fun deleteRecording(recordingId: String) = withContext(NonCancellable) {
         manager.deleteRecording(recordingId)
         schedule()
     }
@@ -64,7 +102,7 @@ class UploadCoordinator(
         for (s in rides.recordings().first()) {
             if (!eligible(s, since) || manager.isPrepared(s.id)) continue
             val kept = p.keepForUpload(rides.ticks(s.id), s.startedElapsedMs, s.startedWallMs)
-            manager.prepare(s.id, kept, header())
+            manager.prepare(s.id, kept, headerFor(header(), s.origin))
         }
     }
 
@@ -72,5 +110,13 @@ class UploadCoordinator(
         /** A finished recording with its raw ticks, started after the switch went on. */
         fun eligible(s: RecordingSummary, enabledSinceWallMs: Long): Boolean =
             s.endedWallMs != null && !s.ticksPurged && s.startedWallMs >= enabledSinceWallMs
+
+        /**
+         * The header of a recording says the consent text, app and OS version it was made
+         * under, not those of now. A recording from before they were stored gets today's.
+         */
+        fun headerFor(now: HeaderContext, origin: RecordingOrigin?): HeaderContext = if (origin == null) now else {
+            now.copy(consentVersion = origin.consentVersion, appVersion = origin.appVersion, osVersion = origin.osVersion)
+        }
     }
 }

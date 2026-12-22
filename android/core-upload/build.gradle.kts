@@ -1,3 +1,5 @@
+import com.android.build.api.variant.BuildConfigField
+
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.ksp)
@@ -8,7 +10,8 @@ plugins {
 // build": the app then shows upload as not available. For local work against
 // `supabase functions serve`, pass for example
 //   ./gradlew :app:assembleDebug -Preceptionmonitor.ingestBase=http://192.168.1.20:54321/functions/v1
-// or put the same key in ~/.gradle/gradle.properties.
+// or put the same key in ~/.gradle/gradle.properties. A release build takes only https
+// (see androidComponents below), so it can never carry such a local address.
 val ingestBase: String = providers.gradleProperty("receptionmonitor.ingestBase").getOrElse("")
 require(ingestBase.isEmpty() || Regex("^https?://[A-Za-z0-9.:\\-\\[\\]]+(/[A-Za-z0-9._\\-]+)*$").matches(ingestBase)) {
     "receptionmonitor.ingestBase must be a scheme, host and optional path: $ingestBase"
@@ -37,6 +40,22 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+    }
+}
+
+// Checked when the release BuildConfig is made, not when the project is configured, so a
+// debug build with an http address still works.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.buildConfigFields?.put(
+            "INGEST_BASE_URL",
+            provider {
+                if (ingestBase.isNotEmpty() && !ingestBase.startsWith("https://")) {
+                    throw GradleException("A release build needs an https receptionmonitor.ingestBase, not $ingestBase")
+                }
+                BuildConfigField("String", "\"$ingestBase\"", "Base address of the ingest function")
+            },
+        )
     }
 }
 

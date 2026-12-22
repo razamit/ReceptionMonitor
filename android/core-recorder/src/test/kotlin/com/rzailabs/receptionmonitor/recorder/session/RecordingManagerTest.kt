@@ -6,6 +6,7 @@ import com.rzailabs.receptionmonitor.recorder.FakeDevice
 import com.rzailabs.receptionmonitor.recorder.FakeLocationSource
 import com.rzailabs.receptionmonitor.recorder.FakeRideStore
 import com.rzailabs.receptionmonitor.recorder.ManualClock
+import com.rzailabs.receptionmonitor.recorder.store.RecordingOrigin
 import com.rzailabs.receptionmonitor.recorder.store.RecordingState
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
@@ -58,6 +59,27 @@ class RecordingManagerTest {
         val next = m.start()
         assertEquals("rec-2", next)
         m.stop()
+    }
+
+    /** Review W12 should-fix 4: what the ride header will say is fixed when the recording starts. */
+    @Test
+    fun everyRecordingKeepsTheOriginOfItsStart() = runTest {
+        val store = FakeRideStore()
+        var now = RecordingOrigin(consentVersion = 1, appVersion = "0.1.0", osVersion = "15")
+        val ids = AtomicInteger()
+        val m = RecordingManager(
+            store = store, clock = FakeClock(testScheduler), scope = backgroundScope,
+            sourcesFactory = { TickSources(FakeLocationSource(), FakeDevice()) },
+            idFactory = { "rec-${ids.incrementAndGet()}" }, origin = { now },
+        )
+        m.start()
+        val first = now
+        now = RecordingOrigin(consentVersion = 2, appVersion = "0.2.0", osVersion = "16")
+        advanceTimeBy(6_000); runCurrent()
+        m.stop()
+        m.start()
+        m.stop()
+        assertEquals(listOf(first, now), store.recs.values.map { it.origin })
     }
 
     /** Review W09 should-fix 3: a store failure while closing is reported, not thrown. */

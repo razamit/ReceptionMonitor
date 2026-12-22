@@ -73,17 +73,7 @@ fun RidesScreen(
         )
     }
     confirmUploadDelete?.let { order ->
-        AlertDialog(
-            onDismissRequest = { confirmUploadDelete = null },
-            text = { Text(stringResource(R.string.upload_delete_confirm)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmUploadDelete = null
-                    onDeleteUpload(order)
-                }) { Text(stringResource(R.string.delete)) }
-            },
-            dismissButton = { TextButton(onClick = { confirmUploadDelete = null }) { Text(stringResource(R.string.cancel)) } },
-        )
+        UploadDeleteDialog(onDismiss = { confirmUploadDelete = null }, onConfirm = { onDeleteUpload(order) })
     }
 }
 
