@@ -53,6 +53,12 @@ class RecorderService : LifecycleService() {
     }
 
     private fun handleStart() {
+        if (!host.recordingAllowed()) {
+            // No consent to the current text: record nothing, never go foreground.
+            host.recordingManager.startRefused()
+            stopSelf()
+            return
+        }
         if (!hasFineLocation(this)) {
             // Without the permission a location FGS may not start, so startForeground is
             // not called and nothing records. RecorderLauncher.start checks the permission

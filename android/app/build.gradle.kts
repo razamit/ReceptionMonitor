@@ -33,10 +33,23 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+    }
+}
+
+// The W31 consent and privacy texts ship as assets straight from docs/store, so the app
+// always shows the reviewed text: assets consent/<lang>.md and privacy/<lang>.md.
+androidComponents {
+    // Release unit tests run too: they check that release carries no raw export (W17a).
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        variant.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
+    }
+    onVariants { variant ->
+        variant.sources.assets?.addStaticSourceDirectory(rootProject.file("../docs/store").absolutePath)
     }
 }
 
@@ -59,4 +72,12 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    testImplementation(libs.json.schema.validator)
+    // RecorderService is a LifecycleService; the consent gate test builds it.
+    testImplementation(libs.androidx.lifecycle.service)
+}
+
+tasks.withType<Test>().configureEach {
+    // The shared data contract lives in the repo's schema/ folder (plan section 2).
+    systemProperty("schemaDir", rootProject.file("../schema").absolutePath)
 }

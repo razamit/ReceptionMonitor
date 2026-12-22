@@ -122,11 +122,11 @@ class RecordingSession(
                 lastOnTrackFixElapsedMs = maxOf(lastOnTrackFixElapsedMs ?: fix.elapsedMs, fix.elapsedMs)
             }
         }
-        onStatus(status(nowElapsed, fix))
+        onStatus(status(nowElapsed, fix, tick.readings))
         return stopPolicy.check(startElapsedMs, nowElapsed, lastOnTrackFixElapsedMs, device)
     }
 
-    private fun status(nowElapsed: Long, fix: RawFix?): RecorderStatus.Recording {
+    private fun status(nowElapsed: Long, fix: RawFix?, readings: TickReadings): RecorderStatus.Recording {
         val ageMs = fix?.let { (nowElapsed - it.elapsedMs).coerceAtLeast(0) }
         val usable = fix != null && ageMs!! <= params.f1MaxFixAgeS * 1000L && judge.isOnTrack(fix)
         return RecorderStatus.Recording(
@@ -142,6 +142,7 @@ class RecordingSession(
                 hadFix -> GpsState.LOST
                 else -> GpsState.WAITING
             },
+            readings = readings,
         )
     }
 

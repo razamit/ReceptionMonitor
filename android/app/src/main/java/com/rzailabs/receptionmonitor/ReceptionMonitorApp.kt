@@ -22,6 +22,8 @@ class ReceptionMonitorApp : Application(), RecorderHost {
         container.scope.launch { container.recordingManager.housekeeping() }
     }
 
+    override fun recordingAllowed(): Boolean = container.consent.isGranted()
+
     override fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
         this,
         0,

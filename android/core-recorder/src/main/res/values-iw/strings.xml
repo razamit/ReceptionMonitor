@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recorder_channel_name">הקלטת נסיעה</string>
+    <string name="recorder_notification_title">מקליטים קליטה בנסיעה הזו</string>
+    <string name="recorder_action_stop">עצירה</string>
+    <string name="recorder_starting">מתחילים</string>
+    <string name="recorder_gps_waiting">ממתינים ל-GPS</string>
+    <string name="recorder_gps_fix">יש מיקום GPS</string>
+    <string name="recorder_gps_lost">אין כרגע מיקום GPS (מנהרה או קרון)</string>
+</resources>
