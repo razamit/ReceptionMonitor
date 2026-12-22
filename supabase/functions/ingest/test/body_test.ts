@@ -63,11 +63,16 @@ Deno.test("bad gzip and bad UTF-8 are malformed", async () => {
 });
 
 Deno.test("parseObject accepts only clean JSON objects", () => {
-  assertEquals(parseObject('{"a":[1,2,{"b":"c"}]}'), { a: [1, 2, { b: "c" }] });
+  assertEquals(parseObject('{"a":[1,2,{"b":"c"}]}')?.value, { a: [1, 2, { b: "c" }] });
   for (const bad of ["[1]", "1", "null", '"s"', "{", '{"a":"\\u0000"}', '{"\\u0000":1}', '{"a":"\\ud800"}',
     '{"a":"\\udc00x"}', '{"a":1e400}', "[".repeat(5000) + "]".repeat(5000),
     '{"a":' + "[".repeat(20) + "]".repeat(20) + "}"]) {
     assertEquals(parseObject(bad), null, bad.slice(0, 30));
   }
-  assertEquals(parseObject('{"a":"\\ud83d\\ude00"}'), { a: "\u{1F600}" });
+  assertEquals(parseObject('{"a":"\\ud83d\\ude00"}')?.value, { a: "\u{1F600}" });
+  const p = parseObject('{"i":146,"f":146.0,"e":1.46e2,"n":-0,"arr":[1,2.0]}')!;
+  assertEquals([p.notIntegerLiteral(p.value, "i"), p.notIntegerLiteral(p.value, "f"), p.notIntegerLiteral(p.value, "e"),
+    p.notIntegerLiteral(p.value, "n")], [false, true, true, false]);
+  const arr = p.value.arr as number[];
+  assertEquals([p.notIntegerLiteral(arr, 0), p.notIntegerLiteral(arr, 1)], [false, true]);
 });

@@ -79,7 +79,7 @@ class HttpDb(RpcDb):
     def remember(self, key_text: str):
         self.keys[key_hash(SECRET, key_text, self.israel_date())] = key_text
 
-    def send(self, op, body, ctx=None, oversize=None):
+    def send(self, op, body, ctx=None, oversize=None, session=None):
         ctx = ctx or {}
         rid = body.get("ride_id") if isinstance(body, dict) else None
         headers = {"x-rm-test-token": TOKEN, "x-rm-test-now": str(self.now),
@@ -102,7 +102,7 @@ class HttpDb(RpcDb):
                 assert len(data) == ctx["gzip_bytes"] and len(raw) == ctx["json_bytes"], "size drift"
             else:
                 headers["x-rm-test-gzip-bytes"] = "0"
-        r = self.http.post(f"{BASE}/{op}", data=data, headers=headers, timeout=60)
+        r = (session or self.http).post(f"{BASE}/{op}", data=data, headers=headers, timeout=60)
         if r.status_code >= 500 and r.status_code != 503:
             raise RuntimeError(f"function answered {r.status_code}")
         out = {"http": r.status_code, "body": r.json()}
@@ -123,9 +123,9 @@ class HttpDb(RpcDb):
         from ingest_ref.admission import address_key  # noqa: WPS433
         return address_key(addr)
 
-    def apply(self, e, conn=None):
+    def apply(self, e, conn=None, session=None):
         if e["op"] in ("chunk", "finish", "delete"):
-            return self.send(e["op"], e.get("body"), e.get("ctx"), e.get("oversize"))
+            return self.send(e["op"], e.get("body"), e.get("ctx"), e.get("oversize"), session)
         return self.step(e)
 
     def step(self, e):

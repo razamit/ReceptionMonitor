@@ -159,14 +159,46 @@ function clean(v: unknown, depth: number): boolean {
   return false;
 }
 
+/** A parsed body and the numbers in it that were written with a fraction or an exponent. */
+export interface ParsedBody {
+  value: Record<string, unknown>;
+  /** True when holder[key] is a number whose literal is not a plain integer. */
+  notIntegerLiteral(holder: object, key: string | number): boolean;
+}
+
+const INTEGER_LITERAL = /^-?(0|[1-9][0-9]*)$/;
+
+/** JSON.parse hands the reviver the source text of each value (ES2025). Without it the
+ * integer literal check cannot work; index.ts refuses to start then. */
+export const SOURCE_TEXT_ACCESS = (() => {
+  let ok = false;
+  JSON.parse('{"a":1.0}', function (k, v, c?: { source?: string }) {
+    if (k === "a") ok = c?.source === "1.0";
+    return v;
+  });
+  return ok;
+})();
+
 /** Parses a body that must be a JSON object the database can store. Null otherwise. */
-export function parseObject(text: string): Record<string, unknown> | null {
+export function parseObject(text: string): ParsedBody | null {
+  const marked = new WeakMap<object, Set<string>>();
   let v: unknown;
   try {
-    v = JSON.parse(text);
+    v = JSON.parse(text, function (this: object, k: string, val: unknown, c?: { source?: string }) {
+      if (typeof val === "number" && !(c?.source !== undefined && INTEGER_LITERAL.test(c.source))) {
+        let set = marked.get(this);
+        if (!set) marked.set(this, set = new Set());
+        set.add(k);
+      }
+      return val;
+    });
   } catch {
     return null;
   }
   if (v === null || typeof v !== "object" || Array.isArray(v)) return null;
-  return clean(v, 0) ? (v as Record<string, unknown>) : null;
+  if (!clean(v, 0)) return null;
+  return {
+    value: v as Record<string, unknown>,
+    notIntegerLiteral: (holder, key) => marked.get(holder)?.has(String(key)) ?? false,
+  };
 }

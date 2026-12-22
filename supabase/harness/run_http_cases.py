@@ -2,15 +2,18 @@
 
   RM_DB_URL=... RM_API_URL=... tools/ingest_ref/.venv/bin/python \
       supabase/harness/run_http_cases.py sequences --count 500 --seed 1
-  ... limits | fixtures
+  ... validation | limits | concurrency | fixtures
 
-sequences: the W06 cases (gate=False), every answer equal to `expect` and the final
-`rpc` view equal to `final`. The hour limit is lifted for them (the model without the
-gate has none), so only the function's plumbing is between the case and the RPCs.
+validation and sequences: the W06 cases (gate=False), every answer equal to `expect`
+and the final `rpc` view equal to `final`. concurrency: `prefix`, then the `calls` at
+once over separate HTTP connections; answers and state must equal one serial order.
+The hour limit is lifted for these three kinds (the model without the gate has none),
+so only the function's plumbing is between the case and the RPCs.
 limits: gate=True cases with their own config. Every answer equal to `expect`
 (retry_after_s and the Retry-After header included), each call's `by` equal to the
 answering side the function reports, and the final `http` view equal to `final`.
-fixtures: the committed sequences and limits cases. Exit code 1 on any failure.
+fixtures: the committed validation, sequences, limits and concurrency cases.
+Exit code 1 on any failure.
 """
 
 from __future__ import annotations
@@ -19,6 +22,9 @@ import argparse
 import collections
 import copy
 import sys
+import threading
+
+import requests
 
 from httpdb import HttpDb
 from rpcdb import diff
@@ -27,11 +33,46 @@ from run_model_cases import INGEST_REF, committed, generated, residue
 NO_HOUR_LIMIT = 1_000_000
 
 
+def run_concurrency(db, case):
+    """prefix, then the calls at once from separate connections; the answers and the
+    final rpc view must equal one serial order of the model (threat T8)."""
+    for e in case["prefix"]:
+        db.apply(e)
+    calls = case["calls"]
+    answers, errors = [None] * len(calls), []
+    barrier = threading.Barrier(len(calls))
+
+    def worker(i):
+        try:
+            with requests.Session() as s:
+                barrier.wait()
+                answers[i] = db.apply(calls[i], session=s)
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"call {i}: {type(exc).__name__} {exc}")
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(len(calls))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    if errors:
+        return errors
+    view = db.rpc_view()
+    for o in case["outcomes"]:
+        got = [o["responses"][str(i)] if isinstance(o["responses"], dict) else o["responses"][i]
+               for i in range(len(calls))]
+        if got == answers and not diff(view, o["final"]):
+            return []
+    return [f"no serial order matches: answers {answers}"]
+
+
 def run_case(db, kind, case, cfg):
     cfg = copy.deepcopy(cfg)
-    if kind == "sequences":
+    if kind in ("sequences", "validation", "concurrency"):
         cfg["per_address"]["requests_per_hour"] = NO_HOUR_LIMIT
     db.reset(cfg, case["start"])
+    if kind == "concurrency":
+        return run_concurrency(db, case)
     problems = []
     for i, e in enumerate(case["events"]):
         got = db.apply(e)
@@ -57,7 +98,7 @@ def run_case(db, kind, case, cfg):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("kind", choices=["sequences", "limits", "fixtures"])
+    ap.add_argument("kind", choices=["validation", "sequences", "limits", "concurrency", "fixtures"])
     ap.add_argument("--count", type=int, default=50)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--offset", type=int, default=0)
@@ -65,7 +106,7 @@ def main():
     a = ap.parse_args()
     sys.path.insert(0, str(INGEST_REF))
     if a.kind == "fixtures":
-        sources = [(k, committed(k)) for k in ("sequences", "limits")]
+        sources = [(k, committed(k)) for k in ("validation", "sequences", "limits", "concurrency")]
     else:
         sources = [(a.kind, generated(a.kind, a.count, a.seed, a.offset))]
     db = HttpDb()

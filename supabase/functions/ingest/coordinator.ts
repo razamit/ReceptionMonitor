@@ -7,7 +7,9 @@
 //   4. the attestation verdict (W28; false until then);
 //   5. rpc.gate_request: the hourly request limit per address key, 429 to the next hour;
 //   6. the payload cap of app.config: 413 on the wire size or the size after gunzip;
-//   7. a body that is not a clean JSON object: 422 schema, no stub;
+//   7. a body that is not a clean JSON object, or fails the function's own contract
+//      check (envelope.ts: ride_id, ride_secret, counters, integer literals): 422
+//      schema, no stub, no RPC call;
 //   8. the W06 RPC for the route, as service_role. Admission of new rides (breaker, rides
 //      per address, budgets) runs inside ingest_chunk, never here.
 //
@@ -23,6 +25,7 @@
 import { addressKey, addressKeyHash, clientAddress } from "./address.ts";
 import type { AttestationVerifier } from "./attestation.ts";
 import { parseObject, readBody } from "./body.ts";
+import { envelopeOk } from "./envelope.ts";
 import type { IngestConfig } from "./config.ts";
 import { DB_UNAVAILABLE, INVALID_SCHEMA, TOO_LARGE, cors, plain, preflight, toResponse } from "./responses.ts";
 import { type IngestRpc, type RpcAnswer, RpcUnavailable } from "./rpc.ts";
@@ -77,7 +80,8 @@ export class IngestCoordinator {
     const addrKey = await addressKeyHash(this.cfg.limiterSecret, keyText, now);
 
     const read = await readBody(req.body, this.cfg.readCeilingWireBytes, this.cfg.readCeilingJsonBytes);
-    const body = read.text !== null ? parseObject(read.text) : null;
+    const parsed = read.text !== null ? parseObject(read.text) : null;
+    const body = parsed?.value ?? null;
     const attested = hooks?.attested ?? await this.verifier.verify(route, body);
 
     const gate = await this.rpc.gateRequest(addrKey, attested);
@@ -86,15 +90,15 @@ export class IngestCoordinator {
         read.jsonBytes > gate.caps.max_chunk_json_bytes) {
       return { answer: TOO_LARGE, by: "function" };
     }
-    if (body === null) return { answer: INVALID_SCHEMA, by: "function" };
+    if (parsed === null || !envelopeOk(route, parsed)) return { answer: INVALID_SCHEMA, by: "function" };
 
     let answer: RpcAnswer;
     if (route === "chunk") {
-      answer = await this.rpc.ingestChunk(body, addrKey, attested, hooks?.gzipBytes ?? read.wireBytes);
+      answer = await this.rpc.ingestChunk(parsed.value, addrKey, attested, hooks?.gzipBytes ?? read.wireBytes);
     } else if (route === "finish") {
-      answer = await this.rpc.finishRide(body);
+      answer = await this.rpc.finishRide(parsed.value);
     } else {
-      answer = await this.rpc.deleteRide(body);
+      answer = await this.rpc.deleteRide(parsed.value);
     }
     return { answer, by: "rpc" };
   }

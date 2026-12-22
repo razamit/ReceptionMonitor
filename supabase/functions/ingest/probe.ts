@@ -2,7 +2,7 @@
 // of the address headers. Answers only a request with the test hook token, which exists
 // on local stacks only (config.ts); otherwise returns null and the request goes on.
 
-import { readBody } from "./body.ts";
+import { readBody, SOURCE_TEXT_ACCESS } from "./body.ts";
 import type { IngestConfig } from "./config.ts";
 import { readHooks } from "./testhooks.ts";
 
@@ -23,6 +23,7 @@ export function probe(req: Request, cfg: IngestConfig): Promise<Response> | null
       json_bytes: read.jsonBytes,
       over_ceiling: read.overCeiling,
       malformed: read.malformed,
+      json_source_access: SOURCE_TEXT_ACCESS,
     }), { headers: { "content-type": "application/json" } });
   })();
 }
