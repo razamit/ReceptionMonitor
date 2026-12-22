@@ -11,8 +11,8 @@ Riders record their own train rides with the ReceptionMonitor app. Each ride is 
 
 The rider starts a recording before the train leaves and stops it at the end. Every 5 seconds the app records:
 
-- The position from GPS. On the phone it is moved onto the track centre line, and only the position along the line is sent.
-- The network type (2G to 5G), whether the phone has service, and whether mobile data is connected.
+- The position from GPS. On the phone it is moved onto the track centre line, and that point on the track is uploaded, not the raw GPS fix. The public files carry only the line and the kilometre along it, never coordinates.
+- The network type (2G to 5G), whether the phone has service, and whether mobile data is connected. 5G includes non-standalone 5G (NSA), where the phone uses 5G alongside a 4G anchor, so "time on 5G" counts both.
 - On Android, the signal strength and quality of the serving cell (RSRP, RSRQ, SINR and related values), its band, and the operator.
 - On iPhone, the network type and connection state only. iOS does not let apps read signal strength or the operator, so the rider picks the operator by hand.
 
@@ -35,7 +35,13 @@ Before anything is uploaded, the app keeps only the parts of the ride that lie o
 
 ## Checks on the server
 
-The server checks every ride again. It rejects points that are not on the track, rides older than 30 days, speeds no train reaches, and rides from outside the Israeli networks. A ride that fails a softer check is kept but not published.
+The server checks every ride again. It rejects a ride outright when:
+
+- a point lies more than 10 metres from the track,
+- the format or the start hour is wrong, or the ride is in the future or older than 30 days,
+- the ride does not start and end near stations.
+
+Two softer checks keep the ride on the server but leave it unpublished: speeds no train reaches (or a ride that hardly moves or stops for over 20 minutes), and a network that does not fit, meaning a country code other than 425, an unknown network group, or an operator that does not match the internet provider the upload came from. The 425 country code covers the Israeli and the Palestinian networks, which have their own groups on this site.
 
 ## From rides to the map
 
@@ -51,7 +57,12 @@ Anyone could try to upload made-up rides to lift or sink an operator. Several th
 
 ## Weekly releases
 
-New rides are released once a week, in a batch, one to two weeks after upload. A ride deleted before its batch is never published. Releasing in weekly batches makes it harder to tie a ride to a specific trip.
+New rides are released once a week, in batches. All rides received in one week (Monday to Sunday) form a batch, and it goes out in the first weekly release after the following week has ended: 7 to 14 days after upload. Two rules can hold a ride back longer, and early on most rides will wait:
+
+- A batch with fewer than 20 rides waits and joins the next release.
+- A ride on a station pair with fewer than 5 rides in its batch waits for the first release after the calendar month it was received in has ended.
+
+A ride deleted before its batch is never published. Releasing in weekly batches makes it harder to tie a ride to a specific trip.
 
 ## Known limits
 

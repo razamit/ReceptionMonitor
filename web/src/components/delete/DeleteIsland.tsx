@@ -13,6 +13,8 @@ function resultText(r: DeleteResult, s: Strings): string {
     case 'wrong_code': return s.del.wrongCode;
     case 'busy': return r.retryAfterS ? s.del.busyFor(Math.max(1, Math.ceil(r.retryAfterS / 60))) : s.del.busy;
     case 'upgrade': return s.del.upgrade;
+    case 'not_found': return s.del.notFound;
+    case 'rejected': return s.del.rejected;
     default: return s.del.failed;
   }
 }
@@ -46,7 +48,7 @@ export default function DeleteIsland({ lang, ingestBase }: { lang: Lang; ingestB
           </label>
           <label htmlFor="del-code" className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-muted-foreground">{s.del.code}</span>
-            <input id="del-code" name="ride_secret" type="password" value={vm.code} onChange={(e) => vm.setCode(e.target.value)}
+            <input id="del-code" name="ride_secret" type="text" value={vm.code} onChange={(e) => vm.setCode(e.target.value)}
               dir="ltr" autoComplete="off" spellCheck={false} aria-invalid={badCode || undefined}
               aria-describedby={badCode ? 'del-code-hint del-code-error' : 'del-code-hint'}
               className={`${inputClass} ${badCode ? 'border-foreground' : 'border-border'}`} />

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { cspDirectives, DEFAULT_BASEMAP, DEFAULT_INGEST_BASE, originOf } from '../../src/lib/site/csp.mjs';
@@ -28,12 +28,17 @@ describe('content security policy', () => {
     expect(d).toContain("object-src 'none'");
   });
 
-  it('defaults to the bundled fixtures, the local stack and OpenFreeMap', () => {
-    const connect = cspDirectives({}).find((x) => x.startsWith('connect-src'))!;
+  it('a PUBLIC_FAKE_DATA=1 build uses the bundled fixtures, the local stack and OpenFreeMap', () => {
+    const connect = cspDirectives({ PUBLIC_FAKE_DATA: '1' }).find((x) => x.startsWith('connect-src'))!;
     expect(connect).toContain(originOf(DEFAULT_INGEST_BASE));
     expect(connect).toContain('https://tiles.openfreemap.org');
     expect(DEFAULT_BASEMAP).toBe(STYLE_DEFAULT);
-    expect(ingestBase()).toBe(DEFAULT_INGEST_BASE);
+    vi.stubEnv('PUBLIC_FAKE_DATA', '1');
+    try {
+      expect(ingestBase()).toBe(DEFAULT_INGEST_BASE);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('ignores relative and malformed URLs', () => {

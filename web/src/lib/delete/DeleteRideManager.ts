@@ -3,6 +3,7 @@
 // (schema/v1/delete.schema.json). Nothing goes through Netlify; the code is never
 // stored, logged or put in a URL.
 import { isRideId } from '../data/ride.ts';
+import { resolveSiteEnv } from '../site/buildEnv.mjs';
 
 /** schema/v1/common.schema.json ride_secret: 32 bytes, base64url, no padding. */
 const SECRET = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/;
@@ -14,6 +15,8 @@ export type DeleteResult =
   | { kind: 'wrong_code' }
   | { kind: 'busy'; retryAfterS: number | null }
   | { kind: 'upgrade' }
+  | { kind: 'not_found' }
+  | { kind: 'rejected'; status: number }
   | { kind: 'failed'; status: number | null };
 
 export type PostFn = (url: string, init: { method: 'POST'; headers: Record<string, string>; body: BodyInit }) => Promise<{
@@ -56,6 +59,9 @@ export async function readResult(res: { status: number; json(): Promise<unknown>
     return { kind: 'busy', retryAfterS: s };
   }
   if (res.status === 426) return { kind: 'upgrade' };
+  if (res.status === 404) return { kind: 'not_found' };
+  // Other client errors (such as 422): the service answered, so the connection is fine.
+  if (res.status >= 400 && res.status < 500) return { kind: 'rejected', status: res.status };
   return { kind: 'failed', status: res.status };
 }
 
@@ -76,8 +82,8 @@ export class DeleteRideManager {
   }
 }
 
-/** PUBLIC_INGEST_BASE, or the local Supabase stack of a fixture build. */
+/** PUBLIC_INGEST_BASE. Only a PUBLIC_FAKE_DATA=1 build falls back to the local Supabase stack. */
 export function ingestBase(): string {
-  const env = (import.meta as { env?: Record<string, string | undefined> }).env;
-  return env?.PUBLIC_INGEST_BASE || 'http://127.0.0.1:54321/functions/v1';
+  const env = (import.meta.env ?? {}) as unknown as Record<string, string | undefined>;
+  return resolveSiteEnv(env).ingestBase;
 }

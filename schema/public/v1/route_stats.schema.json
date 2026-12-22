@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:receptionmonitor:public:v1:route_stats",
   "title": "route_stats.json: per route, period, network group, platform and trust",
-  "description": "Medians over rides of each ride's own median. connected_share is the share of samples with working data; nr_share the share on 5G.",
+  "description": "Medians over rides of each ride's own median. connected_share is the share of samples with working data; nr_share the share on 5G. Each <metric>_n counts the rides that measured that metric; the site shows a value only when its own count reaches 5, whatever the rides column says. <metric>_p50 is null when <metric>_n is 0.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -27,12 +27,19 @@
         "platform",
         "trust",
         "rides",
+        "rsrp_n",
         "rsrp_p50",
+        "latency_ms_n",
         "latency_ms_p50",
+        "down_kbps_n",
         "down_kbps_p50",
+        "up_kbps_n",
         "up_kbps_p50",
+        "connected_share_n",
         "connected_share_p50",
+        "nr_share_n",
         "nr_share_p50",
+        "dropouts_per_100km_n",
         "dropouts_per_100km_p50"
       ]
     },
@@ -40,8 +47,8 @@
       "type": "array",
       "items": {
         "type": "array",
-        "minItems": 13,
-        "maxItems": 13,
+        "minItems": 20,
+        "maxItems": 20,
         "prefixItems": [
           {
             "type": "string"
@@ -63,22 +70,50 @@
             "minimum": 1
           },
           {
-            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+            "type": "integer",
+            "minimum": 0
           },
           {
             "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
           },
           {
-            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+            "type": "integer",
+            "minimum": 0
           },
           {
             "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
           },
           {
-            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+            "type": "integer",
+            "minimum": 0
           },
           {
             "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"
+          },
+          {
+            "type": "integer",
+            "minimum": 0
           },
           {
             "$ref": "urn:receptionmonitor:public:v1:common#/$defs/nullable_number"

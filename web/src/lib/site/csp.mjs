@@ -2,8 +2,11 @@
 // page with hashes of its inline scripts and styles; netlify.toml adds the directives a
 // meta tag cannot carry (frame-ancestors). Plain JS so astro.config.mjs can import it.
 
+import { LOCAL_INGEST_BASE, resolveSiteEnv } from './buildEnv.mjs';
+
 export const DEFAULT_BASEMAP = 'https://tiles.openfreemap.org/styles/positron';
-export const DEFAULT_INGEST_BASE = 'http://127.0.0.1:54321/functions/v1';
+/** Only a PUBLIC_FAKE_DATA=1 build may fall back to the local stack. */
+export const DEFAULT_INGEST_BASE = LOCAL_INGEST_BASE;
 
 /** Origin of an absolute http(s) URL, or null for a relative or invalid one. */
 export function originOf(url) {
@@ -15,13 +18,10 @@ export function originOf(url) {
   }
 }
 
-/** Build-time settings from the environment, with the defaults of a fixture build. */
+/** Build-time settings from the environment. Throws when the data source is not set. */
 export function siteEnv(env) {
-  return {
-    dataBase: env.PUBLIC_DATA_BASE || '/data/v1/',
-    basemap: env.PUBLIC_BASEMAP_STYLE || DEFAULT_BASEMAP,
-    ingestBase: env.PUBLIC_INGEST_BASE || DEFAULT_INGEST_BASE,
-  };
+  const r = resolveSiteEnv(env);
+  return { dataBase: r.dataBase, basemap: env.PUBLIC_BASEMAP_STYLE || DEFAULT_BASEMAP, ingestBase: r.ingestBase };
 }
 
 /** The non-script, non-style directives. Every remote origin the site talks to is listed. */

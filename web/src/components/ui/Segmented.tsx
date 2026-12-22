@@ -14,6 +14,8 @@ export function Segmented<T extends string>({
             key={o.value}
             className={cn(
               'flex flex-1 cursor-pointer items-center justify-center rounded-md px-3 text-sm whitespace-nowrap transition-colors',
+              // The radio is sr-only, so the label carries the keyboard focus ring.
+              'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
               value === o.value ? 'bg-background font-medium text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
             )}
           >

@@ -22,6 +22,12 @@ for (const lang of ['he', 'en'] as const) {
     await page.locator('#op-trust').selectOption('all');
     await expect(page.getByTestId('operators-table')).toHaveCount(1);
     await expect(page.getByTestId('operators-table').locator('tbody tr').first()).toBeVisible();
+    // iPhones measure no signal: that column is hidden on its own count, latency still shows.
+    const first = page.getByTestId('operators-table').locator('tbody tr').first();
+    await expect(first.locator('td[data-metric="rsrp"]')).toHaveAttribute('data-not-enough', 'true');
+    await expect(first.locator('td[data-metric="latency_ms"]')).not.toHaveAttribute('data-not-enough', /.*/);
+    // The fixture files say "fake": true, so the table card carries the sample mark.
+    await expect(page.getByTestId('operators-table').locator('[data-sample-badge]')).toBeVisible();
     expect(errors).toEqual([]);
   });
 

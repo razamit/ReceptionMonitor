@@ -22,6 +22,9 @@ Rules from the plan that the format carries:
 - Samples carry `line_id`, `track_km` and `segment_id`, never coordinates; join them with
   the ODbL geometry.
 - Metrics: `rsrp` (dBm, Android only), `latency_ms`, `down_kbps`, `up_kbps`,
-  `connected_share` (0 to 1). The site shows a value only from 5 rides up.
+  `connected_share` (0 to 1). The site shows a value only from 5 rides up, counted per
+  metric: `segment_stats` and `route_stats` carry a `<metric>_n` column beside every
+  median (the rides that measured it), and the site gates each value on its own count,
+  not on `rides`. An iPhone ride counts in `rides` but never in `rsrp_n`.
 - `rat_class` `all` aggregates every sample of a ride on the segment; `4G`, `5G` and the
   others only the samples on that radio type.

@@ -3,6 +3,7 @@ import type { RideViewModel } from './useRideViewModel.ts';
 import type { Lang } from '../../lib/data/types.ts';
 import type { Strings } from '../../i18n/index.ts';
 import { localize } from '../../i18n/index.ts';
+import { SampleBadge } from '../ui/SampleNotice.tsx';
 
 export function RideList({ list, lang, s, onOpen }: { list: NonNullable<RideViewModel['list']>; lang: Lang; s: Strings; onOpen: (id: string) => void }) {
   const station = (id: string) => {
@@ -12,7 +13,10 @@ export function RideList({ list, lang, s, onOpen }: { list: NonNullable<RideView
   const rides = [...list.rides].sort((a, b) => b.period.localeCompare(a.period) || a.ride_id.localeCompare(b.ride_id));
   return (
     <section className="space-y-3" data-testid="ride-list">
-      <h2 className="text-lg font-semibold tracking-tight">{s.ride.recent}</h2>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-lg font-semibold tracking-tight">{s.ride.recent}</h2>
+        <SampleBadge fake={list.index.fake} s={s} />
+      </div>
       <div className="overflow-x-auto rounded-2xl border border-border">
         <table className="w-full min-w-[640px] text-sm">
           <thead>

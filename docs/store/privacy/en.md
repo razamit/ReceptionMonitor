@@ -77,12 +77,16 @@ We do not claim the data is anonymous. We treat it as personal data.
 
 We do not store IP addresses. To limit abuse we keep a keyed hash of the address (for IPv6, of its /64 prefix). The key changes daily and is deleted after 48 hours. Supabase and Cloudflare, which receive the uploads and run the tests, see your IP address. Supabase keeps gateway logs for about a day on our plan. Cloudflare's retention is not verified by us. Our own functions log no ride ID and no payload value. We keep the date an upload was received, not the time. <!-- REVIEW: provider log retention is unverified. -->
 
+When you visit the website, two more services see your IP address and what your browser asks for: Netlify, which hosts the site, and OpenFreeMap, which serves the base map (style, map tiles and map fonts) on the map page. The site sets no cookies and runs no analytics. We do not receive their logs. <!-- REVIEW: Netlify and OpenFreeMap log retention is unverified. -->
+
 ## Where data is stored
 
 Outside Israel.
 - Supabase: the database, in Frankfurt. Uploaded sample rows are deleted once the nightly job has staged the ride, about two days later. Incomplete rides older than 24 hours are deleted.
 - Cloudflare: the test endpoint and the public files, worldwide.
 - GitHub: the publication job and the repository. The runner location is not verified.
+- Netlify: hosting of the website. It sees the IP address of site visitors.
+- OpenFreeMap: the base map on the website's map page. It sees the IP address of visitors who open the map.
 
 <!-- REVIEW: cross-border transfer rules and any registration duty for a database of this kind. -->
 

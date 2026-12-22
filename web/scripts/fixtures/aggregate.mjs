@@ -45,13 +45,23 @@ export function segmentRows(rides, period, trust) {
   ]);
 }
 
+export const ROUTE_METRICS = [...METRICS, 'nr_share', 'dropouts_per_100km'];
+
 export const ROUTE_COLUMNS = [
   'route_id', 'period', 'network_group', 'platform', 'trust', 'rides',
-  'rsrp_p50', 'latency_ms_p50', 'down_kbps_p50', 'up_kbps_p50', 'connected_share_p50', 'nr_share_p50', 'dropouts_per_100km_p50',
+  ...ROUTE_METRICS.flatMap((m) => [`${m}_n`, `${m}_p50`]),
 ];
 
 const med = (xs, d) => (xs.length ? round(quantile([...xs].sort((a, b) => a - b), 0.5), d) : null);
 const rideMedian = (ride, m) => med(ride.segs.map((s) => s.metrics[m]).filter((v) => v !== undefined), DIGITS[m]);
+const nrShare = (ride) => (ride.segs.length ? ride.segs.filter((s) => s.rat === '5G').length / ride.segs.length : null);
+const dropoutRate = (ride) => (ride.km > 0 ? (100 * ride.dropouts) / ride.km : null);
+
+/** Count and median over the rides that measured a value: [n, p50]. */
+const countMedian = (values, digits) => {
+  const xs = values.filter((v) => v !== null);
+  return [xs.length, med(xs, digits)];
+};
 
 export function routeRows(rides, periods) {
   const rows = [];
@@ -64,12 +74,11 @@ export function routeRows(rides, periods) {
             const sel = rides.filter((r) => r.info.route.id === route_id && r.group === group && inPeriod(r, period)
               && inTrust(r, trust) && (platform === 'all' || r.platform === platform));
             if (sel.length === 0) continue;
-            const per = (m) => med(sel.map((r) => rideMedian(r, m)).filter((v) => v !== null), DIGITS[m]);
             rows.push([
               route_id, period, group, platform, trust, sel.length,
-              per('rsrp'), per('latency_ms'), per('down_kbps'), per('up_kbps'), per('connected_share'),
-              med(sel.map((r) => r.segs.filter((s) => s.rat === '5G').length / Math.max(1, r.segs.length)), 3),
-              med(sel.map((r) => (100 * r.dropouts) / Math.max(1, r.km)), 2),
+              ...METRICS.flatMap((m) => countMedian(sel.map((r) => rideMedian(r, m)), DIGITS[m])),
+              ...countMedian(sel.map(nrShare), 3),
+              ...countMedian(sel.map(dropoutRate), 2),
             ]);
           }
         }

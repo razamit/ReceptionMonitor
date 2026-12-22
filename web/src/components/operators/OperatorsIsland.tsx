@@ -2,18 +2,21 @@
 import { useOperatorsViewModel } from './useOperatorsViewModel.ts';
 import { OperatorsTable } from './OperatorsTable.tsx';
 import { Card, CardBody } from '../ui/Card.tsx';
+import { SampleNotice } from '../ui/SampleNotice.tsx';
 import { Select } from '../ui/Select.tsx';
 import { ErrorNote, Loading } from '../ui/Status.tsx';
 import { periodLabel } from '../map/MapControls.tsx';
 import { t } from '../../i18n/index.ts';
 import type { Lang, PlatformFilter, Trust } from '../../lib/data/types.ts';
 
-export default function OperatorsIsland({ lang, base }: { lang: Lang; base: string }) {
+export default function OperatorsIsland({ lang, base, pageBanner }: { lang: Lang; base: string; pageBanner: boolean }) {
   const s = t(lang);
   const vm = useOperatorsViewModel(base);
+  const fake = vm.index?.fake ?? false;
   const { choices, set } = vm;
   return (
     <div className="space-y-6" data-testid="operators-page" data-status={vm.status}>
+      <SampleNotice fake={fake} pageBanner={pageBanner} s={s} />
       <Card>
         <CardBody className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Select id="op-route" label={s.operators.route} value={choices.routeId} onChange={set.routeId}
@@ -31,7 +34,7 @@ export default function OperatorsIsland({ lang, base }: { lang: Lang; base: stri
       {vm.status === 'error' ? <ErrorNote text={s.common.error} /> : null}
       {vm.status === 'loading' ? <Loading text={s.common.loading} /> : null}
       <div className="space-y-6">
-        {vm.tables.map((table) => <OperatorsTable key={table.route.id} table={table} lang={lang} s={s} />)}
+        {vm.tables.map((table) => <OperatorsTable key={table.route.id} table={table} lang={lang} s={s} fake={fake} />)}
       </div>
     </div>
   );

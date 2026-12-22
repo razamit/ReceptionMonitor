@@ -12,7 +12,7 @@ export type MetricId = 'rsrp' | 'latency_ms' | 'down_kbps' | 'up_kbps' | 'connec
 
 export interface FileMeta {
   format_version: 1;
-  /** True for generated sample data. The site shows a banner when set. */
+  /** True for generated sample data. Every island that renders the file shows a sample notice. */
   fake: boolean;
   notice?: string;
 }
@@ -73,19 +73,30 @@ export interface RouteStatsFile extends ColumnTable {
   geom_version: string;
 }
 
+/** Metrics of route_stats. Each has a count of the rides that measured it and a median. */
+export type RouteMetricId = MetricId | 'nr_share' | 'dropouts_per_100km';
+
 export interface RouteStat {
   route_id: string;
   period: string;
   network_group: NetworkGroup;
   platform: PlatformFilter;
   trust: Trust;
+  /** All rides in the row. A value is gated on its own <metric>_n, never on this. */
   rides: number;
+  rsrp_n: number;
   rsrp_p50: number | null;
+  latency_ms_n: number;
   latency_ms_p50: number | null;
+  down_kbps_n: number;
   down_kbps_p50: number | null;
+  up_kbps_n: number;
   up_kbps_p50: number | null;
+  connected_share_n: number;
   connected_share_p50: number | null;
+  nr_share_n: number;
   nr_share_p50: number | null;
+  dropouts_per_100km_n: number;
   dropouts_per_100km_p50: number | null;
 }
 

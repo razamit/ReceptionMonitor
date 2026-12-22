@@ -1,5 +1,6 @@
 // Loads the public files. One instance per page; each file is fetched once.
 import { isRideId } from './ride.ts';
+import { resolveSiteEnv } from '../site/buildEnv.mjs';
 import type {
   FeatureCollection, Geometry, LineProps, PublicIndex, RideFile, RidesIndexFile, RouteDef, RouteStatsFile,
   SegmentProps, SegmentStatsFile, StationProps, TombstonesFile, Trust,
@@ -79,14 +80,15 @@ export class DataClient {
   }
 }
 
-/** Base URL of the public files: PUBLIC_DATA_BASE, or the bundled fake fixtures. */
+// Plain import.meta.env so Vite and Vitest substitute it.
+const viteEnv = (): Record<string, string | undefined> => (import.meta.env ?? {}) as unknown as Record<string, string | undefined>;
+
+/** Base URL of the public files: PUBLIC_DATA_BASE, or the fixtures when PUBLIC_FAKE_DATA=1. */
 export function dataBase(): string {
-  const env = (import.meta as { env?: Record<string, string | undefined> }).env;
-  return env?.PUBLIC_DATA_BASE || '/data/v1/';
+  return resolveSiteEnv(viteEnv()).dataBase;
 }
 
-/** True when the site runs on the bundled fixtures rather than released data. */
+/** True only when the build opted in to the bundled fake fixtures with PUBLIC_FAKE_DATA=1. */
 export function usingFixtures(): boolean {
-  const env = (import.meta as { env?: Record<string, string | undefined> }).env;
-  return !env?.PUBLIC_DATA_BASE;
+  return resolveSiteEnv(viteEnv()).fake;
 }
