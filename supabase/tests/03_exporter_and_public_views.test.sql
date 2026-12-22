@@ -122,7 +122,7 @@ $$, 'no api view reads lat, lon, cell IDs, event values, the secret hash, the to
 -- Control tables never feed a public view.
 select is_empty($$
   select distinct view, rel from view_reads
-  where rel in ('app.rate_limits', 'app.limiter_keys', 'app.ingest_counters',
+  where rel in ('app.rate_limits', 'app.ingest_counters',
                 'app.ride_stubs', 'app.ride_chunks')
 $$, 'no api view reads a control table');
 

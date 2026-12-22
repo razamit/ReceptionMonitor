@@ -13,7 +13,7 @@ create temp table fx on commit drop as
 select gen_random_uuid() as ride_id, gen_random_uuid() as del_id, current_date - 4000 as key_day,
        (select count(*) from app.rides) as rides_before,
        (select count(*) from app.samples) as samples_before,
-       (select count(*) from app.limiter_keys) as keys_before,
+       (select count(*) from app.rate_limits) as limits_before,
        (select count(*) from app.deletions) as deletions_before;
 
 insert into app.rides (ride_id, secret_hash, status, received_date, schema_version,
@@ -30,7 +30,8 @@ insert into app.samples (ride_id, seq, pos, idx, t_offset_s, lat, lon, loc_sourc
   in_service, data_state, transport, cell_id)
 select fx.ride_id, 0, 0, 0, 0, 32.79412, 35.00231, 'gps', 12, 'LTE',
   true, 'connected', 'cellular', 123456789 from fx;
-insert into app.limiter_keys (day, key) select fx.key_day, sha256('limiter key'::bytea) from fx;
+insert into app.rate_limits (scope, key_hash, window_start, count)
+select 'requests_hour', sha256('limiter key'::bytea), fx.key_day::timestamptz, 1 from fx;
 insert into app.deletions (ride_id, deleted_date) select fx.del_id, current_date from fx;
 
 -- try(sql) runs one statement as the current role and returns its SQLSTATE, or 'ok'.
@@ -156,16 +157,16 @@ select ok((select count(*) from app.rides) = (select rides_before + 1 from fx)
 select ok((select count(*) from app.samples) = (select samples_before + 1 from fx)
           and exists (select 1 from app.samples s join fx using (ride_id) where s.cell_id = 123456789),
           'the fixture sample survived every probe');
-select ok((select count(*) from app.limiter_keys) = (select keys_before + 1 from fx)
+select ok((select count(*) from app.rate_limits) = (select limits_before + 1 from fx)
           and (select count(*) from app.deletions) = (select deletions_before + 1 from fx),
-          'the limiter key and the tombstone survived every probe');
+          'the limiter row and the tombstone survived every probe');
 select is((select count(*) from app.lines where geom_version = '2026-12-20.1')::int, 16, 'the geometry survived every probe');
 
 -- Named cases, for readable failures on the tables that matter most.
 set local role anon;
 select throws_ok($$ select ride_id, secret_hash from app.rides $$, '42501', null, 'anon: select app.rides is refused');
 select throws_ok($$ select lat, lon, cell_id from app.samples $$, '42501', null, 'anon: select app.samples is refused');
-select throws_ok($$ select key from app.limiter_keys $$, '42501', null, 'anon: select app.limiter_keys is refused');
+select throws_ok($$ select key_hash from app.rate_limits $$, '42501', null, 'anon: select app.rate_limits is refused');
 select throws_ok($$ update app.config set value = '[]' where key = 'accepted_geom_versions' $$, '42501', null, 'anon: update app.config is refused');
 select throws_ok($$ delete from app.deletions $$, '42501', null, 'anon: delete app.deletions (tombstones) is refused');
 select throws_ok($$ select * from api.lines_public $$, '42501', null, 'anon: select api.lines_public is refused');

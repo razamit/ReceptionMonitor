@@ -26,7 +26,8 @@ create temp table rpc_allowlist (fn text) on commit drop;
 insert into rpc_allowlist values
   ('rpc.ingest_chunk(jsonb,bytea,boolean,integer)'),
   ('rpc.finish_ride(jsonb)'),
-  ('rpc.delete_ride(jsonb)');
+  ('rpc.delete_ride(jsonb)'),
+  ('rpc.gate_request(bytea,boolean)');
 
 -- 1-2 which schemas are ours, and who owns schemas
 select set_eq($$ select nspname from our_schemas $$, array['public', 'app', 'api', 'rpc'],
