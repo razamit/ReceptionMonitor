@@ -298,6 +298,17 @@ the changes of the W30 fix round (`docs/reports/W30.md`, "Fix round").
     per ride, at the first weekly run where it is due, by counting the undecided due
     rides of its own batch (received ISO week) on its pair. A held ride goes out after
     its batch month with the month as period; the decision is never recounted.
+
+W06 fix round (docs/reviews/W06-review.md, findings 2 and 6; docs/reports/W06.md, "Fix
+round"):
+
+- C3 leaves out every station whose zone holds a sample of the ride more than
+  `c1_max_track_distance_m` inside: F6 keeps no tick in the start or end station. A ride
+  that starts on a platform, or before the zone and then through it, fails C3.
+- Chunk 0 backs its declared count: the header's `sample_count` may be at most
+  `max_chunks` times the samples of chunk 0, or `max_samples_per_chunk`, whichever is
+  larger; else 422 `limits`. A phone that fills chunk 0 first or splits evenly always
+  meets it. One sample chunks can reserve at most 500 rows each.
 11. Client: serial queue (deletes first, then rides in queue order); a delete call is owed
     once a chunk was handed to the transport, acknowledged or not, and also when a ride
     is given up after that; the delete answer rules of section 4 (W12, W21); 404 on

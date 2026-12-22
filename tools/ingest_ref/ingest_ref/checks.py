@@ -6,7 +6,12 @@ Model definitions where the plan is silent (see INTERFACE.md):
 - C3: the first sample lies within `c3_max_overshoot_m` of a station zone (track distance
   to the nearer zone end, 0 inside), and the last sample within that distance of a zone
   of another station. from_station and to_station are the pair with the least summed
-  distance, then bundle order.
+  distance, then bundle order. A station whose zone holds a sample of the ride, more than
+  `c1_max_track_distance_m` inside, is no candidate: the phone's F6 keeps no tick in the
+  start or end station (W06 fix round, review finding 2).
+- Chunk 0 backs its declared count: the header's sample_count may be at most
+  `max_chunks` times the samples of chunk 0, or `max_samples_per_chunk`, whichever is
+  larger; else `limits` (W06 fix round, review finding 6).
 - C4 speed is the chord between consecutive samples over their offset difference. Progress
   is the shortest track path from the first to the last sample. A stop is a run of
   consecutive steps each slower than STOP_SPEED_MPS; its length runs from its first to its
@@ -69,6 +74,10 @@ def chunk_checks(body, header, stored_samples: int, now: int, cfg) -> str | None
         return "schema"
     if stored_samples + len(samples) > header["sample_count"]:
         return "limits"
+    pr = cfg["per_ride"]
+    if body["seq"] == 0 and header["sample_count"] > max(pr["max_samples_per_chunk"],
+                                                         pr["max_chunks"] * len(samples)):
+        return "limits"
     sc = cfg["server_checks"]
     if body["seq"] == 0:
         start, ok = clock.parse_started_hour(header["started_hour"])
@@ -119,9 +128,20 @@ def ride_samples(ride) -> list:
     return [s for seq in sorted(ride["chunks"]) for s in ride["chunks"][seq]["samples"]]
 
 
-def stations_pair(g, samples, limit_m):
+def in_zone(g, positions, station_id, tol_m) -> bool:
+    """Any position (line, m) more than tol_m inside a zone of the station."""
+    st = next(s for s in g.stations if s.id == station_id)
+    return any(line == on["line"] and on["zone_m"][0] + tol_m <= m <= on["zone_m"][1] - tol_m
+               for line, m in positions for on in st.on)
+
+
+def stations_pair(g, samples, limit_m, tol_m=None):
     first = near_stations(g, samples[0], limit_m)
     last = near_stations(g, samples[-1], limit_m)
+    if tol_m is not None:
+        pos = [g.nearest(s["lat"], s["lon"])[1:] for s in samples]
+        first = {k: v for k, v in first.items() if not in_zone(g, pos, k, tol_m)}
+        last = {k: v for k, v in last.items() if not in_zone(g, pos, k, tol_m)}
     pairs = [(d1 + d2, i1, i2, s1, s2) for s1, (d1, i1) in first.items()
              for s2, (d2, i2) in last.items() if s1 != s2]
     if not pairs:
@@ -138,7 +158,8 @@ def finish_hard_checks(ride, cfg):
     if any(b <= a for a, b in zip(offs, offs[1:])) or offs[-1] != header["duration_s"]:
         return "C2", None
     g = bundle(header["geom_version"])
-    pair = stations_pair(g, samples, cfg["server_checks"]["c3_max_overshoot_m"])
+    sc = cfg["server_checks"]
+    pair = stations_pair(g, samples, sc["c3_max_overshoot_m"], sc["c1_max_track_distance_m"])
     if pair is None:
         return "C3", None
     return None, pair
