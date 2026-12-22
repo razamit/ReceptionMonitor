@@ -1,0 +1,42 @@
+diff --git a/ios/ReceptionCore/Sources/ReceptionUpload/Queue/UploadQueue.swift b/ios/ReceptionCore/Sources/ReceptionUpload/Queue/UploadQueue.swift
+index f2f3544..64491ff 100644
+--- a/ios/ReceptionCore/Sources/ReceptionUpload/Queue/UploadQueue.swift
++++ b/ios/ReceptionCore/Sources/ReceptionUpload/Queue/UploadQueue.swift
+@@ -48,10 +48,22 @@ public actor UploadQueue {
+         self.store = store
+         self.transport = transport
+         self.params = params
+-        let loaded = try store.loadState()
++        var loaded = try store.loadState()
++        let started = QueueClock(source: source, state: loaded)
++        // A delete that could not be saved removed the ride's bodies instead (`markDeleted`).
++        // The file still lists the ride as waiting: the rider's delete is finished now.
++        let now = started.now()
++        for i in loaded.entries.indices where !loaded.entries[i].status.isFinal
++            && (try? store.body(rideId: loaded.entries[i].rideId, call: .finish, seq: nil)) == nil {
++            loaded.entries[i].status = .deleted
++            loaded.entries[i].reason = "user"
++            loaded.entries[i].waitingUpdate = false
++            if loaded.entries[i].attempted && !loaded.entries[i].deletePending { loaded.oweDelete(i, now: now) }
++        }
++        loaded.clockOffset = started.offset
++        try? store.saveState(loaded)
+         state = loaded
+-        clock = QueueClock(source: source, state: loaded)
+-        state.clockOffset = clock.offset
++        clock = started
+         try store.removeOrphans(keeping: Set(loaded.entries.map(\.rideId)))
+         for e in loaded.entries where e.status.isFinal {
+             try? store.removeBodies(rideId: e.rideId, keepDelete: e.needsDeleteBody)
+@@ -160,6 +172,11 @@ public actor UploadQueue {
+             }
+         }
+         for id in ids { await transport.cancel(rideId: id) }
++        if case .failure = saved {
++            // Removing needs no free space. Without its chunk and finish bodies the ride can
++            // never be sent, and the next start reads their absence as the rider's delete.
++            for id in ids { try? store.removeBodies(rideId: id, keepDelete: true) }
++        }
+         try saved.get()
+         for id in ids { dropUnneededBodies(id) }
+     }

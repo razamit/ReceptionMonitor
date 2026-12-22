@@ -515,3 +515,192 @@ Both, against the hosted function before the switch is offered:
 - No 401, 403 or 408 from the gateway on a plain request (N3).
 - App version too old: 426 on upload holds the ride, an update releases it (iOS:
   should-fix 1).
+
+## Re-check of the iOS fix round
+
+Reviewer: Fable 5.2, high effort, 2026-12-22. Did not write the fix. Scope: the fix diff
+`8245221..4277a7f` (`ios`, `docs/reports/W21.md`; nothing changed in `schema` or
+`.github`). Runs in a copy of `4277a7f` (`/tmp/rm-recheck-ios/repo`, removed at the
+end). "ran" and "read" as above.
+
+Status: **S1 done (findings, the two changed tests, the failed delete). S2 (mutation
+run) only started: the switched build and the list of 76 mutants are ready, 2 mutants
+ran, see the end of this section.**
+
+Baseline (ran): `swift test --package-path ios/ReceptionCore` at `4277a7f`: 222 tests
+pass (75 + 69 + 34 + 29 + 15). Kill sweep 100 points and full disk sweep 30 points, 0
+bad.
+
+### Result
+
+No blocker left and no new blocker. Three new should-fix: R1, a hole the fix opened in
+decision 28, and R2, the failed delete, are both closed by one patch of 20 lines (ran);
+R7 is a missing test for the gate.
+
+### Findings of the review, one by one
+
+| Finding | Fixed? | How checked |
+|---|---|---|
+| B1 switch, consent, recording, only later recordings | Yes | read; ran `UploadCycleTests` and the new `RecheckGateAndDeleteTests` (below) |
+| B1 gate before every request | Yes | ran: the gate closing after request n of 6, for every n, lets exactly n upload requests out, the owed delete always, no backoff, and the rest goes once later (`aGateThatClosesAfterAnyRequestLetsNoFurtherOneOut`). Consent ending or a recording starting between chunk 0 and chunk 1 stops the ride there (`consentOrARecordingBetweenTwoChunksStopsTheRide`). Switching off while a chunk is out cancels it (`switchingOffWhileAChunkIsOutCancelsIt`) |
+| B1 placeholder address | Yes | read: `RM_INGEST_ENDPOINT: ""`, `UploadCycle.open` returns nil and makes no transport (test exists). `consent: { false }` in `AppCoordinator`, so this build sends nothing |
+| B2 failed delete shown as done | Yes | ran: the reviewer's test and sweep pass; with a request about to start and a failing save the delete throws, the ride shows as it was, the request in flight is cancelled and nothing leaves in that process (`aDeleteThatCannotBeSavedStillStopsARequestAboutToStart`). What happens after a restart is R1 below |
+| 1 (426 hold) | Yes | read; test exists |
+| 5 (withdrawal, decision 28) | Yes in the core, with the hole R1 | ran: a withdrawal while chunk 0 of ride A is out and ride B waits cancels both, drops both, owes a delete for A only, refuses a ride that was being filtered, and agreeing again sends neither (`aWithdrawalDuringARunDropsBothRidesAndSendsOnlyTheDelete`). W22 still has to call it |
+| 6 (recording delete) | Yes | read; test exists |
+| 7 (headers, redirects) | Yes for the plain transport (tests on a socket). Background session: by reading only, a phone test |
+| 8 (refresh task) | By reading only: Apple-only code, never built |
+| 9, 10 | Yes | ran (reviewer's tests) |
+| 12 (chunk after delete) | Yes | ran: the stop list refuses a request that comes in after `cancel`; the real URLSession test is unchanged and passes. `BackgroundUploadTransport` uses the same list by reading, not compiled here |
+| 13 (Retry-After) | Yes | ran (reviewer's tests) |
+| N6 (clipboard) | By reading only |
+
+### New findings
+
+**R1 (should-fix, ran). A withdrawal on a full disk is forgotten by a restart, and the
+rides go out after the rider agrees again.** `UploadSettings.switchOff(withdrawing:)`
+removes the settings file when it cannot be saved (`UploadSettings.swift`, `catch { try
+store.clear() }`). That keeps the switch off, but it also drops `withdrawalPending`,
+which then lives in memory only. `queue.withdrawConsent()` fails on the same full disk,
+so the rides stay `queued` or `uploading` in the file. Same process, room again: the
+next run finishes the withdrawal (ran, `aWithdrawalOnAFullDiskIsFinishedByTheNextRunOfTheSameProcess`).
+App ended before that: after the restart nothing knows about the withdrawal, and once
+the rider agrees again and switches uploads on, the phone sends `chunk 1, finish, chunk
+0, finish` of the two rides from before the withdrawal and shows both as uploaded (ran,
+`aWithdrawalOnAFullDiskSurvivesARestart`, fails on `4277a7f`). Decision 28 says this
+must not happen. It needs a full disk at the withdrawal, an end of the app, and a new
+consent, so it is rare, and `withdrawConsent()` did throw, so W22 can tell the rider.
+The patch under "The failed delete" closes it.
+
+**R2 (should-fix, ran): the failed delete, see "The failed delete" below.**
+
+**R3 (note, ran). The gate answer and the stop are two steps.** The queue asks the
+gate, then hands the request over; the transport takes its stop list ticket only when
+the request arrives (`HTTPUploadTransport.send`, `BackgroundUploadTransport.send`). A
+switch-off or a recording start whose `stopUploads` lands between the two finds nothing
+to cancel, and that one chunk starts after it (`noRequestStartsAfterStopUploadsReturned`,
+fails on `4277a7f`: one chunk left, the next gate question stopped the ride). One
+request at most, of a ride the rider had agreed to send; the report already lists the
+twin "the request in flight when a recording starts can still leave". For a delete or a
+withdrawal the window is closed, since the ride goes on the stop list for good. To
+close it for the switch too, the queue would take the ticket before it asks the gate
+and pass it to `send`.
+
+**R7 (should-fix, ran): no committed test holds "the gate before every request", see
+the mutation run at the end.**
+
+**R4 (note, read).** `RidesViewModel.delete` shows "This could not be deleted. Free
+some space on the phone and try again." for every error, also for
+`RideStoreError.stillRecording`.
+
+**R5 (note, read).** While the gate is closed a ride past its age limit is not given up
+(`pass` asks the gate before `expire`), so its delete call waits until the gate opens
+again. Android does the same (mutant 56 above). The server drops unfinished rides by
+itself.
+
+**R6 (note, read).** A rider delete of a ride whose own delete call is in flight
+cancels that call (`cancel(rideId:)` cancels every task of the ride). It is sent again
+after the first backoff step. As before the fix.
+
+### The two changed tests
+
+Compared with the reviewer's file at `8245221` by diff: these two tests and nothing
+else changed (two comment lines apart).
+
+- `aKillRightAfterAConfirmedDeleteDoesNotLeaveADeleteOwedForGood`: the reason holds.
+  The old line `log[n - 2] == "send delete"` described the order of the bug (answer,
+  removal, save). The fix the review asked for puts the save in between. The test now
+  states the new order and kills at five points around it, the old point among them;
+  all five end clean (ran). The full kill sweep covers the same points anyway.
+- `noChunkLeavesAfterADeleteThatCameBeforeTheRequestStarted`: the reason holds. The
+  review itself puts the fix in the transports (should-fix 12, "the transports refuse
+  chunk and finish of a ride once `cancel` was called"), so a fake transport that
+  starts whatever it was handed cannot pass with any queue. The fake now asks the same
+  `UploadStopList`. What the test still proves: the queue calls `cancel` before the
+  request starts, and the list refuses it. What it no longer proves by itself: that a
+  real transport uses the list. That is `theHTTPTransportSendsNoChunkOfARideAfterItsCancel`
+  (unchanged, passes) for the plain transport, and nothing for the background one. No
+  real failure was tested away.
+
+### The failed delete
+
+Today (ran, the reviewer's B2 test): the delete throws, My rides shows the ride as it
+was and says "Not deleted", the transport blocks the ride for the rest of the process,
+and after a restart the phone sends `chunk 0, chunk 1, finish` and shows `uploaded`
+unless the rider deleted again. That is honest, and enough to close B2. It still sends
+a ride the rider asked to delete, when the rider does not press Delete a second time.
+
+There is a few-line way to keep the wish, tried in the copy
+(`/tmp/rm-recheck-ios/tests/keep-the-wish-experiment.diff`, 20 added lines in
+`UploadQueue.swift`):
+
+1. In `markDeleted`, when the save failed: remove the ride's chunk and finish bodies
+   (`store.removeBodies(rideId:keepDelete: true)`). Removing needs no free space, the
+   same idea as `UploadSettingsStore.clear`. Without its bodies the ride can never be
+   sent, in this process or after a restart.
+2. In `init`: an entry that is not final and has no finish body is read as that
+   delete: status `deleted`, reason `user`, a delete call owed when a chunk was ever
+   handed over. No other path leaves a waiting ride without a finish body (enqueue
+   writes the bodies before the state, and bodies are only removed after a final state
+   was saved).
+
+Ran with the patch: `RecheckKeepTheWishTests` (a partly sent and a never sent ride:
+after the restart the ride shows `deleted`, the phone sends only the delete call, or
+nothing), the reviewer's B2 test now prints "after a restart the phone sent [delete]
+and shows deleted", the kill sweep (106 points) and the full disk sweep (33 points) end
+with 0 bad, and all other tests of `ReceptionUploadTests` pass. The same patch closes
+R1, since the withdrawal goes through `markDeleted`: after the restart both rides show
+`deleted` and agreeing again sends only the one owed delete call.
+
+With the patch the alert text should change: the ride will not be uploaded, and
+pressing Delete again (or the next start) finishes it. An uploaded ride whose delete
+could not be saved has no bodies to remove; it stays "Uploaded" with its Delete button,
+which is right.
+
+### New tests
+
+In `/tmp/rm-recheck-ios/tests/`, to copy into
+`ios/ReceptionCore/Tests/ReceptionUploadTests/`:
+
+- `RecheckGateAndDeleteTests.swift`: 8 tests. 6 pass on `4277a7f`. Two state a wish and
+  fail on `4277a7f`: `aWithdrawalOnAFullDiskSurvivesARestart` (R1, passes with the
+  patch) and `noRequestStartsAfterStopUploadsReturned` (R3, a note; drop it if R3 is
+  left as it is).
+- `RecheckKeepTheWishTests.swift`: 2 cases, fail on `4277a7f`, pass with the patch.
+- `keep-the-wish-experiment.diff`: the patch, against `4277a7f`.
+
+### Not checked
+
+- Anything Apple-only: `BackgroundUploadTransport` (its use of the stop list, the
+  tasks of an earlier launch, `EventsDone`), the refresh task, the views, the
+  pasteboard. Never compiled here.
+- A kill between the saved delete and `transport.cancel` while a background session
+  task of that ride from before is still held by the system: after the restart nothing
+  cancels that task unless the gate is closed. Needs a phone.
+- A launch before the first unlock, when the queue file cannot be read: `UploadCycle.open`
+  throws, the coordinator keeps `cycle == nil` for the whole process.
+- The end to end test against a local stack (not run in the fix round either).
+
+### Mutation run (S2): started, 3 of 77 runs done
+
+The context guard stopped this run after S1. Ready in `/tmp/rm-recheck-ios/mut/`:
+`mutate_ios.py` (puts the `RM_MUTANT` switch around 76 rules in a copy of `4277a7f`),
+`ios-mutants-recheck.diff` (the same as a diff), `ids.txt`, `imut.sh` (one `swift test
+--skip-build` per mutant). The handoff names the steps and which old mutants were left
+out and why.
+
+Ran so far: the switched build compiles, and with no mutant active the committed suite
+passes (75 tests). The two mutants for "the gate is asked before every request" both
+**survive the committed suite** (75 tests pass with each):
+
+| Mutant | Rule changed | Committed suite | New tests |
+|---|---|---|---|
+| 119 | `UploadQueue.upload` does not ask the gate before each chunk and finish (the question per ride in `pass` stays) | survives | killed by `aGateThatClosesAfterAnyRequestLetsNoFurtherOneOut` and `consentOrARecordingBetweenTwoChunksStopsTheRide` |
+| 143 | `UploadCycle.runOnce` asks the gate once and gives the queue that answer for the whole run | survives | killed by `consentOrARecordingBetweenTwoChunksStopsTheRide` and `switchingOffWhileAChunkIsOutCancelsIt` |
+
+Missing test, not equal in effect: with either mutant a ride whose first chunk left
+goes on to its end after consent ended, the switch went off or a recording started.
+The committed tests close the gate only between runs or while a held request is
+cancelled. **R7 (should-fix): take `RecheckGateAndDeleteTests` over, so the rule B1
+asks for is held by a test.** The other 74 mutants were not run.
+
