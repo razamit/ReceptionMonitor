@@ -4,7 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 // The worker is a self-contained module file; Vite copies it and gives its URL.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { Map as MlMap, GeoJSONSource, MapLayerMouseEvent } from 'maplibre-gl';
-import { BLANK_STYLE, basemapUrl, localizeStyle } from '../../lib/map/style.ts';
+import { BLANK_STYLE, basemapUrl, prepareStyle } from '../../lib/map/style.ts';
 import { dataColors, token } from '../tokens.ts';
 import type { MapSegmentProps } from '../../lib/map/features.ts';
 import type { FeatureCollection, Lang } from '../../lib/data/types.ts';
@@ -26,7 +26,7 @@ async function loadStyle(lang: Lang): Promise<Record<string, unknown>> {
   try {
     const res = await fetch(basemapUrl());
     if (!res.ok) throw new Error(String(res.status));
-    return localizeStyle(await res.json(), lang);
+    return prepareStyle(await res.json(), lang);
   } catch (e) {
     console.warn('base map style not loaded, using a blank map', e);
     return BLANK_STYLE;
