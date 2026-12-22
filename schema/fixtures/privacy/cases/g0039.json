@@ -474,7 +474,7 @@
 [2435632,32.31664054801291,34.89209601339787,14.7,2435441,0.47,false],
 [2440305,32.316660457102174,34.891959191764506,16.2,2439312,0.06,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":296,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":0,"last_tick":284,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":1335,"from_station":"binyamina","lateral_p50_m":20.6,"lateral_p90_m":60.9,"sample_count":266,"started_hour":"2026-11-03T04:00:00+02:00","to_station":"netanya","samples":[
 [16,0,32.50978,34.9506,"gps","coast",71225.33,6.2,18.9],
 [17,5,32.50896,34.95075,"gps","coast",71317.21,12.8,17.92],

@@ -1,5 +1,5 @@
 {
-"case":{"case_id":"g0005","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:home_60m","post:platform_stay","fault:outliers","fault:tick_gaps"],"rules_hit":["F1+","F10-","F11+","F2+","F2-","F3+","F4+","F4-slow","F5+","F6+","F7-moving","F8-interp","F9-"],"seed":5000},
+"case":{"case_id":"g0005","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:home_60m","post:platform_stay","fault:outliers","fault:tick_gaps"],"rules_hit":["F1+","F11+","F2+","F2-","F3+","F4+","F4-slow","F5+","F6-","F7-moving","F9-"],"seed":5000},
 "recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1778104100155,"ticks":[
 [151,32.10248285543645,34.82902700593304,6.0,-872,0.0,false],
 [5637,32.10259388457714,34.834506030932346,8.9,4277,0.0,false],
@@ -321,6 +321,6 @@
 [1620220,32.10626996726612,34.80679456579206,17.2,1620168,0.4,false],
 [1625186,32.10630038600368,34.806748664079464,10.2,1623815,0.0,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":318,"outcome":"too_short"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":189,"last_tick":210,"outcome":"one_station"}],"status":"ok","rides":[
 
 ]}}

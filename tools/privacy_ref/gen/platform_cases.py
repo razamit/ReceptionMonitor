@@ -11,6 +11,9 @@ with a ride it also writes the NI-1, NI-2 and NI-3 replacements of that case as
 The platforms run only their own filter on these files: they compare with `expected`,
 check the invariants on their own output, and check that their output on a variant
 equals their output on the original (rides only for NI-1, the whole result otherwise).
+Before writing a case the model's own output must pass the invariants, the generator's
+ground truth (no sample from a walk, home or indoors tick) and NI-4, so a wrong expected
+output stops the run instead of reaching the platforms.
 CI runs it with 500 cases per run and 10,000 nightly."""
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ import sys
 from privacy_ref.geo import Bundle
 from privacy_ref.model import filter_recording
 from privacy_ref.paths import bundle_path, latest_geom_version, load_params
-from privacy_ref.properties import check_invariants, ni1, ni2, ni3
+from privacy_ref.properties import check_invariants, ground_truth, ni1, ni2, ni3, ni4
 
 from .codec import encode_case
 from .make_fixtures import CORRUPTIONS, corrupt, dumps, shifted
@@ -35,15 +38,17 @@ def draw(world, bundle, params, loose, strict, i, seed_base):
     """One trace clear of the threshold margins, as make_fixtures draws them."""
     for attempt in range(10):
         seed = seed_base + 1000 * i + attempt
-        rec, parts = build_trace(world, seed, long=(i % 100 == 7))
+        truth = {}
+        rec, parts = build_trace(world, seed, long=(i % 100 == 7), truth=truth, special=(i % 20 == 3))
         if i % 25 == 11:
             kind = CORRUPTIONS[(i // 25) % len(CORRUPTIONS)]
             corrupt(rec, random.Random(seed), kind)
             parts.append(f"corrupt:{kind}")
-        res = filter_recording(rec, bundle, params)
+        debug = []
+        res = filter_recording(rec, bundle, params, None, debug)
         base = dumps(res)
         if dumps(filter_recording(rec, bundle, loose)) == base and dumps(filter_recording(rec, bundle, strict)) == base:
-            return seed, rec, parts, res
+            return seed, rec, parts, res, truth, debug
     return None
 
 
@@ -67,10 +72,14 @@ def main(argv=None):
         if drawn is None:
             skipped += 1
             continue
-        seed, rec, parts, res = drawn
-        bad = check_invariants(rec, bundle, params, res)
+        seed, rec, parts, res, truth, debug = drawn
+        # the generator's ground truth and NI-4 run on every case, as in make_fixtures:
+        # W04 re-check R2 found a published off-train stretch that only NI-4 showed here
+        bad = check_invariants(rec, bundle, params, res) + ground_truth(res, truth)
+        if res["rides"]:
+            bad += ni4(rec, bundle, params, res, debug)
         if bad:
-            raise SystemExit(f"case {i} seed {seed}: model invariants {bad}")
+            raise SystemExit(f"case {i} seed {seed}: model invariants, ground truth or NI-4 {bad[:5]}")
         cid = f"p{i:05d}"
         case = {"case_id": cid, "kind": "generated", "seed": seed, "parts": parts, "geometry": geom,
                 "recording": rec, "expected": res}

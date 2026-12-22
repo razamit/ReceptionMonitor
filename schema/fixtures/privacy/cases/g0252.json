@@ -420,7 +420,7 @@
 [2080185,31.788658933982333,35.20308924519224,13.0,2078919,20.27,false],
 [2085383,31.788502922359797,35.20411915227352,13.4,2084720,19.61,false]
 ]},
-"expected":{"legs":[{"f7_end":{"mode":"profile","station":"jerusalem-navon"},"first_tick":0,"last_tick":338,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"f7_end":{"mode":"profile","station":"jerusalem-navon"},"first_tick":63,"last_tick":338,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":1404,"from_station":"ben-gurion-airport","lateral_p50_m":17.4,"lateral_p90_m":21.5,"sample_count":282,"started_hour":"2026-08-20T00:00:00+03:00","to_station":"jerusalem-navon","samples":[
 [68,0,31.99757,34.87581,"gps","a1",11536.0,8.3,26.27],
 [69,5,31.99699,34.87714,"gps","a1",11677.0,14.4,29.39],

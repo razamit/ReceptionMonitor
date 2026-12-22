@@ -1,5 +1,5 @@
 {
-"case":{"case_id":"g0282","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:road_beside","return_trip","post:bus_above_tunnel","fault:tick_gaps"],"rules_hit":["F1+","F10+","F11+","F2+","F2-","F2-band","F2-tunnel","F3+","F4+","F4-slow","F5+","F5-reversal","F6+","F7-moving","F8-drop","F9+"],"seed":282000},
+"case":{"case_id":"g0282","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:road_beside","return_trip","post:bus_above_tunnel","fault:tick_gaps"],"rules_hit":["F1+","F10+","F11+","F2+","F2-","F2-band","F2-tunnel","F3+","F4+","F4-slow","F5+","F5-reversal","F6+","F7-moving","F9+"],"seed":282000},
 "recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1794309311177,"ticks":[
 [657,32.45266424891763,34.944571699765845,5.2,-295,22.56,false],
 [5416,32.45173945232586,34.94508214221539,14.7,3940,23.4,false],
@@ -359,7 +359,7 @@
 [1900136,32.61598939293547,35.3022693209915,12.9,1898939,11.1,false],
 [1905695,32.61551046645978,35.30253350995681,11.7,1905221,11.42,false]
 ]},
-"expected":{"legs":[{"first_tick":14,"last_tick":209,"outcome":"kept"},{"first_tick":210,"last_tick":352,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":30,"last_tick":150,"outcome":"kept"},{"first_tick":224,"last_tick":350,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":615,"from_station":"hadera-east","lateral_p50_m":12.9,"lateral_p90_m":26.1,"sample_count":109,"started_hour":"2026-11-10T13:00:00+02:00","to_station":"shomron-tayibe","samples":[
 [35,0,32.43977,34.95346,"gps","east",3192.0,11.1,23.98],
 [36,4,32.43874,34.95408,"gps","east",3321.0,10.4,27.21],

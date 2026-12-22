@@ -484,7 +484,7 @@
 [2400000,32.00040309960468,34.87047807998729,8.0,2400000,0.0,false],
 [2405000,32.00040309960468,34.87047807998729,8.0,2405000,0.0,false]
 ]},
-"expected":{"legs":[{"f7_start":{"mode":"profile","station":"jerusalem-navon"},"first_tick":275,"last_tick":481,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"f7_start":{"mode":"profile","station":"jerusalem-navon"},"first_tick":275,"last_tick":467,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":975,"from_station":"jerusalem-navon","lateral_p50_m":6.0,"lateral_p90_m":6.0,"sample_count":196,"started_hour":"2026-12-22T08:00:00+02:00","to_station":"ben-gurion-airport","samples":[
 [266,0,31.78974,35.1987,"extrapolated","a1",53461.52,null,null],
 [267,5,31.79042,35.19785,"extrapolated","a1",53350.7,null,null],

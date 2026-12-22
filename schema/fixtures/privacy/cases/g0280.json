@@ -1162,7 +1162,7 @@
 [5830273],
 [5835225]
 ]},
-"expected":{"legs":[{"f7_start":{"mode":"profile","station":"jerusalem-navon"},"first_tick":420,"last_tick":781,"outcome":"kept"},{"first_tick":782,"last_tick":1146,"outcome":"one_station"}],"status":"ok","rides":[
+"expected":{"legs":[{"f7_start":{"mode":"profile","station":"jerusalem-navon"},"first_tick":420,"last_tick":763,"outcome":"kept"},{"first_tick":798,"last_tick":1146,"outcome":"one_station"}],"status":"ok","rides":[
 {"duration_s":1790,"from_station":"jerusalem-navon","lateral_p50_m":6.1,"lateral_p90_m":16.7,"sample_count":351,"started_hour":"2026-11-10T03:00:00+02:00","to_station":"ben-gurion-airport","samples":[
 [407,0,31.78991,35.19849,"extrapolated","a1",53433.34,null,null],
 [408,4,31.79057,35.19766,"extrapolated","a1",53326.57,null,null],

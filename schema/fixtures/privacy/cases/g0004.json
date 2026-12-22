@@ -208,6 +208,6 @@
 [1020337,31.92519878134228,34.81547195296741,14.1,1020199,25.66,false],
 [1025381,31.92636618767017,34.81553935048498,5.8,1025248,26.82,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":33,"outcome":"no_progress"},{"first_tick":37,"last_tick":158,"outcome":"one_station"},{"first_tick":161,"last_tick":205,"outcome":"one_station"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":0,"last_tick":33,"outcome":"no_progress"},{"first_tick":120,"last_tick":151,"outcome":"one_station"},{"first_tick":162,"last_tick":205,"outcome":"one_station"}],"status":"ok","rides":[
 
 ]}}

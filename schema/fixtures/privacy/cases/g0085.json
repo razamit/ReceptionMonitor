@@ -220,6 +220,6 @@
 [1080229,31.967111578596324,34.87879863991793,9.4,1080091,0.37,false],
 [1085667,31.96711056880205,34.87879722555076,4.3,1085165,0.57,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":217,"outcome":"too_short"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":84,"last_tick":115,"outcome":"too_short"}],"status":"ok","rides":[
 
 ]}}

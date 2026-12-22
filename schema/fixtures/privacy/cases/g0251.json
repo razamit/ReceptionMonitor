@@ -485,6 +485,6 @@
 [2405427,31.810608199729888,35.16334770412455,6.5,2404615,12.91,false],
 [2410639,31.81059521540961,35.16406138699646,15.6,2409809,12.9,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":119,"outcome":"too_short"},{"f7_end":{"mode":"profile","station":"jerusalem-navon"},"first_tick":123,"last_tick":284,"outcome":"one_station"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":11,"last_tick":119,"outcome":"too_short"},{"f7_end":{"mode":"profile","station":"jerusalem-navon"},"first_tick":123,"last_tick":284,"outcome":"one_station"}],"status":"ok","rides":[
 
 ]}}

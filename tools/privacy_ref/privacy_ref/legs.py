@@ -1,4 +1,5 @@
-"""F4 moving groups and F5 legs (SPEC.md section 3), plus station zone lookups."""
+"""F4 moving groups and F5 legs and train stretches (SPEC.md section 3), plus station
+zone lookups."""
 
 from __future__ import annotations
 
@@ -52,6 +53,11 @@ class Leg:
     moving: list = field(default_factory=list)  # moving fix ticks in the range
     ext_end: dict | None = None
     ext_start: dict | None = None
+    # the F5 split range the leg was cut from (F5 step 3); F7's outward chain stays in it
+    split_first: int = 0
+    split_last: int = 0
+    outer_first: bool = True  # first train stretch of its split range (F7 departure)
+    outer_last: bool = True  # last train stretch of its split range (F7 arrival)
 
 
 def moving_groups(run, infos, p, hits):
@@ -124,18 +130,71 @@ def split_legs(run, groups, infos, bundle, p, hits):
     ends = splits + [run.fixes[-1]]
     legs = []
     for first, last in zip(bounds, ends):
-        leg = Leg(run, first, last)
-        leg.fixes = [k for k in run.fixes if first <= k <= last]
-        leg.groups = [g for g in groups if any(first <= k <= last for k in g.fixes)]
-        moving = sorted({k for g in groups for k in g.fixes if first <= k <= last})
-        leg.moving = moving
-        if not moving or abs(run.P[moving[-1]] - run.P[moving[0]]) < p["f5_min_progress_m"]:
-            leg.outcome = "no_progress"
-            hits.add("F5-")
-        elif max(infos[k].speed for k in moving) < p["f5_min_peak_speed_mps"]:
-            leg.outcome = "no_peak"
-            hits.add("F5-")
-        else:
-            hits.add("F5+")
-        legs.append(leg)
+        for leg in train_stretches(run, groups, infos, bundle, p, first, last, hits):
+            _check_progress(leg, run, infos, p, hits)
+            legs.append(leg)
     return legs
+
+
+def train_stretches(run, groups, infos, bundle, p, first, last, hits):
+    """F5 step 3: cut the split range [first, last] into train stretches. Each stretch
+    runs from a moving fix to a moving fix; two consecutive moving fixes of different
+    groups stay in one stretch only when every step between consecutive on fixes from
+    one to the other is a train step. A split range without moving fixes stays whole."""
+    moving = sorted({k for g in groups for k in g.fixes if first <= k <= last})
+    fixes = [k for k in run.fixes if first <= k <= last]
+    if not moving:
+        return [_leg(run, groups, first, last, first, last, fixes, [])]
+    member = {}
+    for gi, g in enumerate(groups):
+        for k in g.fixes:
+            member.setdefault(k, set()).add(gi)
+    pieces, cur = [], [moving[0]]
+    for a, b in zip(moving, moving[1:]):
+        if not (member[a] & member[b]):
+            between = [k for k in fixes if a <= k <= b]
+            if not all(_train_step(x, y, run, infos, bundle, p) for x, y in zip(between, between[1:])):
+                pieces.append(cur)
+                cur = []
+                hits.add("F5-cut")
+        cur.append(b)
+    pieces.append(cur)
+    out = []
+    for i, mv in enumerate(pieces):
+        leg = _leg(run, groups, mv[0], mv[-1], first, last, [k for k in fixes if mv[0] <= k <= mv[-1]], mv)
+        leg.outer_first, leg.outer_last = i == 0, i == len(pieces) - 1
+        out.append(leg)
+    return out
+
+
+def _train_step(x, y, run, infos, bundle, p):
+    """A step between two consecutive on fixes that a train makes: it advances at
+    f4_min_speed_mps or more on average, or it is the train standing at a station: both
+    fixes placed in one station and at most f4_max_fix_gap_s apart."""
+    seconds = (infos[y].t_ms - infos[x].t_ms) / 1000.0
+    if abs(run.P[y] - run.P[x]) / seconds >= p["f4_min_speed_mps"]:
+        return True
+    if seconds > p["f4_max_fix_gap_s"]:
+        return False
+    st = station_at(bundle, infos[x].pos)
+    return st is not None and st == station_at(bundle, infos[y].pos)
+
+
+def _leg(run, groups, first, last, split_first, split_last, fixes, moving):
+    leg = Leg(run, first, last, split_first=split_first, split_last=split_last)
+    leg.fixes = fixes
+    leg.moving = moving
+    leg.groups = [g for g in groups if any(first <= k <= last for k in g.fixes)]
+    return leg
+
+
+def _check_progress(leg, run, infos, p, hits):
+    moving = leg.moving
+    if not moving or abs(run.P[moving[-1]] - run.P[moving[0]]) < p["f5_min_progress_m"]:
+        leg.outcome = "no_progress"
+        hits.add("F5-")
+    elif max(infos[k].speed for k in moving) < p["f5_min_peak_speed_mps"]:
+        leg.outcome = "no_peak"
+        hits.add("F5-")
+    else:
+        hits.add("F5+")

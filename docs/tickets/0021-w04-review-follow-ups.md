@@ -21,7 +21,7 @@ docs/reports/W04.md, "Fix round").
    full `make_fixtures --check` catches pass it. The CI job (plan W04 S3, not built)
    must run `--check`, and NI-4 should join `gen/platform_cases.py` so the platforms
    test it too (it moves tick indices, so the platform harness needs a rule for it).
-4. New, found in this round (plan section 4 class, not a blocker): a leg holds its slow
+4. Done in the second fix round (SPEC F5 step 3; it was the re-check's blocker R1). New, found in this round (plan section 4 class, not a blocker): a leg holds its slow
    tail. A rider who gets off at station X and walks on inside the corridor, or walks
    with no usable fix, to the zone of the next station Y within 20 minutes (Tel Aviv
    HaShalom to HaHagana is about a 17 minute walk between zones) is published from X to
@@ -39,3 +39,25 @@ docs/reports/W04.md, "Fix round").
    off the track inside tunnels with a stated accuracy of 50 m or better. Two such fixes
    in a row end the run, and F7 then sees a short stretch. Check on the first Jerusalem
    rides (W14, W23): fixes inside Tunnel 3 and their accuracy.
+   Since the second fix round a single usable fix inside a tunnel (any F2 class) also
+   ends the F7 stretch, so even one dead-reckoned fix within 100 m of the line can cost
+   the airport to Navon end of a Jerusalem ride.
+7. Second fix round, data loss to check on real rides: a train that crawls into a
+   station below 8 m/s, or stops at a signal outside a station, is cut there (11 of the
+   34 generated cases that changed were crawls). If real rides lose much, consider a
+   signal stop rule (slow fixes outside every zone, both neighbouring moving fixes
+   outside every zone, within a few hundred metres) as a new filter version.
+8. Second fix round, S2 grid (`gen/edge_grid_more.py`, grid `navon`): the train stretch
+   rule makes item 1 worse. A stretch ends at its last moving fix, and fixes without
+   speed break F4 groups, so on an iPhone the train fixes after the last group (between
+   the Jerusalem tunnels) no longer reach F7. Airport to Navon, 20 seeds, two endings
+   each: with 20 percent of fixes without speed 36 of 40 rides are kept (before the
+   round 40), with 40 percent 10 of 40 (before 40). The derived F4 speed of item 1
+   would fix both; it is a new filter version, so it is the conductor's choice. No
+   privacy effect: nothing more is published.
+9. Second fix round, S2 grid (`walk_on`): a bike at 8 or 9.5 m/s along the track from
+   Kiryat Haim on past Kiryat Motzkin's zone is a train for F4 and F5, so the ride ends
+   at Kiryat Motzkin with 5 samples of the bike between the two zones, on the track.
+   Plan section 4 class (a vehicle at train speed beside the track); no place off the
+   track is shown. Below 8 m/s (1.4 to 7.9 m/s, 336 traces) the ride ends at Kiryat
+   Haim with no bike sample.

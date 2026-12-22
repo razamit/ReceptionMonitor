@@ -174,7 +174,7 @@
 [850582],
 [855691]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":121,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":24,"last_tick":121,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":439,"from_station":"ben-gurion-airport","lateral_p50_m":9.5,"lateral_p90_m":18.0,"sample_count":89,"started_hour":"2026-11-26T08:00:00+02:00","to_station":"paatei-modiin","samples":[
 [29,0,31.99791,34.87509,"gps","a1",11458.6,10.6,24.46],
 [30,4,31.99734,34.87632,"gps","a1",11590.6,7.5,27.22],

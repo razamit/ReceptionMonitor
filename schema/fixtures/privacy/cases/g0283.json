@@ -450,7 +450,7 @@
 [2230363,31.904869176279263,34.96342184157942,6.1,2230255,0.39,false],
 [2235134,31.904914691487384,34.963432379070774,11.3,2235115,0.0,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":299,"outcome":"kept"},{"first_tick":300,"last_tick":351,"outcome":"no_progress"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":23,"last_tick":299,"outcome":"kept"},{"first_tick":300,"last_tick":318,"outcome":"no_progress"}],"status":"ok","rides":[
 {"duration_s":639,"from_station":"tel-aviv-hashalom","lateral_p50_m":6.7,"lateral_p90_m":16.5,"sample_count":129,"started_hour":"2026-06-11T16:00:00+03:00","to_station":"ben-gurion-airport","samples":[
 [29,0,32.068,34.79241,"gps","ayalon",4055.43,9.1,22.58],
 [30,4,32.06706,34.79197,"gps","ayalon",4168.0,14.1,22.71],

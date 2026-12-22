@@ -17,8 +17,8 @@ C_AT = {"synthetic.2": 37000.0}
 
 def bundle_json(name):
     if name in EQ_VARIANTS:
-        tunnel_from, c_m = EQ_VARIANTS[name]
-        return equator_bundle(name, tunnel_from, c_m)
+        tunnel_from, c_m, *extra = EQ_VARIANTS[name]
+        return equator_bundle(name, tunnel_from, c_m, extra=extra[0] if extra else ())
     return straight_bundle(name, VARIANTS[name], c_m=C_AT.get(name, 40000.0))
 
 
@@ -157,12 +157,14 @@ pair("F3", "off_fixes_2", "synthetic.1", 1, 2, _offs)
 
 
 def _gap(tk, gap_ms):
+    """No fix for 20 minutes while the train covers 10 km (8.3 m/s on average, a train
+    step by F5 step 3): the run gap alone decides whether the ride is cut."""
     tk.dwell("s", 1000, 12, lateral=10)
-    go(tk, ms_range(1000, 35000, 150))
-    tk.on("s", 35150, 8.0, speed=30.0, gap_ms=gap_ms)
-    go(tk, ms_range(35300, 40000, 150))
+    go(tk, ms_range(1000, 19000, 150))
+    tk.on("s", 29000, 8.0, speed=30.0, gap_ms=gap_ms)
+    go(tk, ms_range(29150, 40000, 150))
     tk.dwell("s", 40000, 12, lateral=5)
-    want = [("A", "C")] if gap_ms <= 1200000 else [("A", "B")]
+    want = [("A", "C")] if gap_ms <= 1200000 else [("B", "C")]  # A to D is too short
     return None, lambda r: rides(r) == want
 
 
@@ -394,3 +396,4 @@ def build(c):
 
 
 from .edge_exact import EQ as EQ_VARIANTS  # noqa: E402  registers the exact cases
+from . import edge_round2  # noqa: E402,F401  registers the second fix round cases

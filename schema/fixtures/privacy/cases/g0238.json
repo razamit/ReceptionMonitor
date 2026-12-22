@@ -256,7 +256,7 @@
 [1260454,31.368647696505555,34.78120924889932,10.1,1259698,0.47,false],
 [1265237,31.368653950116908,34.781299685254666,8.8,1264817,0.0,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":237,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":78,"last_tick":235,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":730,"from_station":"kiryat-gat","lateral_p50_m":8.1,"lateral_p90_m":16.5,"sample_count":147,"started_hour":"2026-01-26T13:00:00+02:00","to_station":"lehavim-rahat","samples":[
 [83,0,31.59878,34.77606,"gps","south",42123.6,6.9,24.59],
 [84,5,31.59765,34.77562,"gps","south",42255.6,4.0,27.09],

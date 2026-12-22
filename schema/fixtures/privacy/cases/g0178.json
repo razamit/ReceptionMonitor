@@ -563,7 +563,7 @@
 [2795634,32.01448280332266,34.74648446665166,14.6,2794751,0.0,false],
 [2800658,32.01448022689257,34.746171251862066,16.7,2799659,0.32,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":286,"outcome":"kept"},{"first_tick":287,"last_tick":427,"outcome":"no_progress"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":82,"last_tick":174,"outcome":"kept"},{"first_tick":397,"last_tick":410,"outcome":"no_progress"}],"status":"ok","rides":[
 {"duration_s":429,"from_station":"yavne-west","lateral_p50_m":13.5,"lateral_p90_m":20.6,"sample_count":87,"started_hour":"2026-03-31T19:00:00+03:00","to_station":"bat-yam-komemiyut","samples":[
 [86,0,31.89529,34.73316,"gps","ayalon",26047.0,8.8,24.19],
 [87,5,31.89637,34.73367,"gps","ayalon",25918.0,8.9,26.25],

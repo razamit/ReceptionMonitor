@@ -547,7 +547,7 @@
 [2715000,31.36077453055179,34.99994744535231,8.0,2715000,0.0,false],
 [2720000,31.36077453055179,34.99994744535231,8.0,2720000,0.0,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":544,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":12,"last_tick":532,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":2540,"from_station":"A","lateral_p50_m":8.0,"lateral_p90_m":8.0,"sample_count":509,"started_hour":"2026-12-22T08:00:00+02:00","to_station":"C","samples":[
 [18,0,31.01308,35.0,"gps","s",1450.0,8.0,15.0],
 [19,5,31.01375,35.0,"gps","s",1525.0,8.0,15.0],

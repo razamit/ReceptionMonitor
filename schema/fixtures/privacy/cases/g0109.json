@@ -1,5 +1,5 @@
 {
-"case":{"case_id":"g0109","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:start_in_tunnel","post:walk_home","climb_underground","fault:out_of_order","fault:outliers","speed:minus_one:some"],"rules_hit":["F1+","F1-","F11+","F2+","F2-","F2-band","F3+","F3-off","F4+","F4-","F4-slow","F5+","F5-","F6-","F7+","F7-moving","F7-reach","F8-drop","F8-interp","F9-"],"seed":109000},
+"case":{"case_id":"g0109","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:start_in_tunnel","post:walk_home","climb_underground","fault:out_of_order","fault:outliers","speed:minus_one:some"],"rules_hit":["F1+","F1-","F11+","F2+","F2-","F2-band","F3+","F3-off","F4+","F4-","F4-slow","F5+","F5-","F6-","F7-moving","F7-reach","F8-drop","F8-interp","F9-"],"seed":109000},
 "recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1796497602217,"ticks":[
 [163],
 [5336],
@@ -556,6 +556,6 @@
 [2760120,31.988909363422817,34.862210486689456,14.9,2759886,0.0,false],
 [2765303,31.988911996682965,34.862212380827586,5.1,2764044,0.0,false]
 ]},
-"expected":{"legs":[{"f7_start":{"mode":"profile","station":"jerusalem-navon"},"first_tick":49,"last_tick":237,"outcome":"one_station"},{"first_tick":242,"last_tick":261,"outcome":"no_progress"},{"first_tick":264,"last_tick":410,"outcome":"one_station"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":182,"last_tick":234,"outcome":"one_station"},{"first_tick":256,"last_tick":258,"outcome":"no_progress"},{"first_tick":278,"last_tick":335,"outcome":"one_station"}],"status":"ok","rides":[
 
 ]}}

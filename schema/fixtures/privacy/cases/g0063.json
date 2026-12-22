@@ -1,5 +1,5 @@
 {
-"case":{"case_id":"g0063","geometry":"2026-12-20.2","kind":"generated","parts":["near_underground:walk_on","after:off"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F3+","F4+","F4-slow","F5+","F6+","F7-moving","F8-drop","F8-interp","F9+"],"seed":63000},
+"case":{"case_id":"g0063","geometry":"2026-12-20.2","kind":"generated","parts":["near_underground:walk_on","after:off"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F3+","F4+","F4-slow","F5+","F6+","F7-moving","F8-interp","F9+"],"seed":63000},
 "recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1791412778493,"ticks":[
 [399,32.00040592554794,34.87048011272488,7.4,-103,0.08,false],
 [5616,32.00041465783214,34.870486393970005,9.5,5317,0.0,false],
@@ -373,7 +373,7 @@
 [1845162,31.90527473533157,34.963515734921536,13.6,1844636,0.18,false],
 [1850335,31.90533135132994,34.9635288424216,6.8,1849295,0.32,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":233,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":19,"last_tick":135,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":509,"from_station":"ben-gurion-airport","lateral_p50_m":7.2,"lateral_p90_m":15.8,"sample_count":103,"started_hour":"2026-10-08T01:00:00+03:00","to_station":"paatei-modiin","samples":[
 [25,0,31.99757,34.87581,"gps","a1",11536.0,13.6,26.67],
 [26,4,31.99701,34.87711,"gps","a1",11673.77,11.5,27.9],

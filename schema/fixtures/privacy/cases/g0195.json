@@ -426,7 +426,7 @@
 [2110463,32.204128579720404,34.83437438006786,7.1,2110426,27.61,false],
 [2115582,32.205259939098674,34.834966813296575,9.8,2115308,27.75,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":423,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":18,"last_tick":423,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":1799,"from_station":"rishon-moshe-dayan","lateral_p50_m":8.6,"lateral_p90_m":46.4,"sample_count":361,"started_hour":"2026-12-06T11:00:00+02:00","to_station":"herzliya","samples":[
 [23,0,31.99264,34.75803,"gps","ayalon",14580.65,12.9,21.96],
 [24,5,31.99362,34.75818,"gps","ayalon",14471.54,10.1,21.28],

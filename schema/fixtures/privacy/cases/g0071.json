@@ -603,7 +603,7 @@
 [2995692,31.661831190621648,34.78395631248957,10.3,2994972,36.28,false],
 [3000211,31.66327457743246,34.78484611025955,10.7,3000163,36.03,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":219,"outcome":"kept"},{"first_tick":393,"last_tick":600,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":128,"last_tick":203,"outcome":"kept"},{"first_tick":410,"last_tick":600,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":324,"from_station":"beer-sheva-north","lateral_p50_m":15.6,"lateral_p90_m":20.3,"sample_count":66,"started_hour":"2026-03-06T06:00:00+02:00","to_station":"lehavim-rahat","samples":[
 [132,0,31.26418,34.80496,"gps","south",80656.0,3.6,23.56],
 [133,4,31.26493,34.80393,"gps","south",80527.0,11.5,26.8],

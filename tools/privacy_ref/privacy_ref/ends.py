@@ -10,19 +10,25 @@ from .legs import station_at, zone_distance
 
 def f7(leg, infos, bundle, p, end, taken_until, n_ticks, hits):
     """Try F7 at one end of a kept leg. Returns a dict with the station, mode and the
-    extension ticks {tick: position}, or None."""
+    extension ticks {tick: position}, or None. When it applies, the leg's range grows
+    to F (the outward chain is on the train too)."""
     run = leg.run
     n = p["f7_mean_speed_fixes"]
-    fixes = leg.fixes
     if end == "arrival":
+        if not leg.outer_last:
+            hits.add("F7-moving")  # a later train stretch of the same split range follows
+            return None
         G = leg.moving[-1]  # the leg's last moving fix
         group = next((g for g in reversed(leg.groups) if G in g.fixes and g.fixes[0] != G), None)
-        chain = [G] + [k for k in fixes if k > G]
+        chain = [G] + [k for k in run.fixes if G < k <= leg.split_last]
         near = leg.moving[-n:]
     else:
+        if not leg.outer_first:
+            hits.add("F7-moving")
+            return None
         G = leg.moving[0]
         group = next((g for g in leg.groups if G in g.fixes and g.fixes[-1] != G), None)
-        chain = [G] + [k for k in reversed(fixes) if k < G]
+        chain = [G] + [k for k in reversed(run.fixes) if leg.split_first <= k < G]
         near = leg.moving[:n]
     F = chain[-1]
     if group is None or not _still_moving(chain, run, infos, p):
@@ -43,8 +49,7 @@ def f7(leg, infos, bundle, p, end, taken_until, n_ticks, hits):
     reached = bundle.shortest(pos, list(targets), first_dir=heading, max_len=p["f7_max_track_m"])
     best = None
     for tgt, (length, pieces) in reached.items():
-        open_m = length - pieces_tunnel_length(bundle, pieces)
-        if open_m <= p["f7_max_open_m"] and not _touches_other_zone(bundle, pos, pieces, targets[tgt]):
+        if _in_reach(bundle, length, pieces, p) and not _touches_other_zone(bundle, pos, pieces, targets[tgt]):
             key = (length, targets[tgt].index)
             if best is None or key < best[0]:
                 best = (key, targets[tgt], length, pieces)
@@ -52,12 +57,16 @@ def f7(leg, infos, bundle, p, end, taken_until, n_ticks, hits):
         hits.add("F7-reach")
         return None
     _, station, dist, pieces = best
+    near_ids = near_stations(bundle, station, p)
+    if any(station_at(bundle, infos[k].pos) in near_ids for k in leg.fixes + chain):
+        hits.add("F7-near")  # it stopped at a station within reach: a bus can follow
+        return None
 
     stretch = []
     step = 1 if end == "arrival" else -1
     k = F + step
-    while 0 <= k < n_ticks and infos[k].cls == "none" and k > taken_until:
-        stretch.append(k)
+    while 0 <= k < n_ticks and not infos[k].f1_ok and k > taken_until:
+        stretch.append(k)  # no usable fix: any usable fix means the rider is seen again
         k += step
     T = abs(infos[stretch[-1]].t_ms - infos[F].t_ms) / 1000.0 if stretch else 0.0
     v = sum(infos[i].speed for i in near) / len(near)  # moving fixes: speeds all known
@@ -83,18 +92,54 @@ def f7(leg, infos, bundle, p, end, taken_until, n_ticks, hits):
         hits.add("F7-time")
         return None
     hits.add("F7+")
+    if end == "arrival":
+        leg.last = F
+    else:
+        leg.first = F
+    leg.fixes = sorted(set(leg.fixes) | set(chain))
     span = (min(stretch), max(stretch))
     return {"station": station.id, "mode": mode, "ticks": ext, "stretch": span}
 
 
+def _in_reach(bundle, length, pieces, p):
+    return length <= p["f7_max_track_m"] and \
+        length - pieces_tunnel_length(bundle, pieces) <= p["f7_max_open_m"]
+
+
+def near_stations(bundle, target, p):
+    """Stations other than the target with a zone end from which the shortest graph
+    path to the target is within F7's reach (length and open length). Cached."""
+    cache = bundle.__dict__.setdefault("_f7_near", {})
+    key = (target.id, p["f7_max_track_m"], p["f7_max_open_m"])
+    if key not in cache:
+        goals = [(on["line"], float(on["m"])) for on in target.on]
+        out = set()
+        for st in bundle.stations:
+            if st.id == target.id:
+                continue
+            for on in st.on:
+                for end in on["zone_m"]:
+                    reached = bundle.shortest((on["line"], float(end)), goals, max_len=p["f7_max_track_m"])
+                    if any(_in_reach(bundle, ln, pc, p) for ln, pc in reached.values()):
+                        out.add(st.id)
+        cache[key] = out
+    return cache[key]
+
+
 def _still_moving(chain, run, infos, p):
-    """Every on fix after the last moving fix (chain[1:], outward) moves at
-    f4_min_speed_mps or more: its reported speed, or when that is missing, the P change
-    from the fix before it in the chain divided by the time between them."""
+    """Every on fix after the last moving fix (chain[1:], outward) comes at most
+    f4_max_fix_gap_s after the one before it in the chain with no off fix between, and
+    moves at f4_min_speed_mps or more: its reported speed, or when that is missing, the
+    P change from the fix before it in the chain divided by the time between them."""
     for a, k in zip(chain, chain[1:]):
+        seconds = abs(infos[k].t_ms - infos[a].t_ms) / 1000.0
+        if seconds > p["f4_max_fix_gap_s"]:
+            return False
+        if any(infos[j].cls == "off" for j in range(min(a, k) + 1, max(a, k))):
+            return False
         sp = infos[k].fix.get("speed_mps")
         if sp is None or sp < 0:
-            sp = abs(run.P[k] - run.P[a]) / (abs(infos[k].t_ms - infos[a].t_ms) / 1000.0)
+            sp = abs(run.P[k] - run.P[a]) / seconds
         if sp < p["f4_min_speed_mps"]:
             return False
     return True
@@ -151,6 +196,8 @@ def clip(leg, placed, bundle, p, hits):
     Returns (kept ticks, from station, to station, a, b) or None."""
     ticks = sorted(placed)
     st = {k: station_at(bundle, placed[k][0]) for k in ticks}
+    # only a real fix or an F7 tick touches a station; an interpolated tick never does
+    touch = {k: st[k] if placed[k][1] != "interpolated" else None for k in ticks}
     limit = p["f6_max_overshoot_m"]
 
     a, s1, after = None, None, -1
@@ -162,10 +209,10 @@ def clip(leg, placed, bundle, p, hits):
         else:
             hits.add("F6-f7far")
     while a is None:
-        cand = [k for k in ticks if k > after and st[k]]
+        cand = [k for k in ticks if k > after and touch[k]]
         if not cand:
             return None
-        s1 = st[cand[0]]
+        s1 = touch[cand[0]]
         a = max(k for k in ticks if st[k] == s1)
         first = next((k for k in ticks if k > a), None)
         if first is None:
@@ -183,10 +230,10 @@ def clip(leg, placed, bundle, p, hits):
         else:
             hits.add("F6-f7far")
     while b is None:
-        cand = [k for k in ticks if a < k < before and st[k]]
+        cand = [k for k in ticks if a < k < before and touch[k]]
         if not cand:
             return None
-        sn = st[cand[-1]]
+        sn = touch[cand[-1]]
         b = min(k for k in ticks if k > a and st[k] == sn)
         last = next((k for k in reversed(ticks) if a < k < b), None)
         if last is None:

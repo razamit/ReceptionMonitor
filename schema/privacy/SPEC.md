@@ -1,8 +1,8 @@
 # Privacy filter specification, filter_version 1
 
 Status: written for W04 (plan section 4); W04 fix round 2026-12-22 (review
-`docs/reviews/W04-review.md`) changed F2, F6 and F7, see "Changes in the W04 fix round"
-at the end. The Android filter (W11), the iOS filter (W19)
+`docs/reviews/W04-review.md`) changed F2, F6 and F7, and the second fix round (the
+review's re-check) changed F5, F6, F7 and NI-4; see the two change lists at the end. The Android filter (W11), the iOS filter (W19)
 and the Python reference model (`tools/privacy_ref/`) implement this text. Where the
 three disagree, this text decides; where this text is unclear, the reference model's
 output on the fixture set in `schema/fixtures/privacy/` decides until the text is fixed.
@@ -201,9 +201,34 @@ Take each pair of consecutive moving groups G, H of a run. At most one split per
    same station (F6 zones), the split tick is the tick from G's last to H's first whose
    `t_ms` is nearest to their mean; the earliest wins a tie.
 
-The split tick is the last tick of the earlier leg; the next leg starts at the tick after
-it. The first leg starts at the run's first on fix and the last leg ends at its last on
-fix. A leg keeps all ticks of its range, slow ones included.
+The split tick is the last tick of the earlier split range; the next one starts at the
+tick after it. The first split range starts at the run's first on fix and the last ends
+at its last on fix.
+
+3. **Train stretches**: a split range is cut into legs that hold only what is plausibly
+   the train. Walk its moving fixes in tick order. Two consecutive moving fixes that
+   are not in one moving group stay in the same leg only when every step between
+   consecutive on fixes from the first to the second (both included) is a **train
+   step**:
+   - it advances at the train's speed: `|P(y) - P(x)|` divided by the seconds between
+     the two fixes is at least `f4_min_speed_mps` [8] (a tunnel, a tick gap, a fix
+     with a missing speed between two groups), or
+   - it is the train standing at a station: both fixes are placed in the same station
+     (F6 zones) and they are at most `f4_max_fix_gap_s` [15] s apart.
+
+   Otherwise the split range is cut there: the on fixes and ticks between the two
+   moving fixes belong to no leg. A leg runs from its first moving fix to its last
+   moving fix (its range); the ticks of the split range before its first leg and after
+   its last leg belong to no leg either. F7 can widen the range at an outer end (F7
+   step 1). A split range without moving fixes is one leg over the whole split range
+   (it is dropped, `no_progress`).
+
+   So a slow tail (the walk on after the train, a fix after minutes in a bag, a taxi
+   without a fix that ends beside the track), a stay outside a station zone between
+   two trains (a break of journey) and a stop at a station without a fix for more than
+   15 s are never published. A train that stops at a signal outside a station is cut
+   there too: that loses the stretch between the two stations around the stop, on
+   purpose (W04 re-check R1).
 
 A leg is dropped whole (`no_progress`) unless `|P(last moving fix) - P(first moving
 fix)| >= f5_min_progress_m` [2000] over its moving fixes, and dropped (`no_peak`) unless
@@ -214,13 +239,18 @@ the largest speed among its moving fixes is at least `f5_min_peak_speed_mps` [15
 Checked for each kept leg at its end (arrival), then at its start (departure), legs in
 time order. Shown for the arrival; the departure is the mirror image.
 
-1. **Outermost fix, still on the train**: G is the leg's last moving fix and F the leg's
-   last on fix (F = G, or F comes after G). F7 applies only when every on fix of the
-   leg after G, F included, moves at `f4_min_speed_mps` [8] or more: its `speed_mps`,
-   or when that is missing, `|P(k) - P(previous on fix)|` divided by the time between
-   the two in seconds. A rider who got off and stood on the platform or walked away has
-   slow fixes there, so F7 does not apply and F6 ends the ride at that station. The
-   group of G is the moving group that holds G and in which G is not the first fix (for
+1. **Outermost fix, still on the train**: F7 is checked at the arrival only for the last
+   leg of its split range (F5 step 3) and at the departure only for the first. G is the
+   leg's last moving fix. The chain is G followed by every on fix of the split range
+   after G; F is its last fix (F = G, or F comes after G). F7 applies only when every
+   on fix of the chain after G, F included, comes at most `f4_max_fix_gap_s` [15] s
+   after the chain fix before it, with no off fix between the two, and moves at
+   `f4_min_speed_mps` [8] or more: its `speed_mps`, or when that is missing,
+   `|P(k) - P(chain fix before it)|` divided by the seconds between the two. A rider
+   who got off and stood on the platform or walked away has slow fixes there, so F7
+   does not apply and F6 ends the ride at that station; a fix after a long gap (a taxi
+   without a fix) is not the train either, whatever its derived speed. When F7
+   applies, the leg's range ends at F (departure: starts at F). The group of G is the moving group that holds G and in which G is not the first fix (for
    a departure: not the last; this picks the group before a reversal's turning fix).
    F's position is `(L, m)`; its heading on L is `orientation(L) * d`, where d is that
    group's direction. When L has no orientation, F7 does not apply.
@@ -233,10 +263,22 @@ time order. Shown for the arrival; the departure is the mirror image.
    at the stations on its way, so a path through one could hide a rider who got off
    there (Paatei Modiin, whose zone is within reach of Modiin Center). The nearest
    qualifying station is used (bundle order on a tie). None: F7 does not apply.
-3. **Stretch**: the ticks right after F that have no fix (class "no fix", F2), up to the
-   first tick with an on or off fix or the end of the recording. For a departure, the
-   ticks right before the first on fix, back to the previous on or off fix, the
-   recording start, or the last tick taken by the previous leg's arrival extension. Let
+   **Station before the target**: a station other than the target is *near* it when
+   the shortest graph path from an end of one of its zones to the target is at most
+   `f7_max_track_m` long with at most `f7_max_open_m` open. F7 does not apply when an
+   on fix of the leg (its range) or of the chain is placed in a zone of a station near
+   the target. A train stops there, and from there to the tunnel a bus or a car on a
+   road beside the track looks like the train at 8 m/s or more (re-check R3). On the
+   real network only Paatei Modiin is near an underground station (Modiin Center), so a
+   ride towards Modiin Center ends at Paatei Modiin and one from it starts there.
+3. **Stretch**: the ticks right after F that have no usable fix (no fix at all, or one
+   F1 rejects), up to the first tick with a fix F1 accepts, whatever its F2 class, or
+   the end of the recording. For a departure, the ticks right before F, back to the
+   previous tick with a usable fix, the recording start, or the last tick taken by the
+   previous leg's arrival extension. A usable fix above a tunnel or in the band beside
+   the track is the phone above ground, not in the train, so it ends the stretch (a
+   bus above the tunnel; re-check R3). Before the second fix round only on and off
+   fixes ended it. Let
    `T` = `t_ms` of the stretch's outermost tick minus `t_ms` of F, in seconds (0 when the
    stretch is empty). The stretch ends where the recording ends or where the rider is
    seen again, so the train was at the station by then.
@@ -302,15 +344,21 @@ A positioned tick is in station S when its position lies in one of S's zones, en
 included. A position in two zones (only at a clipped meeting point) belongs to the
 station whose `m` is nearer, the earlier station in bundle order on a tie.
 
+A tick **touches** a station when it is a `gps` tick (an on fix) or an F7 extension
+tick placed in that station. An interpolated tick never touches a station: it says
+where the train would be if the rider were on it, not where the rider was (re-check R1
+and R2, where interpolated ticks reached Kiryat Motzkin, Holon Junction and Kfar Chabad).
+
 Over the positioned ticks of a leg, in tick order:
 
-1. **Start**: S1 is the station of the first tick in any station. `a` is the last tick in
+1. **Start**: S1 is the station of the first tick that touches a station. `a` is the last tick in
    S1. The first kept tick is the first positioned tick after `a`. If the track distance
    from it to S1's nearest zone is more than `f6_max_overshoot_m` [300] (a tick gap left
-   it far past the zone), S1 becomes the station of the first in-station tick after `a`,
-   and this step repeats.
+   it far past the zone), S1 becomes the station of the first touching tick after `a`,
+   and this step repeats. `a` itself is any positioned tick (interpolated included), so
+   nothing inside S1's zone is kept.
 2. **End**: likewise from the other side, among ticks after `a`: Sn is the station of the
-   last tick in any station, `b` the first tick in Sn, and the last kept tick is the last
+   last touching tick, `b` the first positioned tick in Sn, and the last kept tick is the last
    positioned tick before `b`; more than 300 m short of Sn's zone moves Sn inward.
    When F7 applied at the end and no tick lies in its station, `b` is the tick after the
    last extension tick and Sn is that station, but only when that last extension tick
@@ -371,7 +419,8 @@ non-finite field; the recording spans more than `max_recording_s` (params `recor
                "sample_count", "lateral_p50_m"?, "lateral_p90_m"?, "samples": [...] } ] }
 ```
 
-`legs` lists every leg of every run in time order with its core range and outcome:
+`legs` lists every leg of every run in time order with its range (F5 step 3, widened
+to F by F7) and outcome:
 `kept`, `no_progress`, `no_peak`, `one_station`, `too_short` or `too_long`. `f7_end` and
 `f7_start`, when F7 applied there, give the station and `profile` or `fit`.
 `rides` holds the `kept` legs in the same order.
@@ -413,7 +462,7 @@ The rider's summary screen is built from `legs` and `rides`.
 3. Every ride's first sample is at most 300 m past a station zone and its last at most
    300 m short of another station's zone (the server's C3).
 4. No sample comes from a tick outside its leg's range or F7 extension: `gps` and
-   `interpolated` samples lie in the leg's core range, and an `extrapolated` sample
+   `interpolated` samples lie in the leg's range, and an `extrapolated` sample
    only in a leg that reports `f7_start` or `f7_end`. (A departure extension of a leg
    after a reversal split lies inside that leg's range, before its first on fix.)
 5. A recording with no moving group gives no ride.
@@ -453,16 +502,31 @@ What can be proven, with `ride_id` and secret fixed by the test:
   or tunnel) to another such position with the same `fix_t_ms`, does not change the
   whole result.
 
-- **NI-4, the station visits are enough.** For each kept ride, the span runs from the
-  first tick of the start station visit (the run of consecutive positioned ticks in S1
-  that ends at `a`, F6 step 1) to the last tick of the end station visit (from `b`
-  on), widened to the whole F7 stretch at either end when F7 applied there. The
-  recording cut to that span (same `t_ms`, `wall_ms_at_t0` and fixes) gives exactly
-  that ride, with every `tick` lowered by the span's first index. So nothing before the
-  start station or after the end station changes a ride, except through F7's stretch
-  and the F1 duplicate check (timing). The model checks it on every generated case with
-  a ride (`privacy_ref.properties.ni4`); before the fix round 2 of 154 fixture rides
-  failed it, both F7 at Ben Gurion Airport.
+- **NI-4, the leg is enough.** For each kept ride, the span starts from its leg's
+  range (F5 step 3: first to last train fix, widened to F by F7) and is widened three
+  ways. (1) When the leg's split range starts at an F5 split, the span starts at the
+  first fix of the last F4 group that ends before the split range; when it ends at a
+  split, the span ends at the last fix of the first group that ends after it. Where a
+  split falls depends on the groups on both sides (a reversal split can end a leg on a
+  fix of the next group). (2) The span then starts at the latest on fix of the run, at
+  or before that start, that F8a places where the nearest track rule alone (no
+  previous line) places it: F8a's line memory runs from there. (3) It covers the whole
+  F7 stretch at either end when F7 applied there. The recording cut to that span (same
+  `t_ms`, `wall_ms_at_t0` and fixes) gives that ride, with every `tick` lowered by the
+  span's first index, as one of its rides (the cut can also hold a ride of a
+  neighbouring group). So nothing outside these train fixes changes a ride, except
+  through F7's stretch and the F1 duplicate check (timing). The model checks it on every
+  generated case with a ride, every re-check case and every grid trace
+  (`privacy_ref.properties.ni4`). Until the second fix round the span ran from the start
+  station visit to the end station visit. That property was right: it failed on p00119
+  (ticket 0023) because the ride really depended on a home fix after the end station.
+  With train stretches the ride no longer does, but it does depend on the train fixes
+  of its own leg before the start station visit (a stop at the start station only
+  joins the train when the moving fixes before it are seen). The leg range alone was
+  too tight on fresh seeds: seed 9120000 (line memory near Tel Aviv HaHagana), 77735000
+  (an outlier at a reversal split), 52463000 (the split's other group). The leg holds
+  only train fixes and train steps; the ground truth below checks that no sample comes
+  from off the train.
 
 The replacements must keep `fix_t_ms` and the F1 verdict because F1's duplicate check
 compares each fix with the last accepted one; that is timing, not position.
@@ -500,3 +564,25 @@ From the full review (`docs/reviews/W04-review.md`) and the Android filter autho
    the outermost extension tick (should-fix 5).
 6. Section 5: exact cases, real geometry cases, invariant 4 wording, NI-4 and the
    generator's ground truth.
+
+## Changes in the second W04 fix round (2026-12-22)
+
+From the re-check of `docs/reviews/W04-review.md` (R1 to R4). `filter_version` stays 1.
+
+1. F5 step 3, train stretches: a leg runs from a moving fix to a moving fix and is cut
+   wherever a step between two moving groups is not a train step. Replaces "a leg
+   keeps all ticks of its range, slow ones included" (plan F5). R1: walks, runs and
+   bikes on along the track, a fix beside the track after minutes without one, a taxi
+   without a fix, a break of journey, a noisy home between two zones.
+2. F6: only `gps` and extrapolated ticks touch a station. R1 and R2 (p00119 ended at
+   Kfar Chabad).
+3. F7 step 1: only at the outer ends of a split range, and the chain after G must be
+   at most 15 s per step with no off fix between. When F7 applies the leg's range ends
+   at F.
+4. F7 step 2: no F7 when the leg stopped at or passed a station near the target. R3: a
+   bus or car after Paatei Modiin was extended to Modiin Center.
+5. F7 step 3: any usable fix ends the stretch. R3: the bus above the tunnel.
+6. Section 5: NI-4's span is the leg's range, widened over an F5 split to the group
+   on its other side, back to F8a's line memory start and to the F7 stretches; the
+   cut's rides must hold the ride. The re-check traces and grids are edge cases
+   (`e-recheck-*`, `e-grid-*`).

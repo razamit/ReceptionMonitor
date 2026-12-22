@@ -112,9 +112,10 @@ def ground_truth(result, truth):
 
 
 def ni4(rec, bundle, params, result, debug):
-    """NI-4: each ride comes out the same from the recording cut to its span (start
-    station visit to end station visit, widened to the F7 stretches), tick indices
-    moved by the cut. Returns a list of failures."""
+    """NI-4: each ride comes out the same from the recording cut to its span (the
+    model's debug cut, SPEC.md section 5), tick indices moved by the cut. The cut may
+    hold more of the neighbouring legs; the ride must be one of its rides. Returns a
+    list of failures."""
     bad = []
     for ride, cut in zip(result["rides"], debug):
         lo, hi = cut["lo"], cut["hi"]
@@ -123,7 +124,7 @@ def ni4(rec, bundle, params, result, debug):
         want = copy.deepcopy(ride)
         for smp in want["samples"]:
             smp["tick"] -= lo
-        if [json.dumps(r, sort_keys=True) for r in got["rides"]] != [json.dumps(want, sort_keys=True)]:
+        if json.dumps(want, sort_keys=True) not in [json.dumps(r, sort_keys=True) for r in got["rides"]]:
             bad.append(f"NI-4 ride {ride['from_station']}-{ride['to_station']} span {lo}-{hi}")
     return bad
 

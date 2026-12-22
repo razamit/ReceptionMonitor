@@ -80,6 +80,6 @@
 [380320],
 [385685]
 ]},
-"expected":{"legs":[{"first_tick":1,"last_tick":24,"outcome":"no_progress"},{"first_tick":25,"last_tick":25,"outcome":"no_progress"},{"first_tick":26,"last_tick":42,"outcome":"one_station"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":20,"last_tick":24,"outcome":"no_progress"},{"first_tick":25,"last_tick":25,"outcome":"no_progress"},{"first_tick":26,"last_tick":39,"outcome":"one_station"}],"status":"ok","rides":[
 
 ]}}

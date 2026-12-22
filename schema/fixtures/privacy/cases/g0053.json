@@ -728,7 +728,7 @@
 [3620257,31.369791450272924,34.79774959915278,12.3,3619834,0.09,false],
 [3625221,31.36979862534514,34.7978533611783,7.7,3623976,0.16,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":725,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":12,"last_tick":685,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":3314,"from_station":"lod","lateral_p50_m":8.6,"lateral_p90_m":20.3,"sample_count":664,"started_hour":"2026-09-20T08:00:00+03:00","to_station":"lehavim-rahat","samples":[
 [17,0,31.94465,34.87368,"gps","south",513.36,9.0,22.94],
 [18,5,31.94399,34.87274,"gps","south",627.96,5.1,22.91],

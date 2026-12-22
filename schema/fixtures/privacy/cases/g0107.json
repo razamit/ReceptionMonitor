@@ -1,5 +1,5 @@
 {
-"case":{"case_id":"g0107","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:platform_wait","mid:transfer_out","crawl_into_station","dead_reckoning_in_tunnel","return_trip","post:bus_above_tunnel","long_recording_3600_ticks","speed:absent:some"],"rules_hit":["F1+","F10-","F11+","F2+","F2-","F2-band","F2-tunnel","F3+","F3-off","F4+","F4-","F4-slow","F5+","F5-reversal","F6+","F7-moving","F8-drop","F9-"],"seed":107000},
+"case":{"case_id":"g0107","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:platform_wait","mid:transfer_out","crawl_into_station","dead_reckoning_in_tunnel","return_trip","post:bus_above_tunnel","long_recording_3600_ticks","speed:absent:some"],"rules_hit":["F1+","F10-","F11+","F2+","F2-","F2-band","F2-tunnel","F3+","F3-off","F4+","F4-","F4-slow","F5+","F5-reversal","F6+","F7-moving","F9-"],"seed":107000},
 "recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1792630891185,"ticks":[
 [199,31.947912987835604,34.87795445899679,11.2,-1023,0.0,false],
 [5577,31.947845016849858,34.87801975331107,8.1,5243,0.0,false],
@@ -3602,6 +3602,6 @@
 [17990529,31.960626223581105,34.86574186562111,7.3,17989464,0.0,false],
 [17995249,31.9606756932592,34.86569434404005,15.5,17994049,0.0,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":72,"outcome":"too_short"},{"first_tick":352,"last_tick":532,"outcome":"too_short"},{"first_tick":533,"last_tick":654,"outcome":"too_short"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":32,"last_tick":52,"outcome":"too_short"},{"first_tick":369,"last_tick":393,"outcome":"too_short"},{"first_tick":591,"last_tick":653,"outcome":"too_short"}],"status":"ok","rides":[
 
 ]}}

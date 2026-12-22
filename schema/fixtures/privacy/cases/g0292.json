@@ -353,7 +353,7 @@
 [1745427,31.32139623819901,34.634155997560335,11.1,1744471,0.0,false],
 [1750384,31.32141407081756,34.634167917857525,18.0,1749200,-1,false]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":350,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":1,"last_tick":281,"outcome":"kept"}],"status":"ok","rides":[
 {"duration_s":1150,"from_station":"sderot","lateral_p50_m":8.8,"lateral_p90_m":14.1,"sample_count":231,"started_hour":"2026-08-17T11:00:00+03:00","to_station":"ofakim","samples":[
 [45,0,31.51072,34.58508,"gps","negev-west",19481.34,13.8,23.46],
 [46,5,31.50966,34.58516,"gps","negev-west",19599.26,12.4,23.35],

@@ -79,6 +79,6 @@
 [375311],
 [380636]
 ]},
-"expected":{"legs":[{"first_tick":0,"last_tick":27,"outcome":"no_progress"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":4,"last_tick":15,"outcome":"no_progress"}],"status":"ok","rides":[
 
 ]}}

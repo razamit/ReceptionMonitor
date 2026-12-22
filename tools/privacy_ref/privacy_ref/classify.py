@@ -30,6 +30,7 @@ class Run:
     orient: dict = field(default_factory=dict)  # line id -> +1 or -1
     last_sign: int = 1
     steps: dict = field(default_factory=dict)  # tick index -> step from previous on fix
+    groups: list = field(default_factory=list)  # F4 moving groups (set by the model)
 
 
 def _is_int(x):
