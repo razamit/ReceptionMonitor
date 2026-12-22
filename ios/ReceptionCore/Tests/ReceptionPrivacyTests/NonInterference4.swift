@@ -1,10 +1,11 @@
 import Foundation
 @testable import ReceptionPrivacy
 
-/// NI-4 (SPEC.md section 5, W04 fix round): each ride comes out the same from the
-/// recording cut to its span (start station visit to end station visit, widened to the
-/// F7 stretches), with every `tick` lowered by the span's first index. The span comes
-/// from this filter's own run, not from the model.
+/// NI-4 (SPEC.md section 5, W04 second fix round): each ride comes out the same from
+/// the recording cut to its span (the leg's range widened over F5 splits, back to F8a's
+/// line memory start, and to the F7 stretches), with every `tick` lowered by the span's
+/// first index, as one of the cut's rides (the cut may hold a neighbouring ride too).
+/// The span comes from this filter's own run, not from the model.
 extension Properties {
     /// Returns the failures, and how many rides were checked.
     static func ni4(_ rec: FilterRecording, _ filter: PrivacyFilter) -> (failures: [String], rides: Int) {
@@ -22,7 +23,7 @@ extension Properties {
             part.ticks = Array(rec.ticks[span])
             let got = filter.run(part)
             let want = lowered(ride, by: span.lowerBound)
-            if got.rides != [want] {
+            if !got.rides.contains(want) {
                 bad.append("NI-4 ride \(ride.fromStation)-\(ride.toStation) span \(span.lowerBound)-\(span.upperBound): got \(got.rides.count) rides")
             }
         }

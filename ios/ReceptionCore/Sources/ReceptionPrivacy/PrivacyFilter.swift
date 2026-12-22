@@ -28,10 +28,8 @@ public struct PrivacyFilter: Sendable {
         return run(recording, spans: &spans)
     }
 
-    /// Runs the filter and gives, per ride, NI-4's span (SPEC.md section 5): from the
-    /// first tick of the start station visit to the last tick of the end station visit,
-    /// widened to the whole F7 stretch at either end where F7 applied. The spans do not
-    /// change the result; only the property tests read them.
+    /// Runs the filter and gives, per ride, NI-4's span (SPEC.md section 5, see `span`).
+    /// The spans do not change the result; only the property tests read them.
     func run(_ recording: FilterRecording, spans: inout [ClosedRange<Int>]) -> FilterResult {
         spans = []
         do {
@@ -53,21 +51,31 @@ public struct PrivacyFilter: Sendable {
         case let .failure(error): return .failed(error)
         }
         let ticks = checked.ticks
-        let classes = TickClassifier(params: params, geometry: geometry).classify(ticks)
+        let (classes, usable) = TickClassifier(params: params, geometry: geometry).classifyAll(ticks)
         let runs = RunBuilder(params: params, geometry: geometry).runs(ticks: ticks, classes: classes)
         let legBuilder = LegBuilder(params: params, geometry: geometry)
         var legs: [Leg] = []
-        for (i, run) in runs.enumerated() { legs += legBuilder.legs(run, index: i, ticks: ticks) }
+        var groups: [[MovingGroup]] = []
+        for (i, run) in runs.enumerated() {
+            groups.append(legBuilder.groups(run))
+            legs += legBuilder.legs(run, index: i, groups: groups[i], ticks: ticks)
+        }
 
-        // F7, legs in time order, arrival before departure.
+        // F7, legs in time order, arrival before departure. Where it applies, the leg's
+        // range grows to F and the chain fixes join the leg (the departure's near station
+        // check then sees the arrival chain too, as in the model).
         let extender = UndergroundExtender(params: params, geometry: geometry)
         var ends: [Extension?] = Array(repeating: nil, count: legs.count)
         var starts: [Extension?] = Array(repeating: nil, count: legs.count)
         var floor: Int?
         for i in legs.indices where legs[i].outcome == .kept {
             let run = runs[legs[i].run]
-            ends[i] = extender.extend(legs[i], run: run, end: .arrival, ticks: ticks, classes: classes, floor: nil)
-            starts[i] = extender.extend(legs[i], run: run, end: .departure, ticks: ticks, classes: classes, floor: floor)
+            ends[i] = extender.extend(legs[i], run: run, end: .arrival, ticks: ticks, classes: classes,
+                                      usable: usable, floor: nil)
+            if let e = ends[i] { absorb(e.chain, into: &legs[i], run: run, end: .arrival) }
+            starts[i] = extender.extend(legs[i], run: run, end: .departure, ticks: ticks, classes: classes,
+                                        usable: usable, floor: floor)
+            if let s = starts[i] { absorb(s.chain, into: &legs[i], run: run, end: .departure) }
             if let e = ends[i] { floor = e.ticks[e.ticks.count - 1].tick }
         }
 
@@ -86,7 +94,8 @@ public struct PrivacyFilter: Sendable {
                                     wallMsAtT0: checked.wallMsAtT0) {
             case let .ride(ride):
                 rides.append(ride)
-                spans.append(span(placed, clip: clip, start: starts[i], end: ends[i]))
+                spans.append(span(legs[i], run: runs[legs[i].run], groups: groups[legs[i].run],
+                                  start: starts[i], end: ends[i]))
             case let .dropped(outcome): legs[i].outcome = outcome
             }
         }
@@ -98,15 +107,27 @@ public struct PrivacyFilter: Sendable {
         return FilterResult(status: .ok, error: nil, legs: reports, rides: rides)
     }
 
-    /// NI-4's span for one ride: the placed ticks in S1 right up to `a`, and in Sn from
-    /// `b` on, widened to the F7 stretches.
-    private func span(_ placed: [PlacedTick], clip: StationClipper.Clip, start: Extension?, end: Extension?) -> ClosedRange<Int> {
-        var byTick: [Int: PlacedTick] = [:]
-        for p in placed { byTick[p.tick] = p }
-        var lo = clip.aTick + 1
-        while let p = byTick[lo - 1], geometry.station(at: p.pos) == clip.from { lo -= 1 }
-        var hi = clip.bTick - 1
-        while let p = byTick[hi + 1], geometry.station(at: p.pos) == clip.to { hi += 1 }
+    /// F7 step 1: the chain fixes become on fixes of the leg, and its range ends (for a
+    /// departure: starts) at F.
+    private func absorb(_ chain: [Int], into leg: inout Leg, run: Run, end: UndergroundExtender.End) {
+        let f = run.fixes[chain[chain.count - 1]].tick
+        if end == .arrival { leg.lastTick = f } else { leg.firstTick = f }
+        leg.onFixes = Array(Set(leg.onFixes).union(chain)).sorted()
+    }
+
+    /// NI-4's span for one ride (SPEC.md section 5, the model's `_cut_span`): the leg's
+    /// range, widened over an F5 split at either end of its split range to the whole F4
+    /// group on the other side, then back to the latest on fix of the run at or before
+    /// that start which F8a places where the nearest track alone would (F8a's line memory
+    /// starts there), then to the F7 stretches.
+    private func span(_ leg: Leg, run: Run, groups: [MovingGroup], start: Extension?, end: Extension?) -> ClosedRange<Int> {
+        var lo = leg.firstTick, hi = leg.lastTick
+        let lastTick = { (g: MovingGroup) in run.fixes[g.fixes[g.fixes.count - 1]].tick }
+        if let g = groups.last(where: { lastTick($0) < leg.splitFirstTick }) { lo = min(lo, run.fixes[g.fixes[0]].tick) }
+        if let g = groups.first(where: { lastTick($0) > leg.splitLastTick }) { hi = max(hi, lastTick(g)) }
+        if let f = run.fixes.last(where: { $0.tick <= lo && $0.pos == TrackPos(line: $0.nearest.line, m: $0.nearest.m) }) {
+            lo = f.tick
+        }
         if let start { lo = min(lo, start.stretch.lowerBound) }
         if let end { hi = max(hi, end.stretch.upperBound) }
         return lo...hi

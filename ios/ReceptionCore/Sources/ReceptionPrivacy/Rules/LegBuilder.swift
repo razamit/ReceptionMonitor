@@ -16,16 +16,24 @@ public enum LegOutcome: String, Sendable, Equatable, Codable {
     case tooLong = "too_long"
 }
 
-/// A leg (F5): a tick range of one run.
+/// A leg (F5): a train stretch of one run (F5 step 3).
 struct Leg: Sendable {
     let run: Int
-    /// Core range, ticks included.
-    let firstTick: Int
-    let lastTick: Int
-    /// Indices into the run's fixes of the on fixes inside the range.
-    let onFixes: [Int]
+    /// The range, ticks included: the first to the last moving fix, or the whole split
+    /// range when it has no moving fix. F7 widens it to F at an outer end.
+    var firstTick: Int
+    var lastTick: Int
+    /// Indices into the run's fixes of the on fixes inside the range (F7 adds its chain).
+    var onFixes: [Int]
     /// Indices into the run's fixes of the moving fixes inside the range, in order.
     let moving: [Int]
+    /// The F5 split range the leg was cut from; F7's outward chain stays inside it.
+    let splitFirstTick: Int
+    let splitLastTick: Int
+    /// First (last) train stretch of its split range: only then F7 is checked at the
+    /// departure (arrival).
+    let outerFirst: Bool
+    let outerLast: Bool
     /// F7 step 1: the direction of the moving group that holds the leg's last moving fix
     /// G and in which G is not the first fix (arrival), and of the group that holds the
     /// first moving fix and in which it is not the last (departure). At a reversal's
@@ -83,9 +91,9 @@ struct LegBuilder: Sendable {
         return out
     }
 
-    /// F5: split the run into legs and judge progress and peak speed.
-    func legs(_ run: Run, index: Int, ticks: [Tick]) -> [Leg] {
-        let groups = groups(run)
+    /// F5: split the run into split ranges, cut each into train stretches (step 3), and
+    /// judge progress and peak speed per leg.
+    func legs(_ run: Run, index: Int, groups: [MovingGroup], ticks: [Tick]) -> [Leg] {
         var splits: [Int] = []
         for g in 0..<max(0, groups.count - 1) {
             if let s = split(run, groups[g], groups[g + 1], ticks: ticks) { splits.append(s) }
@@ -98,7 +106,7 @@ struct LegBuilder: Sendable {
             start = s + 1
         }
         ranges.append((start, run.lastTick))
-        return ranges.map { r in makeLeg(run, index: index, groups: groups, range: r) }
+        return ranges.flatMap { r in trainStretches(run, index: index, groups: groups, range: r) }
     }
 
     private func split(_ run: Run, _ g: MovingGroup, _ h: MovingGroup, ticks: [Tick]) -> Int? {
@@ -123,10 +131,53 @@ struct LegBuilder: Sendable {
         return best
     }
 
-    private func makeLeg(_ run: Run, index: Int, groups: [MovingGroup], range: (Int, Int)) -> Leg {
+    /// F5 step 3: two consecutive moving fixes of the split range that share no moving
+    /// group stay in one leg only when every step between consecutive on fixes from one
+    /// to the other is a train step. A split range without moving fixes is one leg.
+    private func trainStretches(_ run: Run, index: Int, groups: [MovingGroup], range: (Int, Int)) -> [Leg] {
         let inRange = { (k: Int) in run.fixes[k].tick >= range.0 && run.fixes[k].tick <= range.1 }
-        let on = run.fixes.indices.filter(inRange)
         let moving = Array(Set(groups.flatMap(\.fixes).filter(inRange))).sorted()
+        guard let firstMoving = moving.first else {
+            return [makeLeg(run, index: index, groups: groups, range: range, split: range,
+                            onFixes: run.fixes.indices.filter(inRange), moving: [], outer: (true, true))]
+        }
+        var member: [Int: Set<Int>] = [:]
+        for (gi, g) in groups.enumerated() {
+            for k in g.fixes { member[k, default: []].insert(gi) }
+        }
+        var pieces: [[Int]] = []
+        var cur = [firstMoving]
+        for (a, b) in zip(moving, moving.dropFirst()) {
+            // On fixes of a run are consecutive indices, so the steps from a to b are a..<b.
+            if member[a, default: []].isDisjoint(with: member[b, default: []]),
+               !(a..<b).allSatisfy({ trainStep(run, $0, $0 + 1) }) {
+                pieces.append(cur)
+                cur = []
+            }
+            cur.append(b)
+        }
+        pieces.append(cur)
+        return pieces.enumerated().map { i, mv in
+            makeLeg(run, index: index, groups: groups, range: (run.fixes[mv[0]].tick, run.fixes[mv[mv.count - 1]].tick),
+                    split: range, onFixes: Array(mv[0]...mv[mv.count - 1]), moving: mv,
+                    outer: (i == 0, i == pieces.count - 1))
+        }
+    }
+
+    /// A step between consecutive on fixes that a train makes: at `f4_min_speed_mps` or
+    /// more on average, or standing in one station with at most `f4_max_fix_gap_s`
+    /// between the two fixes.
+    private func trainStep(_ run: Run, _ x: Int, _ y: Int) -> Bool {
+        let a = run.fixes[x], b = run.fixes[y]
+        let seconds = Double(b.tMs - a.tMs) / 1000
+        if abs(b.p - a.p) / seconds >= params.f4MinSpeedMps { return true }
+        if seconds > params.f4MaxFixGapS { return false }
+        guard let st = geometry.station(at: a.pos) else { return false }
+        return st == geometry.station(at: b.pos)
+    }
+
+    private func makeLeg(_ run: Run, index: Int, groups: [MovingGroup], range: (Int, Int), split: (Int, Int),
+                         onFixes: [Int], moving: [Int], outer: (first: Bool, last: Bool)) -> Leg {
         var outcome = LegOutcome.kept
         var firstDir: Double?, lastDir: Double?
         if let a = moving.first, let b = moving.last {
@@ -141,7 +192,8 @@ struct LegBuilder: Sendable {
         } else {
             outcome = .noProgress
         }
-        return Leg(run: index, firstTick: range.0, lastTick: range.1, onFixes: on, moving: moving,
+        return Leg(run: index, firstTick: range.0, lastTick: range.1, onFixes: onFixes, moving: moving,
+                   splitFirstTick: split.0, splitLastTick: split.1, outerFirst: outer.first, outerLast: outer.last,
                    arrivalGroupDir: lastDir, departureGroupDir: firstDir, outcome: outcome)
     }
 }
