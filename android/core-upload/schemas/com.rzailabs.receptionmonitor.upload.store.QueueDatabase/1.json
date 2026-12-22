@@ -1,0 +1,255 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "3169e23b438d351335348010f87fc0fb",
+    "entities": [
+      {
+        "tableName": "queued_rides",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`queue_order` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `ride_id` TEXT NOT NULL, `ride_secret` TEXT NOT NULL, `recording_id` TEXT, `leg_index` INTEGER NOT NULL, `chunk_count` INTEGER NOT NULL, `sample_count` INTEGER NOT NULL, `status` TEXT NOT NULL, `acked` TEXT NOT NULL, `answer` TEXT, `reason` TEXT, `queued_at` INTEGER NOT NULL, `next_at` INTEGER NOT NULL, `fails` INTEGER NOT NULL, `other_5xx` INTEGER NOT NULL, `waiting_update` INTEGER NOT NULL, `attempted` INTEGER NOT NULL, `delete_pending` INTEGER NOT NULL, `delete_next_at` INTEGER, `delete_fails` INTEGER NOT NULL, `delete_order` INTEGER, `release_not_before` TEXT, `from_station` TEXT NOT NULL, `to_station` TEXT NOT NULL, `started_hour` TEXT NOT NULL, `duration_s` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "order",
+            "columnName": "queue_order",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rideId",
+            "columnName": "ride_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rideSecret",
+            "columnName": "ride_secret",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordingId",
+            "columnName": "recording_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "legIndex",
+            "columnName": "leg_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "chunkCount",
+            "columnName": "chunk_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sampleCount",
+            "columnName": "sample_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "acked",
+            "columnName": "acked",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "answer",
+            "columnName": "answer",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "reason",
+            "columnName": "reason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "queuedAt",
+            "columnName": "queued_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nextAt",
+            "columnName": "next_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fails",
+            "columnName": "fails",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "other5xx",
+            "columnName": "other_5xx",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "waitingUpdate",
+            "columnName": "waiting_update",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "attempted",
+            "columnName": "attempted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletePending",
+            "columnName": "delete_pending",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deleteNextAt",
+            "columnName": "delete_next_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "deleteFails",
+            "columnName": "delete_fails",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deleteOrder",
+            "columnName": "delete_order",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "releaseNotBefore",
+            "columnName": "release_not_before",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fromStation",
+            "columnName": "from_station",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "toStation",
+            "columnName": "to_station",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedHour",
+            "columnName": "started_hour",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationS",
+            "columnName": "duration_s",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "queue_order"
+          ]
+        }
+      },
+      {
+        "tableName": "ride_bodies",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`queue_order` INTEGER NOT NULL, `kind` TEXT NOT NULL, `seq` INTEGER NOT NULL, `body` BLOB NOT NULL, PRIMARY KEY(`queue_order`, `kind`, `seq`))",
+        "fields": [
+          {
+            "fieldPath": "order",
+            "columnName": "queue_order",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seq",
+            "columnName": "seq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "body",
+            "columnName": "body",
+            "affinity": "BLOB",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "queue_order",
+            "kind",
+            "seq"
+          ]
+        }
+      },
+      {
+        "tableName": "prepared_recordings",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`recording_id` TEXT NOT NULL, PRIMARY KEY(`recording_id`))",
+        "fields": [
+          {
+            "fieldPath": "recordingId",
+            "columnName": "recording_id",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "recording_id"
+          ]
+        }
+      },
+      {
+        "tableName": "counters",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`name` TEXT NOT NULL, `value` INTEGER NOT NULL, PRIMARY KEY(`name`))",
+        "fields": [
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "name"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3169e23b438d351335348010f87fc0fb')"
+    ]
+  }
+}

@@ -1,5 +1,6 @@
 package com.rzailabs.receptionmonitor.privacy
 
+import com.rzailabs.receptionmonitor.model.RawTick
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
@@ -37,6 +38,13 @@ class PrivacyFilter(
     private val near = bundle?.let { NearStations(it, graph!!, params) }
 
     fun filter(rec: FilterRecording): FilterResult = filterTraced(rec).first
+
+    /**
+     * The only source of rides for the upload (W12): runs the filter on the recorder's raw
+     * ticks and returns the kept legs as [KeptRide]s, which nothing else can make.
+     */
+    fun keepForUpload(ticks: List<RawTick>, startElapsedMs: Long, startWallMs: Long): KeptRides =
+        KeptRides.select(this, bundle?.geomVersion ?: "", params.filterVersion, ticks, startElapsedMs, startWallMs)
 
     fun filterTraced(rec: FilterRecording): Pair<FilterResult, FilterTrace?> = try {
         run(rec)
