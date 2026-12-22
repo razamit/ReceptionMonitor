@@ -123,6 +123,7 @@ class DebugExportTest {
             classes = listOf(TickClass.ON, TickClass.ON, TickClass.NO_FIX, TickClass.OFF),
             usable = listOf(true, true, false, true),
             runs = listOf(0..1), runsWithKeptRide = emptyList(), movingGroupCount = 1,
+            rideSpans = emptyList(),
         )
         val buf = ByteArrayOutputStream()
         ExportZipWriter.write(buf, summary, ticks, ctx, FilterOutput(FilterResult(true, null, emptyList(), emptyList()), trace))
