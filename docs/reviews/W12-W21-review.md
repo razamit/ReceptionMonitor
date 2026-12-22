@@ -3,10 +3,11 @@
 Reviewer: Fable 5.2, high effort, 2026-12-22. Did not write this code. Reviewed on
 `main` at `fac8c5b` (holds "Merge W12" `39f51b7` and "Merge W21" `1f2fcaa`).
 
-Status: **S1 (privacy and deletion) done by reading. S2 and S3 not done.** The context
-guard stopped this run before any test, fault injection or mutation run was started.
-Every finding below says "read": none was confirmed by running code yet. The handoff
-names the runs that are still owed.
+Status: **S1 (privacy and deletion, by reading) and S2 (baseline runs, fault injection,
+concurrency, process death) done. S3 (mutation run, differences from the model, final
+phone test list) not done.** A finding marked "ran" was confirmed by a test that ran in a
+copy of `fac8c5b` (`/tmp/rm-review-upload/repo`); "read" means by reading only. The S2
+section below lists the runs and the test files the fix round can take over.
 
 Known and not repeated here: ticket 0027 (samples without a radio reading).
 
@@ -15,17 +16,19 @@ Known and not repeated here: ticket 0027 (samples without a radio reading).
 | Class | Count |
 |---|---|
 | Blocker | 2 (both iOS) |
-| Should-fix | 11 |
+| Should-fix | 12 (number 12 is new from S2) |
 | Note | 10 |
 
 Android: no blocker found by reading. The switch, the consent gate, the recording gate
 and the delete rules read as the report says. iOS: the queue rules match the model by
 reading, but the app around the queue has no switch and no consent gate, and a delete
-that cannot be saved is shown as done.
+that cannot be saved is shown as done. S2 confirmed B2 and should-fix 2, 9 and 10 by
+running, added should-fix 12, and dropped nothing. Both existing suites pass, also on 500
+fresh model cases.
 
 ## Blockers
 
-### B1. iOS has no upload switch, no consent gate and no recording gate (read)
+### B1. iOS has no upload switch, no consent gate and no recording gate (read; the conductor confirmed it in the code)
 
 - `ios/App/ReceptionMonitor/Coordinators/UploadCoordinator.swift:51-58`: `runOnce`
   calls `manager.submitPending` and then `queue.run()` at launch, on every activation,
@@ -53,7 +56,7 @@ Needed: the same four rules on iOS, in the core (so Linux tests cover them), and
 mode that sends only owed deletes. Not checked: where iOS takes `meta.consentVersion`
 from and whether recording itself is gated on consent (W22 scope by the report).
 
-### B2. iOS: a delete that cannot be saved is shown as done, and the ride comes back (read)
+### B2. iOS: a delete that cannot be saved is shown as done, and the ride comes back (ran)
 
 - `UploadQueue.swift:99-109`: `userDelete` changes the entry in memory first, then
   `try save()`. When the save throws (disk full is the realistic case; the state file is
@@ -69,22 +72,36 @@ from and whether recording itself is gated on consent (W22 scope by the report).
 
 So a failed delete is shown as done, and a deleted ride is sent after a restart. Needed:
 save first and change memory only on success (or roll back), cancel the request in
-flight in every case, and show the failure. Owed: a fault injection test with a store
-whose `saveState` throws (see handoff).
+flight in every case, and show the failure.
+
+Ran (`ReviewFaultInjectionTests.aDeleteThatCannotBeSavedIsNotShownAsDoneAndTheRideDoesNotComeBack`):
+chunk 0 out, disk full, Delete pressed. `userDelete` threw, `rides()` then showed
+`deleted` with a delete owed, `transport.cancel` was not called, the run ended `aborted`.
+A queue opened again on the same folder sent chunk 0, chunk 1 and finish, shows
+`uploaded`, and the server holds the ride. The sweep
+`aFullDiskAtAnySaveNeverShowsADeleteThatDoesNotHold` (disk full from each state save of
+three rider stories until the restart) ends badly at 19 of 22 points: at every save up
+to the one in `userDelete` the ride shows as deleted and is `uploaded` or `rejected`
+again after the restart; at the last save of each story it is should-fix 10 by another
+road.
 
 Android in the same situation: the database write throws before anything changed, the
 list still shows the ride, and the exception is uncaught in `viewModelScope`
-(`UploadsViewModel.kt:59`), which ends the app. Honest, but see note N9.
+(`UploadsViewModel.kt:59`), which ends the app. Honest, but see note N9. Ran
+(`ReviewFaultInjectionTest.aFullDiskAtAnyWriteNeverShowsADeleteThatDoesNotHold`, 23
+points): no point shows a delete that does not hold. The 3 points the test flags are a
+`dropUploadBodies` that throws after the status was stored: the ride is deleted for
+good, `userDelete` still throws, and the request in flight is not cancelled (see N8).
 
 ## Should-fix
 
-1. **iOS never releases a 426 hold (read).** `UploadQueue.appUpdated()`
+1. **iOS never releases a 426 hold (read; grep rerun, one hit, the definition).** `UploadQueue.appUpdated()`
    (`UploadQueue.swift:112`) has no caller in `ios/App` or in the sources (grep). A ride
    that met 426 waits until it expires at 30 days, also after the rider updated the app,
    and a delete call answered 426 stays owed for good. Android: `UploadSettings.onNewVersion`
    with the version code. Needs a stored last version on iOS and a test.
 
-2. **Android: a chunk can leave after the rider pressed Delete (read).**
+2. **Android: a chunk can leave after the rider pressed Delete (ran).**
    `UploadQueue.kt:144-151` picks the body under the lock and releases it; `send`
    (`:164-166`) sets `inFlight` only after `async` started. A `userDelete` (`:71-82`)
    that runs in between marks the ride deleted and finds no request to cancel, then the
@@ -93,7 +110,12 @@ list still shows the ride, and the exception is uncaught in `viewModelScope`
    requests in flight first") and the "no chunk after a delete" property do not hold in
    that window. The replay tests cannot reach it: they are single threaded. Fix: check
    the ride's status again inside `send` once `inFlight` is set, or set `inFlight` under
-   the lock. Owed: a test that forces the order with a dispatcher hook.
+   the lock. Ran (`ReviewFaultInjectionTest.noChunkLeavesAfterADeleteThatLandsBeforeTheRequestIsRegistered`,
+a dispatcher that runs `userDelete` on the dispatch of the `async` in `send`): the
+order was "userDelete returned", then "sent chunk 0"; the ride is `deleted` with the
+delete owed. The window is a few instructions wide, so it is rare on a phone. Six
+threads running and one deleting through `UploadManager` (30 rides) never overlapped a
+request or sent an answered one twice.
 
 3. **Android My rides hides the ride ID and deletion code as soon as a ride is deleted
    on the phone (read).** `UploadViews.kt:57` hides both for every `DELETED` row, also
@@ -140,18 +162,25 @@ list still shows the ride, and the exception is uncaught in `viewModelScope`
    open; for deletes it should not stay open. Whether the background session delivers a
    handed-over delete by itself after the app is closed needs a phone test.
 
-9. **iOS keeps the chunk and finish bodies of final rides for good (read).**
+9. **iOS keeps the chunk and finish bodies of final rides for good (ran).**
    `removeBodies` is called only from `userDelete` and a settled delete
    (`UploadQueue.swift:108`, `:217`). Uploaded, refused and expired rides keep their
    filtered positions on the phone with no end date, while raw ticks go after 7 days.
    Android drops them when a ride turns final (`UploadQueue.kt:194`, `:203`, `:212`).
+    Ran (`finalRidesKeepNoChunkOrFinishBody`): `chunk-0`, `chunk-1` and `finish` are
+    still in the ride folder after `uploaded`, after a 400 and after expiry.
 
-10. **iOS: a kill right after a settled delete leaves a stuck entry (read).**
+10. **iOS: a kill right after a settled delete leaves a stuck entry (ran).**
     `UploadQueue.swift:210-217` removes the delete body at once, while the state is
     saved only at the next request or the end of the pass. After a kill in between, the
     file says `deletePending` and the body is gone, so `hand` (`:225`) answers "no
     answer" on every run: "Deleting from the server" for good, nothing sent. Save before
-    removing the files. Owed: fault injection.
+    removing the files. Ran (`aKillAtAnyEffectStillEndsInACleanDelete`: a kill before
+    and after every store write and request of three rider stories, 80 points): 6 end
+    badly, all of them this one (after `removeBodies`, or before the save that follows
+    it, in each story): the delete is still owed after 8 more days of daily runs and no
+    delete call was sent in them. The other 74 points end clean. The same sweep on
+    Android (68 points) has no stuck delete.
 
 11. **Android release builds take any ingest address from a Gradle property (read).**
     `android/core-upload/build.gradle.kts:6-15` accepts `http://` for every build type
@@ -162,6 +191,23 @@ list still shows the ride, and the exception is uncaught in `viewModelScope`
     Checked: the merged release manifest of today's 08:06 build has no
     `networkSecurityConfig`, no cleartext flag and is not debuggable; the debug one has
     the config; `~/.gradle/gradle.properties` on this server has no such key.
+
+12. **iOS: a chunk can leave after the rider pressed Delete (ran; new in S2).** The
+    twin of number 2. The queue actor is free while `transport.send` runs
+    (`UploadQueue.swift:228`), and both transports know a request only once its task
+    exists: `HTTPUploadTransport.swift:43` registers it inside the continuation, and
+    `BackgroundUploadTransport.swift:108-125` first awaits `session.allTasks`. A
+    `userDelete` in that stretch saves, calls `cancel`, which finds no task
+    (`HTTPUploadTransport.swift:49`, `BackgroundUploadTransport.swift:130`), and removes
+    the body files; then the task starts and the chunk goes out. On the background
+    transport the stretch is as long as `session.allTasks` takes. The delete call is
+    owed and follows in the next pass, so the server ends without the ride. Ran:
+    `noChunkLeavesAfterADeleteThatCameBeforeTheRequestStarted` (a transport that starts
+    late: My rides showed `deleted`, one cancel call, then chunk 0 left) and
+    `theHTTPTransportSendsNoChunkOfARideAfterItsCancel` (the real URLSession transport
+    on a stub protocol: a chunk handed over after `cancel` was sent and answered 200).
+    Fix: the transports refuse chunk and finish of a ride once `cancel` was called for
+    it (the queue never sends them again), and still send the delete call.
 
 ## Notes
 
@@ -174,6 +220,10 @@ list still shows the ride, and the exception is uncaught in `viewModelScope`
   (`QueueClock.kt:42`), iOS adds nothing (`QueueClock.swift`). On Android a wall clock
   correction between the last queue run and a reboot can expire every ride at once
   (data loss, and a delete call for each ride already started). Review note 16 is open.
+  Ran (`aWallClockSetAheadBeforeARebootDoesNotGiveUpFreshRides`): a change of 31 days
+  while the phone runs moved queue time by 0; the same change with no queue clock read
+  before a reboot moved it by 31 days, and two rides five minutes old ended
+  `rejected`, `expired`, each with a delete owed.
 - N3. Both, by the model's rule: any 4xx outside the list is final and the bodies are
   dropped. A gateway 401, 403 or 408 on the hosted address (the apps send no
   Authorization header) would refuse every ride for good on first contact. Test the
@@ -191,7 +241,10 @@ list still shows the ride, and the exception is uncaught in `viewModelScope`
   after the server confirmed the delete; iOS drops the code then.
 - N8. Android `userDelete` writes the status and drops the bodies in two transactions
   (`UploadQueue.kt:77-78`); a kill in between leaves the bodies of a deleted ride on
-  disk. They are never sent (the ride is final).
+  disk. They are never sent (the ride is final). Ran (Android kill sweep, 2 of 68
+  points): the two chunk bodies stay for good, nothing removes them later. When
+  `dropUploadBodies` throws, `userDelete` also leaves before it cancels the request in
+  flight (`UploadQueue.kt:81`).
 - N9. Android: a database failure during Delete is uncaught in `viewModelScope`
   (`UploadsViewModel.kt:59`) and ends the app.
 - N10. Logs (grep over `android/core-upload/src/main`, the app's upload files,
@@ -222,10 +275,69 @@ Android run sends owed deletes only; delete answers follow the model on both pla
 (200, 404, 410 end it, 426 waits, 429, 5xx and no answer retry, other codes give
 `delete_failed`, which both apps show as failed with the code and the form).
 
+## S2: what was run
+
+All in `/tmp/rm-review-upload/repo`, a copy of `fac8c5b`. No product file was changed
+for S2.
+
+| Run | Result |
+|---|---|
+| iOS `swift test --filter ReceptionUploadTests` (Docker, swift:6.4) | 31 tests in 7 suites pass |
+| iOS `ClientQueueModelTests` with 500 generated cases, seed 771122 | 500 cases, 0 failures (172 s) |
+| Android `:core-upload:testDebugUnitTest` with the same 500 cases | 38 existing tests pass, 1 skipped (`LocalStackE2eTest`, no stack given) |
+| iOS review tests, 9 | 2 pass, 7 fail as expected: B2 (2 tests), should-fix 9, 10 (2 tests), 12 (2 tests) |
+| Android review tests, 6 | 2 pass, 4 fail as expected: should-fix 2, N2, N8 (2 tests) |
+
+The review's tests state the wanted behaviour, so each failing one should pass after
+its fix. Each prints lines starting with `OBSERVED` that say what the code did.
+
+- `/tmp/rm-review-upload/tests-for-fix/ios/ReviewFaultInjectionTests.swift` (goes in
+  `ios/ReceptionCore/Tests/ReceptionUploadTests/`), with `run-on-fac8c5b.log`. It brings
+  a `Fuse` (ends the process before or after effect number k), a `FaultyStore` (the real
+  file store behind the fuse, plus a full disk from save k) and a `WireTransport` (keeps
+  what left the phone and which rides a small server holds).
+  - `aDeleteThatCannotBeSavedIsNotShownAsDoneAndTheRideDoesNotComeBack`: B2. Fails.
+  - `aFullDiskAtAnySaveNeverShowsADeleteThatDoesNotHold`: B2 at every save. Fails, 19 of 22.
+  - `aKillAtAnyEffectStillEndsInACleanDelete`: process death, 80 points. Fails, 6 (should-fix 10).
+  - `aKillRightAfterAConfirmedDeleteDoesNotLeaveADeleteOwedForGood`: should-fix 10 alone. Fails.
+  - `finalRidesKeepNoChunkOrFinishBody`: should-fix 9. Fails.
+  - `noChunkLeavesAfterADeleteThatCameBeforeTheRequestStarted`: should-fix 12 at the
+    queue, with the test's own late-start transport. Fails. It passes only if the queue
+    itself closes the window; with a fix in the transports, keep the next test instead.
+  - `theHTTPTransportSendsNoChunkOfARideAfterItsCancel`: should-fix 12 at the real
+    transport. Fails.
+  - `aDeleteThrough429AndNoNetworkWaitsAndEndsConfirmed`: passes (Retry-After of two
+    hours and the next backoff step are waited out, three delete calls, nothing else).
+  - `deletingAWaitingRideDuringARunSendsNothingOfIt`: passes.
+- `/tmp/rm-review-upload/tests-for-fix/android/ReviewFaultInjectionTest.kt` (goes in
+  `android/core-upload/src/test/kotlin/com/rzailabs/receptionmonitor/upload/queue/`),
+  with `run-on-fac8c5b.xml`. Same `Fuse`, `FaultyStore`, `Wire`.
+  - `noChunkLeavesAfterADeleteThatLandsBeforeTheRequestIsRegistered`: should-fix 2. Fails.
+  - `aKillAtAnyEffectStillEndsInACleanDelete`: 68 points. Fails, 2 (N8).
+  - `aFullDiskAtAnyWriteNeverShowsADeleteThatDoesNotHold`: 23 points. Fails, 3 (N8: the
+    delete holds, but `userDelete` throws after it was stored).
+  - `aWallClockSetAheadBeforeARebootDoesNotGiveUpFreshRides`: N2. Fails. It describes a
+    known limit; take it over only if N2 is fixed.
+  - `runsAndDeletesFromManyThreadsNeverOverlapOrRepeatARequest`: passes.
+  - `aDeleteThrough429AndNoNetworkWaitsAndEndsConfirmed`: passes.
+
+Two runs at once: on iOS the queue is one actor and a second `run()` is coalesced (the
+existing `overlappingRunsCoalesce` passes); on Android `UploadManager.runLock` holds, as
+the many threads test shows. Both replay drivers do the rider's delete on a fresh queue
+object with no request out, so the model cases never reach should-fix 2 or 12.
+
 ## Not checked
 
-- Nothing was run: no test suite, no fault injection, no mutation run, on either
-  platform. S2 and S3 are open in full.
+- S3 is open in full: no mutation run, no list of differences from the model beyond
+  what reading and S2 showed, and the phone test list below is still the S1 one.
+- Should-fix 1, 3, 4, 5, 6, 7, 8 and 11 and blocker B1 are by reading only. They sit in
+  the app layer, the UI, the build file or on a device, where no test runs on this
+  server.
+- The iOS app target (`ios/App`) and `BackgroundUploadTransport` do not build on Linux,
+  so should-fix 12 on the background transport is by reading; the queue side and the
+  URLSession transport were run.
+- Kill and full disk points were swept for one ride of two chunks in three rider
+  stories, not for several rides or for a kill during `enqueue`.
 - The type design proof that only filter output can be queued was read only at the
   surface (private constructors and internal factories of `KeptRide`, `KeptSample`,
   `KeptRides`, `PreparedRide`; `PackagedRide` has no public initializer). The tests
@@ -239,7 +351,7 @@ Android run sends owed deletes only; delete answers follow the model on both pla
   of outside requests).
 - Platform differences against the model beyond what reading showed (S3).
 
-## Phone test list (so far, from reading)
+## Phone test list (from S1 and S2; S3 will make it final)
 
 Android:
 - Switch off, address set: no request in a capture over a day, across app start,
@@ -261,3 +373,5 @@ iOS:
 - Phone locked while a task reads its body file (data protection class).
 - Headers on the wire (language, user agent) and a redirecting host.
 - Full disk during Delete (B2) and a kill right after a delete answer (should-fix 10).
+- Delete pressed at the moment a chunk is handed to the background session, many
+  times in a row with a capture running: no chunk after the tap (should-fix 12).
