@@ -1,0 +1,75 @@
+package com.rzailabs.receptionmonitor.privacy
+
+/**
+ * The invariants of SPEC.md section 5, checked on one recording and its result.
+ * Returns the broken ones, empty when all hold.
+ */
+object Invariants {
+    private const val CENTERLINE_M = 1.0
+    private const val STATION_REACH_M = 300.0
+
+    fun check(case: PrivacyCase, filter: PrivacyFilter): List<String> {
+        val bad = mutableListOf<String>()
+        val (res, trace) = filter.filterTraced(case.recording)
+        if (!res.ok) return bad
+        trace!!
+        val bundle = CaseFiles.bundle(case.geometry)
+        val zones = StationZones(bundle, TrackGraph(bundle))
+        val n = case.recording.ticks!!.size
+
+        // 1. Ticks of the recording, rising within a ride, none in two rides.
+        val seen = mutableSetOf<Int>()
+        for ((ri, ride) in res.rides.withIndex()) {
+            val ticks = ride.samples.map { it.tick }
+            if (ticks.any { it !in 0 until n }) bad += "1: ride $ri tick outside the recording"
+            if (ticks.zipWithNext().any { (a, b) -> b <= a }) bad += "1: ride $ri ticks do not rise"
+            if (ticks.any { !seen.add(it) }) bad += "1: ride $ri shares a tick"
+            if (ride.sampleCount != ride.samples.size) bad += "1: ride $ri sample_count"
+        }
+
+        // 2. Every sample point within 1 m of the centerline.
+        for ((ri, ride) in res.rides.withIndex()) {
+            val far = ride.samples.firstOrNull { bundle.nearestTrack(it.lat, it.lon).d > CENTERLINE_M }
+            if (far != null) bad += "2: ride $ri tick ${far.tick} is ${bundle.nearestTrack(far.lat, far.lon).d} m off"
+        }
+
+        // 3. First sample at most 300 m past a station zone, last at most 300 m short of another.
+        for ((ri, ride) in res.rides.withIndex()) {
+            val from = bundle.stations.indexOfFirst { it.id == ride.fromStation }
+            val to = bundle.stations.indexOfFirst { it.id == ride.toStation }
+            if (from < 0 || to < 0 || from == to) bad += "3: ride $ri stations ${ride.fromStation} ${ride.toStation}"
+            else {
+                val first = ride.samples.first().let { TrackPos(bundle.lineIndex(it.line), it.m) }
+                val last = ride.samples.last().let { TrackPos(bundle.lineIndex(it.line), it.m) }
+                if (zones.distanceToZone(first, from) > STATION_REACH_M) bad += "3: ride $ri starts far from ${ride.fromStation}"
+                if (zones.distanceToZone(last, to) > STATION_REACH_M) bad += "3: ride $ri ends far from ${ride.toStation}"
+            }
+        }
+
+        // 4. No sample outside its leg's range or F7 extension.
+        val kept = res.legs.filter { it.outcome == LegOutcome.KEPT }
+        if (kept.size != res.rides.size) bad += "4: ${kept.size} kept legs, ${res.rides.size} rides"
+        for ((ri, pair) in kept.zip(res.rides).withIndex()) {
+            val (leg, ride) = pair
+            for (s in ride.samples) {
+                val inside = s.tick in leg.firstTick..leg.lastTick
+                val before = s.tick < leg.firstTick && leg.f7Start != null && s.locSource == LocSource.EXTRAPOLATED
+                val after = s.tick > leg.lastTick && leg.f7End != null && s.locSource == LocSource.EXTRAPOLATED
+                if (!inside && !before && !after) bad += "4: ride $ri tick ${s.tick} outside leg ${leg.firstTick}-${leg.lastTick}"
+            }
+        }
+
+        // 5. No moving group, no ride. Also with every speed below the moving threshold.
+        if (trace.movingGroupCount == 0 && res.rides.isNotEmpty()) bad += "5: rides without a moving group"
+        val slow = case.recording.copy(ticks = case.recording.ticks.map { t ->
+            t.copy(fix = t.fix?.copy(speedMps = 3.0, speedPresent = true))
+        })
+        if (filter.filter(slow).rides.isNotEmpty()) bad += "5: rides from a recording at 3 m/s"
+
+        // 6. Determinism: same input, same result, also from a fresh filter.
+        val again = filter.filter(case.recording)
+        val fresh = PrivacyFilter(bundle, CaseFiles.params).filter(case.recording)
+        if (again.toString() != res.toString() || fresh.toString() != res.toString()) bad += "6: not deterministic"
+        return bad
+    }
+}

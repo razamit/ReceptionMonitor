@@ -1,0 +1,44 @@
+name: privacy-nightly
+
+# 10,000 generated privacy cases a night (plan section 4, "Property tests on each
+# platform"), in four shards with their own seeds. The reference model writes the
+# expected results; the Android filter runs and compares.
+
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android filter, shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Reference model
+        working-directory: tools/privacy_ref
+        run: pip install -r requirements.txt
+      - name: 2,500 new cases
+        working-directory: tools/privacy_ref
+        run: python -m gen.emit_cases --count 2500 --seed-base $(( (${{ github.run_id }} % 100000 * 4 + ${{ matrix.shard }}) * 10000000 )) --out "$RUNNER_TEMP/privacy-cases"
+      - name: Filter matches the model; invariants and non-interference
+        working-directory: android
+        env:
+          PRIVACY_CASES_DIR: ${{ runner.temp }}/privacy-cases
+        run: ./gradlew :core-privacy:test
