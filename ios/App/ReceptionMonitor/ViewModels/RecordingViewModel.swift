@@ -14,6 +14,8 @@ final class RecordingViewModel {
     /// False until launch housekeeping (recovery and purge) has run, so Start cannot
     /// race it.
     private(set) var isReady = false
+    /// Called when a recording ends, so the upload flow can pick it up.
+    var onRecordingEnded: (() -> Void)?
 
     private let manager: RecordingManager
     private let location: CoreLocationSource
@@ -37,7 +39,9 @@ final class RecordingViewModel {
     /// Follows the manager's status for the life of the app.
     func observe() async {
         for await next in await manager.statusUpdates() {
+            let wasRecording = status.phase == .recording
             status = next
+            if wasRecording && next.phase != .recording { onRecordingEnded?() }
         }
     }
 

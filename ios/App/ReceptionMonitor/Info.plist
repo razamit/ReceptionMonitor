@@ -21,6 +21,8 @@
 	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+	<key>RMIngestEndpoint</key>
+	<string>$(RM_INGEST_ENDPOINT)</string>
 	<key>RMNetTestEndpoint</key>
 	<string>$(RM_NETTEST_ENDPOINT)</string>
 	<key>CFBundleShortVersionString</key>
