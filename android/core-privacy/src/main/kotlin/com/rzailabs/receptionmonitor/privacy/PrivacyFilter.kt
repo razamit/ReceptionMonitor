@@ -7,8 +7,13 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.ceil
 
-/** Runs and their core ranges, for the property tests (NI-1 window, invariant 5). */
+/**
+ * What the property tests need beside the result (NI-1 window, invariant 5): each
+ * tick's class and F1 verdict, the runs' core ranges, and the number of moving groups.
+ */
 class FilterTrace(
+    val classes: List<TickClass>,
+    val usable: List<Boolean>,
     val runs: List<IntRange>,
     val runsWithKeptRide: List<IntRange>,
     val movingGroupCount: Int,
@@ -88,6 +93,8 @@ class PrivacyFilter(
             )
         }
         val trace = FilterTrace(
+            classes = infos.map { it.cls },
+            usable = infos.map { it.nearest != null },
             runs = runs.map { it.firstTick..it.lastTick },
             runsWithKeptRide = runs.filter { it in keptRuns }.map { it.firstTick..it.lastTick },
             movingGroupCount = groupCount,

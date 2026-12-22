@@ -74,3 +74,28 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
       - name: Unit, Robolectric and model contract tests, debug build
         run: ./gradlew test assembleDebug
+
+  android-privacy:
+    name: Android privacy filter, generated cases
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Reference model
+        working-directory: tools/privacy_ref
+        run: pip install -r requirements.txt
+      - name: 500 new cases from the reference model (plan section 4)
+        working-directory: tools/privacy_ref
+        run: python -m gen.emit_cases --count 500 --seed-base $(( ${{ github.run_id }} % 100000 * 1000000 )) --out "$RUNNER_TEMP/privacy-cases"
+      - name: Filter matches the model; invariants and non-interference
+        working-directory: android
+        env:
+          PRIVACY_CASES_DIR: ${{ runner.temp }}/privacy-cases
+        run: ./gradlew :core-privacy:test

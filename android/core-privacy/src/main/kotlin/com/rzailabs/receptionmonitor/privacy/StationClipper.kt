@@ -13,17 +13,19 @@ internal class StationClipper(
         val station = placed.map { zones.stationAt(it.pos) }
         val n = placed.size
 
-        // Start: a is the index of the last tick in S1.
+        // Start: a is the index of the last tick in S1. When F7 applied at the start and
+        // no tick lies in its station, that station is S1 as it is: no overshoot check.
         var s1: Int
         var a: Int
-        if (start != null && station.none { it == start.station }) {
-            s1 = start.station
+        val f7Start = start != null && station.none { it == start.station }
+        if (f7Start) {
+            s1 = start!!.station
             a = -1
         } else {
             s1 = station.firstOrNull { it != null } ?: return null
             a = station.lastIndexOf(s1)
         }
-        while (true) {
+        while (!f7Start) {
             if (a + 1 >= n) return null
             if (zones.distanceToZone(placed[a + 1].pos, s1) <= p.f6MaxOvershootM) break
             val next = (a + 1 until n).firstOrNull { station[it] != null } ?: return null
@@ -31,18 +33,20 @@ internal class StationClipper(
             a = (0 until n).last { station[it] == s1 }
         }
 
-        // End: b is the index of the first tick after a in Sn.
+        // End: b is the index of the first tick after a in Sn; the F7 case as for the start.
         var sn: Int
         var b: Int
-        if (end != null && station.none { it == end.station }) {
-            sn = end.station
+        val f7End = end != null && station.none { it == end.station }
+        if (f7End) {
+            sn = end!!.station
             b = n
         } else {
             val last = (n - 1 downTo a + 1).firstOrNull { station[it] != null } ?: return null
             sn = station[last]!!
             b = (a + 1 until n).first { station[it] == sn }
         }
-        while (true) {
+        if (b - 1 <= a) return null
+        while (!f7End) {
             if (b - 1 <= a) return null
             if (zones.distanceToZone(placed[b - 1].pos, sn) <= p.f6MaxOvershootM) break
             val prev = (b - 1 downTo a + 1).firstOrNull { station[it] != null } ?: return null
