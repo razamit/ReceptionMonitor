@@ -10,7 +10,6 @@ import pytest
 
 from ingest_gen import histories as H
 from ingest_ref import clock
-from ingest_ref.publication import field_stats
 
 
 @pytest.fixture(scope="module")
@@ -96,29 +95,12 @@ def test_filter_allowlist_removes_and_restores(g, cfg):
     assert len(m.publication.public["rides"]) == n
 
 
-def _ride(maker, model, pair, batch):
-    return {"header": {"device_maker": maker, "device_model": model, "platform": "ios",
-                       "os_version": "18", "app_version": "1.0.0", "operator_mccmnc": "42502",
-                       "budget_profile": "light", "filter_version": 1,
-                       "started_hour": "2027-01-05T07:00:00+02:00"},
-            "from_station": pair[0], "to_station": pair[1], "publish_batch": batch}
-
-
-def test_field_thresholds_fold_and_round():
-    pc = {"field_value_min_rides": 20, "field_value_min_pairs": 5, "field_value_min_batches": 4,
-          "count_round_to": 5}
-    rides = {}
-    k = 0
-    for i in range(24):  # named: 24 rides, 6 pairs, 4 batches -> 20
-        rides[k] = _ride("Apple", "A", (f"s{i % 6}", "z"), f"W{i % 4}")
-        k += 1
-    for i in range(23):  # one pair only: not named, and its maker fold has one pair too
-        rides[k] = _ride("Apple", "B", ("s0", "z"), f"W{i % 4}")
-        k += 1
-    for i in range(7):  # few rides: folds, fold too small -> other
-        rides[k] = _ride("Tiny", "C", (f"s{i}", "z"), f"W{i % 4}")
-        k += 1
-    fs = field_stats(rides, pc)
-    assert fs["device_model"] == {"A": 20, "other": 30}
-    assert fs["device_maker"] == {"Apple": 45, "other": 5}
-    assert fs["roaming"] == {} and fs["os_version"] == {"ios 18": 50}
+def test_no_device_or_sim_value_is_public(runs):
+    """Decision 29: nothing public is keyed by a header field that stands only server side."""
+    private = ("device_maker", "device_model", "os_version", "app_version", "sim_mccmnc")
+    for _, _, m, _ in runs:
+        assert set(m.publication.public) == {"rides", "ride_files", "tombstones", "releases"}
+        text = json.dumps(m.publication.public)
+        for r in m.server.rides.values():
+            assert r["header"]["device_model"] not in text
+        assert not any(k in text for k in private)

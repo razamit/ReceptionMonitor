@@ -22,9 +22,7 @@ START = dt.date(2027, 3, 22)
 
 def scaled_config(cfg):
     return with_values(cfg, accepted_filter_versions=[1, 2], publish_filter_versions=[1],
-                       publication={"min_batch_rides": 6, "small_pair_rides": 3,
-                                    "field_value_min_rides": 4, "field_value_min_pairs": 2,
-                                    "field_value_min_batches": 2, "count_round_to": 2})
+                       publication={"min_batch_rides": 6, "small_pair_rides": 3})
 
 
 def plan_history(rng, g, weeks=8):

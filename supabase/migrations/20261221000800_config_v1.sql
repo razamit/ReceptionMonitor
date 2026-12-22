@@ -15,5 +15,5 @@ insert into app.config (key, value, note) values
   ('summary_cap', $rm_json${"ride_events":1000,"ride_segments":1000}$rm_json$::jsonb, 'plan section 5, Summary cap'),
   ('breaker', $rm_json${"db_attested_only_bytes":367001600,"db_closed_bytes":445644800,"storage_attested_only_bytes":734003200,"storage_closed_bytes":891289600}$rm_json$::jsonb, 'plan section 5, Breaker'),
   ('housekeeping', $rm_json${"limiter_key_hours":48,"open_ride_hours":24,"rejected_stub_hours":24}$rm_json$::jsonb, 'plan section 5, Housekeeping'),
-  ('publication', $rm_json${"count_round_to":5,"field_value_min_batches":4,"field_value_min_pairs":5,"field_value_min_rides":20,"min_batch_rides":20,"min_rides_shown":5,"small_pair_rides":5}$rm_json$::jsonb, 'plan section 4, Time, publication and identity')
+  ('publication', $rm_json${"min_batch_rides":20,"min_rides_shown":5,"small_pair_rides":5}$rm_json$::jsonb, 'plan section 4, Time, publication and identity')
 on conflict (key) do update set value = excluded.value, note = excluded.note;

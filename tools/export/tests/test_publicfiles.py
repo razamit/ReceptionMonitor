@@ -80,15 +80,18 @@ def test_statistics_do_not_depend_on_row_order():
 def test_index_and_empty_files_are_valid():
     idx = P.index({"batch": "2027-W12", "released_on": "2027-04-05"}, "2026-12-20.2", ["all", "2027-03", "2027-W12"])
     for key, obj in (("index.json", idx), ("rides/index.json", P.rides_index([])), ("tombstones.json", P.tombstones([])),
-                     ("field_stats.json", P.field_stats([])), ("route_stats.json", P.route_stats([], "2026-12-20.2"))):
+                     ("route_stats.json", P.route_stats([], "2026-12-20.2"))):
         assert errors(key, P.dumps(obj)) == []
     assert [p["kind"] for p in idx["periods"]] == ["all", "month", "week"]
 
 
-def test_an_index_without_field_stats_is_still_valid():
+def test_no_file_of_values_by_phone_or_sim():
+    """Decision 29: the format has no field_stats.json, and the index may not name one."""
     idx = P.index({"batch": "2027-W12", "released_on": "2027-04-05"}, "2026-12-20.2", ["all"])
-    del idx["files"]["field_stats"]
-    assert errors("index.json", P.dumps(idx)) == []
+    assert "field_stats" not in idx["files"]
+    idx["files"]["field_stats"] = "field_stats.json"
+    assert errors("index.json", P.dumps(idx)) != []
+    assert not list(P.SCHEMA_DIR.glob("field_stats*"))
 
 
 def test_private_objects_carry_no_time_and_random_names():

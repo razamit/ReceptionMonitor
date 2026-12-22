@@ -5,7 +5,7 @@
 -- period_rule, so the public ride view never reads started_hour and a released record
 -- never changes. ride_segments gets the rat_class 'all' rows that staging writes from
 -- the samples before they are deleted. ride_summaries holds one row per staged ride with
--- the ride level values that route_stats and field_stats need. ride_objects maps a ride
+-- the ride level values that route_stats needs. ride_objects maps a ride
 -- to its private Storage objects, which carry random keys (plan section 13, item 13).
 
 alter table app.rides add column route_id text;
@@ -34,7 +34,7 @@ create table app.ride_summaries (
   nr_share real check (nr_share between 0 and 1),
   dropouts smallint not null check (dropouts >= 0)
 );
-comment on table app.ride_summaries is 'Ride level values written at staging (W24), read by route_stats and field_stats.';
+comment on table app.ride_summaries is 'Ride level values written at staging (W24), read by route_stats.';
 
 create table app.ride_objects (
   object_key text primary key check (object_key ~ '^(archive|staged)/[0-9a-f]{32}\.json\.gz$'),
@@ -77,42 +77,10 @@ create table app.route_stats (
 );
 comment on table app.route_stats is 'Per route, period, network group, platform and trust: rides and medians of ride values (ticket 0019: one count per metric).';
 
--- field_stats: the W05 fix round checks (count a multiple of 5, a named value at least
--- 20 rides) hard-code the production config. They move into a trigger that reads the
--- publication config, so a test project with lower thresholds (plan re-check item 10)
--- keeps the same guard. A model under the floor folds into '<maker> (other models)',
--- which is named by the same rule (ticket 0015); everything left is 'other', which
--- alone may be smaller. kind says which of the three a row is.
-alter table app.field_stats drop constraint field_stats_named_value_floor;
-alter table app.field_stats drop constraint field_stats_ride_count_check;
-alter table app.field_stats add column kind text not null default 'named'
-  check (kind in ('named', 'fold', 'other'));
-alter table app.field_stats alter column kind drop default;
-alter table app.field_stats add constraint field_stats_kind_value
-  check ((kind = 'other') = (value = 'other')
-         and (kind <> 'fold' or (field = 'device_model' and value like '% (other models)')));
-alter table app.field_stats add constraint field_stats_positive check (ride_count > 0);
-
-create function app.field_stats_guard() returns trigger
-language plpgsql set search_path = ''
-as $$
-declare
-  pc jsonb := (select c.value from app.config c where c.key = 'publication');
-begin
-  if pc is null then
-    raise exception 'field_stats: no publication config';
-  end if;
-  if new.ride_count % (pc->>'count_round_to')::int <> 0 then
-    raise exception 'field_stats: count not rounded';
-  end if;
-  if new.kind <> 'other' and new.ride_count < (pc->>'field_value_min_rides')::int then
-    raise exception 'field_stats: named value under the floor';
-  end if;
-  return new;
-end;
-$$;
-create trigger field_stats_guard before insert or update on app.field_stats
-  for each row execute function app.field_stats_guard();
+-- Decision 29: counts and medians per phone maker, model, version or SIM are not
+-- published. Whoever keeps two weekly copies can pin a changed row on one ride ID (W24
+-- review, findings 1 and 2), so the W05 table goes and nothing computes them.
+drop table app.field_stats;
 
 do $$
 declare

@@ -39,3 +39,7 @@ A whole-row reference such as `to_jsonb(g)` passes the lineage check in
 supabase/tests/03 (mutation N01 missed). Harmless on geometry today, but once W24
 allowlists ride tables it would publish `secret_hash`, `lat`, `lon`. W24 must make the
 lineage check reject whole-row references in `api` views, with a test.
+
+## 2026-12-22
+`field_stats` is not published (decision 29); its table, view and floor are gone. The points
+about it above are history.

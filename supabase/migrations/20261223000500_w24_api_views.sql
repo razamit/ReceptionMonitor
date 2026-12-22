@@ -10,9 +10,8 @@
 -- - samples_public, ride_events_public: rides that are processed and not yet staged,
 --   which the nightly job stages. No lat, lon or cell_id; events carry no values (cell
 --   and radio values stay server only until reviewed, plan section 2).
--- - segment_stats_public, route_stats_public, field_stats_public: the tables that
---   app.refresh_public_stats() wrote from visible rides; field_stats is thresholded and
---   rounded there.
+-- - segment_stats_public, route_stats_public: the tables that app.refresh_public_stats()
+--   wrote from visible rides. No view of statistics by phone, version or SIM (decision 29).
 -- - deletions_public: IDs of deleted rides that had been released (plan section 11, row 9
 --   assumes a public list of released rides only).
 -- - releases_public: batch label and date of each release.
@@ -60,12 +59,6 @@ select s.route_id, pg_catalog.regexp_replace(s.period, '-M', '-') as period, s.n
        s.platform, s.trust_level, s.metric, s.ride_count, s.p50
 from app.route_stats s;
 
-create view api.field_stats_public with (security_barrier) as
-select f.field, f.value, f.ride_count, f.latency_med, f.down_kbps_med, f.up_kbps_med,
-       f.rsrp_med, f.sinr_med
-from app.field_stats f
-where f.ride_count > 0;
-
 create view api.deletions_public with (security_barrier) as
 select d.ride_id from app.deletions d where d.was_published;
 
@@ -79,7 +72,7 @@ declare
   v text;
 begin
   foreach v in array array['api.rides_public', 'api.samples_public', 'api.ride_events_public',
-    'api.segment_stats_public', 'api.route_stats_public', 'api.field_stats_public',
+    'api.segment_stats_public', 'api.route_stats_public',
     'api.deletions_public', 'api.releases_public'] loop
     execute format('revoke all on %s from public, anon, authenticated, service_role, exporter', v);
     execute format('grant select on %s to exporter', v);
