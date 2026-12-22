@@ -1,6 +1,8 @@
 package com.rzailabs.receptionmonitor.upload
 
 import com.rzailabs.receptionmonitor.model.ResponseStatus
+import com.rzailabs.receptionmonitor.model.TickReadings
+import com.rzailabs.receptionmonitor.privacy.RawRecordingAdapter
 import com.rzailabs.receptionmonitor.upload.chunk.ChunkBuilder
 import com.rzailabs.receptionmonitor.upload.chunk.PreparedRide
 import com.rzailabs.receptionmonitor.upload.net.HttpTransport
@@ -32,13 +34,20 @@ class LocalStackE2eTest {
     @Test
     fun uploadFinishDeleteAgainstTheLocalStack() = runBlocking {
         assumeTrue("RM_E2E_INGEST_BASE not set", base.isNotBlank())
-        val (filter, rec) = TestRides.fromCase("e-grid-break-012")
+        val (filter, plain) = TestRides.fromCase(CASE)
+        // The radio sampler gave nothing on the first three samples of every leg: they are
+        // sent all the same, so the server's C3 sees the true start.
+        val silent = filter.filter(
+            RawRecordingAdapter.toRecording(plain.ticks, plain.startElapsedMs, plain.startWallMs, 1, "2026-12-20.2"),
+        ).rides.flatMap { r -> r.samples.take(3).map { it.tick } }.toSet()
+        val (_, rec) = TestRides.fromCase(CASE) { i -> if (i in silent) TickReadings() else TestRides.readingsFor(i) }
         // The server takes started_hour from the last 30 days only: move the recording to
         // three hours ago. Offsets and positions do not change.
         val shift = System.currentTimeMillis() - 3 * 3_600_000L - rec.startWallMs
         val ticks = rec.ticks.map { t -> t.copy(wallMs = t.wallMs + shift, fix = t.fix?.copy(wallMs = t.fix!!.wallMs + shift)) }
         val kept = filter.keepForUpload(ticks, rec.startElapsedMs, rec.startWallMs + shift)
         assertTrue(kept.rides.isNotEmpty())
+        assertTrue(kept.rides.all { r -> r.samples.take(3).all { it.readings.radio == null } })
 
         val transport = HttpTransport(base)
         val store = InMemoryQueueStore()
@@ -82,5 +91,9 @@ class LocalStackE2eTest {
         val deleteAgain = transport.send(orders.first(), IngestCall.DELETE, null, first.delete) as TransportResult.Answer
         println("e2e delete again: ${deleteAgain.http}")
         assertTrue(deleteAgain.http == 200 || deleteAgain.http == 410)
+    }
+
+    private companion object {
+        const val CASE = "e-grid-break-012"
     }
 }
