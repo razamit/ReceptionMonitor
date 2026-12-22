@@ -37,6 +37,12 @@ def hour_start(now: int) -> int:
     return now - now % HOUR_S
 
 
+def ceil_hour(t: int) -> int:
+    """The first whole UTC hour at or after t. Stored expiry times are on the hour (W05
+    constraints rides_open_until_on_hour and ride_stubs_expires_at_on_hour)."""
+    return -(-t // HOUR_S) * HOUR_S
+
+
 def week_label(d: dt.date) -> str:
     y, w, _ = d.isocalendar()
     return f"{y}-W{w:02d}"

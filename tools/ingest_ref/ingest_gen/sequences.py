@@ -39,6 +39,8 @@ class Recorder:
             else:
                 self.seen[key] = len(self.events)
         enc["expect"] = out
+        if self.m.server.gate and event["op"] in ("chunk", "finish", "delete"):
+            enc["by"] = self.m.server.by
         self.events.append(enc)
         return out
 

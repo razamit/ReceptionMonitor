@@ -9,15 +9,25 @@ next request, so after an app kill the queue resumes from the last handled respo
 
 Model definitions where the plan is silent (see INTERFACE.md):
 - Status: queued (no chunk acknowledged since the last start from seq 0), uploading,
-  uploaded, rejected, too_short, deleted.
+  uploaded, rejected, too_short, deleted, delete_failed.
 - Backoff after the n-th failure in a row: max(retry_backoff_s[n-1] (the last value
-  repeats), Retry-After). A success resets the count. 404 restarts from seq 0 at once.
+  repeats), Retry-After). A success resets the count. 404 on a later chunk or on finish
+  restarts from seq 0 at once; 404 on chunk 0 cannot be fixed by a restart, so it backs
+  off like a 5xx (W30 review finding 10).
 - Give up (status rejected, reason expired): a ride older than 30 days since it was
   queued, or older than 14 days once it met any 5xx other than 503. Checked at each run
-  for every ride not final, including rides waiting for an app update after 426.
+  for every ride not final, including rides waiting for an app update after 426. A
+  ride given up after a chunk was handed to the transport owes a delete call, since the
+  server may hold it (finding 9).
 - A user delete marks the ride deleted at once. A delete call is owed only when a chunk
-  of the ride was ever handed to the transport. It is retried with the same backoff and
-  never given up; a 4xx answer ends it.
+  of the ride was ever handed to the transport. The answer to a delete call decides
+  (blocker 3), so the phone never shows a ride as deleted while the server may keep it:
+    200, 404, 410    done: the server holds no such ride
+    426              wait for an app update, then send again
+    429, 5xx, no answer   retry with the same backoff, never given up
+    any other code   give up: status delete_failed with the code as reason; the app
+                     shows an error and points to the privacy page form
+  A ride given up while still uploading keeps status rejected and its delete call.
 - Clock jumps change nothing: the queue measures time with a clock that a wall clock
   change does not move."""
 
@@ -25,7 +35,7 @@ from __future__ import annotations
 
 from . import clock
 
-FINAL = ("uploaded", "rejected", "too_short", "deleted")
+FINAL = ("uploaded", "rejected", "too_short", "deleted", "delete_failed")
 
 
 class Killed(Exception):
@@ -53,24 +63,31 @@ class Client:
 
     def user_delete(self, i):
         r = self.rides[i]
-        if r["status"] == "deleted":
+        if r["status"] in ("deleted", "delete_failed"):
             return
         r["status"], r["reason"] = "deleted", "user"
-        if r["attempted"]:
-            r["delete_pending"], r["delete_next_at"] = True, self.now()
-            self.delete_order.append(i)
+        r["waiting_update"] = False
+        if r["attempted"] and not r["delete_pending"]:
+            self._owe_delete(r)
+
+    def _owe_delete(self, r):
+        r["delete_pending"], r["delete_next_at"], r["delete_fails"] = True, self.now(), 0
+        self.delete_order.append(self.rides.index(r))
 
     def app_update(self):
         for r in self.rides:
             if r["waiting_update"]:
                 r["waiting_update"], r["next_at"] = False, self.now()
+                if r["delete_pending"]:
+                    r["delete_next_at"] = self.now()
 
     # ---- one run of the queue ---------------------------------------------------------
     def run(self):
         try:
             for i in list(self.delete_order):
                 r = self.rides[i]
-                if r["delete_pending"] and r["delete_next_at"] <= self.now():
+                if r["delete_pending"] and not r["waiting_update"] \
+                        and r["delete_next_at"] <= self.now():
                     self._delete(i, r)
             for i, r in enumerate(self.rides):
                 if r["status"] in FINAL:
@@ -89,6 +106,9 @@ class Client:
                 else self.cfg["keep_if_only_429_503_network_days"])
         if age > days * clock.DAY_S:
             r["status"], r["reason"] = "rejected", "expired"
+            r["waiting_update"] = False
+            if r["attempted"]:
+                self._owe_delete(r)
             return True
         return False
 
@@ -124,6 +144,9 @@ class Client:
                 return "continue"
             r["status"], r["answer"] = "uploaded", status
             return "stop"
+        if code == 404 and call == "chunk" and seq == 0:
+            self._backoff(r, res)
+            return "stop"
         if code == 404:
             r["acked"].clear()
             r["status"] = "queued"
@@ -143,11 +166,17 @@ class Client:
 
     def _delete(self, i, r):
         res = self.transport(i, "delete", None, r["src"]["delete"])
-        if res != "network" and res["http"] < 500 and res["http"] != 429:
-            r["delete_pending"] = False
-            self.delete_order.remove(i)
-        else:
+        code = None if res == "network" else res["http"]
+        if code is None or code == 429 or code >= 500:
             self._backoff(r, res, key="delete_fails", at="delete_next_at")
+            return
+        if code == 426:
+            r["waiting_update"] = True
+            return
+        r["delete_pending"] = False
+        self.delete_order.remove(i)
+        if code not in (200, 404, 410):
+            r["status"], r["reason"] = "delete_failed", str(code)
 
     # ---- state to compare -------------------------------------------------------------
     def state(self):

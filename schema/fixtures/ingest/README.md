@@ -18,8 +18,8 @@ coverage each generator asserted.
 | `validation/` | W06 S1 | one ride, one mutation (`mutation`), its calls with answers, `outcome` (accept, soft, hard, upgrade), `check`, `quarantine` reasons, final state |
 | `sequences/` | W06 S3, W07 S2 | random calls over several rides with clock steps and housekeeping |
 | `concurrency/` | W06 S3 | `prefix`, then 2 or 3 `calls` run at once; `outcomes` lists every serial order with its answers and final state; the observed result must equal one |
-| `limits/` | W07 S3 | calls with `ctx` (address, attestation verdict, sizes) through the function's limits; `named-fill-unattested-share.json` is the named test |
-| `publication/` | W24 S2, S3 | uploads, deletes, `nightly`, `weekly` and `set_config` over 8 weeks; `weekly` lists the public rides and tombstones after each run |
+| `limits/` | W07 S3, W06 | calls with `ctx` (address, attestation verdict, sizes) through the function and admission; each call's `by` says who answered (`function` or `rpc`); W06 runs only the `rpc` calls and compares with `final_rpc`; `named-fill-unattested-share.json` is the named test |
+| `publication/` | W24 S2, S3 | uploads, deletes, `nightly`, `weekly` and `set_config` over 8 weeks; `weekly` lists the public rides and tombstones after each run; `nightly` lists the ride files each nightly run removed |
 | `client/` | W12 S2, W21 S2 | a queue `script` and the `expected` requests in order (`exchanges`), phone state per ride and server state |
 
 Event files (`validation`, `sequences`, `limits`, `publication`) hold `start`, `events` and

@@ -72,7 +72,8 @@ def test_small_batch_waits_and_pools(g, cfg):
     rng = random.Random(5)
     plan = [p for p in H.plan_history(rng, g, weeks=3) if p["kind"] == "upload"]
     plan = [p for p in plan if p["week"] == 0][:5] + [p for p in plan if p["week"] == 1]
-    hist, m = H.run_history(cfg, H.timed(random.Random(1), plan, 3))
+    hist, m = H.run_history(cfg, H.timed(random.Random(1), plan, 3),
+                            publication={"small_pair_rides": 1})  # minimum only
     released = [w["released"] for w in hist["weekly"]]
     assert released[2] == 0 and sum(released) == len(m.publication.public["rides"]) > 5
 
@@ -82,7 +83,8 @@ def test_filter_allowlist_removes_and_restores(g, cfg):
     plan = [p for p in H.plan_history(rng, g, weeks=3) if p["kind"] == "upload"]
     for p in plan:
         p["ride"]["header"]["filter_version"] = 1
-    hist, m = H.run_history(cfg, H.timed(random.Random(2), plan, 3))
+    hist, m = H.run_history(cfg, H.timed(random.Random(2), plan, 3),
+                            publication={"small_pair_rides": 1})
     n = len(m.publication.public["rides"])
     assert n > 0
     m.apply({"op": "set_config", "key": "publish_filter_versions", "value": [2]})

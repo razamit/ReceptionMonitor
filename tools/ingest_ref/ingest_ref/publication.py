@@ -15,10 +15,14 @@ Model definitions where the plan is silent (see INTERFACE.md):
   week after it too (the run's date is at least the received Monday plus 14 days) and
   whose filter_version is in publish_filter_versions.
 - Station pairs ignore direction everywhere.
-- Small pair rule: a ride whose pair has fewer than small_pair_rides rides among the
-  rides due in this run waits until the month of its batch has ended, then goes out with
-  that month as its period. The month of a batch is the month of its ISO week's Thursday,
-  so every upload of one week gets the same month. The rule is computed afresh each run.
+- Small pair rule, decided once per ride (W30 review blocker 4): at the first weekly run
+  where a ride is due, it is counted with the other undecided due rides of its own batch
+  (received ISO week) on the same pair. Under small_pair_rides, it is held: it waits
+  until the month of its batch has ended, then goes out with that month as its period.
+  Otherwise it goes out with its week. The decision (ride["period_rule"], a column for
+  W24) never changes, so held rides cannot later be counted into a week cell. The month
+  of a batch is the month of its ISO week's Thursday, so every upload of one week gets
+  the same month.
 - Minimum release: when fewer than min_batch_rides rides are due, none are released and
   all wait for the next run (they pool with the next week's batch). Deleted rides and
   filter allowlist changes still take effect in that run.
@@ -40,6 +44,11 @@ FIELDS = ("device_maker", "device_model", "os_version", "app_version", "operator
 
 def pair(ride):
     return tuple(sorted((ride["from_station"], ride["to_station"])))
+
+
+def batch_pair(ride):
+    """(received ISO week, station pair): the cell the small pair rule counts."""
+    return clock.week_label(dt.date.fromisoformat(ride["received_date"])), pair(ride)
 
 
 def brand(mccmnc):
@@ -105,12 +114,15 @@ class Publication:
                and r["header"]["filter_version"] in allowed
                and today >= clock.week_monday(dt.date.fromisoformat(r["received_date"]))
                + dt.timedelta(days=14)]
-        per_pair = {}
-        for _, r in due:
-            per_pair[pair(r)] = per_pair.get(pair(r), 0) + 1
+        cells = {}
+        undecided = [r for _, r in due if r.get("period_rule") is None]
+        for r in undecided:
+            cells[batch_pair(r)] = cells.get(batch_pair(r), 0) + 1
+        for r in undecided:
+            r["period_rule"] = "month" if cells[batch_pair(r)] < pc["small_pair_rides"] else "week"
         release = []
         for rid, r in due:
-            if per_pair[pair(r)] < pc["small_pair_rides"]:
+            if r["period_rule"] == "month":
                 month = clock.batch_month(dt.date.fromisoformat(r["received_date"]))
                 if today >= clock.next_month(month):
                     release.append((rid, r, clock.month_label(month)))

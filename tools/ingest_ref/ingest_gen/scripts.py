@@ -12,9 +12,15 @@ from . import rides as R
 
 FAULTS = ["network", "lost", "kill_before_send", "kill_after_send", "status"]
 CODES = [429, 503, 500, 502, 404, 409, 422, 426, 413]
+# Codes the server can send to a delete call (W30 review blocker 3): no 404, 409, 410 or
+# 426 (a delete is never version gated). 403, 413 and 422 end in delete_failed.
+DELETE_CODES = [429, 503, 500, 502, 429, 503, 413, 422, 403]
+DELETE_RETRY_FAULTS = ["network", "lost", "status", "status"]
+OUTAGE_STEP_S = 86400 + 600  # clear of the 60 s timing margin around the daily retry
 TAGS = ("lost", "kill_before_send", "kill_after_send", "status_429", "status_503",
         "status_500", "status_404", "status_409", "status_422", "status_426",
-        "user_delete", "form_delete", "clock_jump", "long_outage", "restart_after_404")
+        "user_delete", "form_delete", "clock_jump", "long_outage", "restart_after_404",
+        "expired", "delete_retry", "delete_failed")
 
 
 def _ride(rng, g, now, too_short=False):
@@ -37,9 +43,21 @@ def _fault(rng, rides, long_outage=False):
         f.update(fault="status", status=rng.choice([429, 503, 500]), attempts=[1, 60],
                  call="chunk", seq=0, retry_after_s=rng.choice([60, 3600, 86400]))
     elif f["fault"] == "status":
-        f["status"] = rng.choice(CODES)
+        f["status"] = rng.choice(DELETE_CODES if call == "delete" else CODES)
         if f["status"] in (429, 503):
             f["retry_after_s"] = rng.choice([30, 120, 900, 7200])
+    return f
+
+
+def _delete_retry_fault(rng, ride):
+    """A fault the delete call must survive by retrying (finding 8)."""
+    first = rng.randint(1, 2)
+    f = {"ride": ride, "call": "delete", "seq": None, "fault": rng.choice(DELETE_RETRY_FAULTS),
+         "attempts": [first, first + rng.randint(0, 2)]}
+    if f["fault"] == "status":
+        f["status"] = rng.choice([429, 503, 500])
+        if f["status"] in (429, 503):
+            f["retry_after_s"] = rng.choice([30, 120, 900])
     return f
 
 
@@ -66,9 +84,17 @@ def make_script(rng, g):
             steps.append({"op": "clock_jump", "s": rng.choice([-86400, -3600, 3600, 7 * 86400])})
         else:
             steps.append({"op": a})
+    for st in steps:
+        if st["op"] == "user_delete":
+            x = rng.random()
+            if x < 0.55:
+                faults.append(_delete_retry_fault(rng, st["ride"]))
+            elif x < 0.9:
+                faults.append({"ride": st["ride"], "call": "delete", "seq": None, "fault": "status",
+                               "status": rng.choice([413, 422, 403]), "attempts": [1, 1]})
     if long_outage:
         for _ in range(rng.choice([10, 40])):
-            steps += [{"op": "advance", "s": 86400 + 37}, {"op": "run"}]
+            steps += [{"op": "advance", "s": OUTAGE_STEP_S}, {"op": "run"}]
     # settle: retries come due, the app is updated, the server cleans up
     for s in (400, 2000, 8000, 90000, 90000):
         steps += [{"op": "advance", "s": s}, {"op": "run"}]
@@ -82,6 +108,16 @@ def tags_of(script, expected):
     tags |= {s["op"] for s in script["steps"] if s["op"] in ("user_delete", "form_delete", "clock_jump")}
     if any(f["attempts"][1] >= 60 for f in script["faults"]):
         tags.add("long_outage")
+    if any(r["reason"] == "expired" for r in expected["rides"]):
+        tags.add("expired")
+    if any(r["status"] == "delete_failed" for r in expected["rides"]):
+        tags.add("delete_failed")
+    deletes = {}
+    for e in expected["exchanges"]:
+        if e["call"] == "delete":
+            deletes[e["ride"]] = deletes.get(e["ride"], 0) + 1
+    if any(n > 1 for n in deletes.values()):
+        tags.add("delete_retry")
     seen = {}
     for e in expected["exchanges"]:
         if e["call"] == "chunk" and e["seq"] == 0 and seen.get(e["ride"]) == 404:
@@ -92,8 +128,13 @@ def tags_of(script, expected):
 
 
 def make_set(rng, g, cfg, count, min_hits=1):
+    """count scripts, more (up to 3 x count) until every tag is reached min_hits times."""
     out, redrawn = [], 0
-    while len(out) < count:
+
+    def covered():
+        return all(sum(t in s["tags"] for s in out) >= min_hits for t in TAGS)
+
+    while len(out) < count or (len(out) < 3 * count and not covered()):
         script = make_script(rng, g)
         expected = run_script(cfg, script)
         if expected["near_boundaries"]:
