@@ -44,8 +44,12 @@ def test_trimmed_ends_fail_c3_unless_another_station_is_near(cfg, g, ride_pool, 
             _, ride, sizes = mutate(rng, ride_pool["android"], g, NOW, name)
             _, outcome, check = run_upload(Server(cfg, NOW), ride, sizes)
             near = checks.near_stations(g, ride["samples"][-1 if where == "finish" else 0], 300)
+            # W06 fix round: a station whose zone the ride passes through cannot be its end
+            # (F6 keeps no tick there), so a trimmed end before such a station is C3 too.
+            pos = [g.nearest(s["lat"], s["lon"])[1:] for s in ride["samples"]]
+            usable = [k for k in near if not checks.in_zone(g, pos, k, 10)]
             assert (outcome, check) in {("hard", "C3"), ("accept", None), ("soft", None)}
-            assert (check == "C3") == (not near or (where == "finish" and len(near) == 0))
+            assert (check == "C3") == (not usable)
             results.add(check)
     assert "C3" in results
 

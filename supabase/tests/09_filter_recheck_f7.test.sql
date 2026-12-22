@@ -5,7 +5,7 @@
 -- part runs at 30 m/s (150 m per 5 s tick); F7 runs are extrapolated samples at its ends.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(36);
 
 -- One sample at chainage m of the coast line.
 create function pg_temp.pt(m double precision, t int, src text, speed double precision default 30)
@@ -49,7 +49,7 @@ select is(pg_temp.ends(pg_temp.run(71500, 63, 0, 'gps')), 'C3',
 select is(pg_temp.ends(pg_temp.core() || pg_temp.trail()), 'binyamina > hadera-west',
   'F7 run: F moving at 30 m/s, run ends 186 m short of Hadera West: passes');
 select is(pg_temp.ends(pg_temp.core() || pg_temp.run(80750, 5, 315, 'extrapolated')),
-  'binyamina > hadera-west', 'a run that ends inside its own end station''s zone passes');
+  'C3', 'a run that ends inside its own end station''s zone is C3 (F6 keeps no tick there)');
 
 -- ---- F7 step 1: F still moving --------------------------------------------------------
 select is(pg_temp.ends(pg_temp.core_f(1.4) || pg_temp.trail()), 'C3',
@@ -106,15 +106,32 @@ select is(pg_temp.ends(pg_temp.run(71300, 66, 0, 'extrapolated')), 'C3',
   'a ride of extrapolated samples only is C3');
 
 -- ---- departure (leading run) --------------------------------------------------------------
-select is(pg_temp.ends(pg_temp.run(70900, 3, 0, 'extrapolated') || pg_temp.run(71350, 66, 15, 'gps')),
-  'binyamina > hadera-west', 'a leading run from Binyamina''s zone with F moving passes');
-select is(pg_temp.ends(pg_temp.run(70900, 3, 0, 'extrapolated')
-                       || jsonb_build_array(pg_temp.pt(71350, 15, 'gps', 2))
-                       || (pg_temp.run(71350, 66, 15, 'gps') - 0)), 'C3',
+select is(pg_temp.ends(pg_temp.run(71200, 3, 0, 'extrapolated') || pg_temp.run(71650, 63, 15, 'gps')),
+  'binyamina > hadera-west', 'a leading run from just past Binyamina''s zone with F moving passes');
+select is(pg_temp.ends(pg_temp.run(71200, 3, 0, 'extrapolated')
+                       || jsonb_build_array(pg_temp.pt(71650, 15, 'gps', 2))
+                       || (pg_temp.run(71650, 63, 15, 'gps') - 0)), 'C3',
   'a leading run with F at 2 m/s is C3');
-select is(pg_temp.ends(pg_temp.run(70900, 3, 0, 'extrapolated') || pg_temp.run(71350, 61, 15, 'gps')
-                       || pg_temp.run(80500, 5, 320, 'extrapolated')), 'binyamina > hadera-west',
+select is(pg_temp.ends(pg_temp.run(71200, 3, 0, 'extrapolated') || pg_temp.run(71650, 59, 15, 'gps')
+                       || pg_temp.run(80500, 5, 310, 'extrapolated')), 'binyamina > hadera-west',
   'runs at both ends, both moving: passes');
+select is(pg_temp.ends(pg_temp.run(70900, 3, 0, 'extrapolated') || pg_temp.run(71350, 66, 15, 'gps')),
+  'C3', 'a leading run that starts inside Binyamina''s zone is C3 (F6 keeps no tick there)');
+
+-- ---- C3 and the F6 end zones (fix round, review finding 2) ----------------------------
+select is(pg_temp.ends(pg_temp.run(70800, 4, 0, 'gps', 0.1)
+                       || (pg_temp.run(71350, 66, 500, 'gps'))), 'C3',
+  'a ride whose first samples lie on Binyamina''s platform is C3');
+select is(pg_temp.ends(pg_temp.run(70050, 74, 0, 'gps')), 'C3',
+  'a ride that starts 248 m before Binyamina''s zone and passes through it is C3');
+select is(pg_temp.ends(jsonb_build_array(pg_temp.pt(71170, 0, 'gps')) || pg_temp.run(71300, 66, 5, 'gps')),
+  'binyamina > hadera-west', 'a first sample 5 m inside the zone is within the tolerance');
+select is(pg_temp.ends(jsonb_build_array(pg_temp.pt(71160, 0, 'gps')) || pg_temp.run(71300, 66, 5, 'gps')),
+  'C3', 'a first sample 15 m inside the zone is C3');
+select is(pg_temp.ends(pg_temp.run(71300, 65, 0, 'gps') || jsonb_build_array(pg_temp.pt(81300, 330, 'gps'))),
+  'C3', 'a last sample 64 m inside Hadera West''s zone is C3');
+select is(app.in_station_zone('2026-12-20.2', pg_temp.run(71300, 66, 0, 'gps'), 'caesarea-pardes-hana', 10),
+  true, 'in_station_zone sees the samples the ride has inside a station it passes');
 
 -- ---- through the RPCs -----------------------------------------------------------------
 insert into app.test_clock values (true, extract(epoch from timestamptz '2027-01-05 08:00+02')::bigint);
