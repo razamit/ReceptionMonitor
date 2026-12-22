@@ -53,3 +53,25 @@ Verdict: 2 blockers, 8 should-fix, 9 notes. No deploy before the blockers are fi
 17. `hreflang` links are relative (`Layout.astro:31`); they must be absolute. No canonical link.
 18. Route pages are built from the repo geometry, the islands read the released one; a version gap gives "unknown route". Smoke tests answer the base map locally, so the CSP is untested against the live style. `npm ci` reports 4 moderate advisories. `.prose code` in tables is 12.6px, under the 14px rule.
 19. Open from the W27 report and still true: W07 needs CORS for the form, and the R2 bucket needs CORS for the data.
+
+## Re-check
+
+Fix diff only: `git diff 6dec372^1 6dec372` ("Merge website fix round"). Ran `npm test` (10 files, 69 tests pass) and five builds: no variables (fails, as intended), `PUBLIC_FAKE_DATA=1` (passes, banner present), `CONTEXT=production` with the fake flag (fails), production with data base but no ingest base (fails), production with both as https (passes: no banner, no `dist/data`, no 127.0.0.1 in `dist`, CSP lists only the two given origins and the base map). Playwright not run.
+
+| # | Finding | State |
+|---|---|---|
+| 1 | Operators table under 5 rides per metric | Fixed. `routeCell` gates each value on its own `<metric>_n`; a missing count is 0 and hides the value. Schema and fixtures carry the counts. W24 must write them (ticket 0019 item 1) |
+| 2 | Fake data shown as real, production build without variables | Fixed. Fake data is opt-in (`PUBLIC_FAKE_DATA=1`), refused in production; without it both variables are required, https in production. Islands read `index.fake` and mark the map, panel, strips and tables |
+| 3 | Method page server checks | Fixed, matches C1 to C5 |
+| 4 | "One to two weeks" | Fixed in method page and ride strings |
+| 5 | "Only the position along the line is sent" | Fixed |
+| 6 | Data page format | Fixed |
+| 7 | Policy omits Netlify and OpenFreeMap | Fixed in both policy languages |
+| 8 | Segmented control focus | Fixed |
+| 9 | Line strips and ride charts without text alternative | Not fixed, moved to ticket 0019 item 2 |
+| 10 | Deletion form details | Fixed: 404 and other 4xx have their own text, the Hebrew picker name matches |
+
+No new blocker. Two small notes on the fix:
+
+- The deletion code field is now `type="text"`, so the code is readable on screen while typed. Acceptable for a code the rider pastes; `autoComplete="off"` stays.
+- A Netlify deploy preview may still build on fake data with the local ingest address (ticket 0019 item 10). It carries the banner and `noindex`.
