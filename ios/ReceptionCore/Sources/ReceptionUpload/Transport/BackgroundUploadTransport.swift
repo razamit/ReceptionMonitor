@@ -18,13 +18,18 @@ import Foundation
 public final class BackgroundUploadTransport: NSObject, UploadTransport, URLSessionDataDelegate, @unchecked Sendable {
     public static let sessionIdentifier = "com.rzailabs.receptionmonitor.upload"
 
+    /// The system's completion handler, called once, on the main queue.
+    private struct EventsDone: @unchecked Sendable {
+        let call: () -> Void
+    }
+
     private let endpoint: IngestEndpoint
     private let journal: LateResultJournal
     private let stops = UploadStopList()
     private let lock = NSLock()
     private var waiting: [Int: CheckedContinuation<TransportOutcome, Never>] = [:]
     private var received: [Int: Data] = [:]
-    private var eventsDone: (() -> Void)?
+    private var eventsDone: EventsDone?
     private var session: URLSession!
 
     public init(endpoint: IngestEndpoint, journal: LateResultJournal) {
@@ -41,7 +46,7 @@ public final class BackgroundUploadTransport: NSObject, UploadTransport, URLSess
 
     /// From `application(_:handleEventsForBackgroundURLSession:completionHandler:)`.
     public func handleEvents(completion: @escaping () -> Void) {
-        lock.withLock { eventsDone = completion }
+        lock.withLock { eventsDone = EventsDone(call: completion) }
     }
 
     public func send(_ request: UploadRequest) async throws -> TransportOutcome {
@@ -107,11 +112,11 @@ public final class BackgroundUploadTransport: NSObject, UploadTransport, URLSess
     }
 
     public func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
-        let done = lock.withLock { () -> (() -> Void)? in
+        let done = lock.withLock { () -> EventsDone? in
             defer { eventsDone = nil }
             return eventsDone
         }
-        if let done { DispatchQueue.main.async(execute: done) }
+        if let done { DispatchQueue.main.async { done.call() } }
     }
 }
 #endif
