@@ -163,3 +163,4 @@ def _turn_off(k_line, l_line, dark):
 
 _turn_off("harishonim", "rehovot", False)
 _turn_off("karmiel", "coast", True)
+_turn_off("modiin", "a1", True)  # ends underground: F7 takes its heading from the orientation

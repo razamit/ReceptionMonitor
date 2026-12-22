@@ -203,7 +203,11 @@ when all of these hold:
   seconds between the two fixes.
 
 Without a fix near the junction a real turn-around there looks the same and is not seen.
-F5 step 3 still asks that the whole step, there and back, advances at 8 m/s or more. A
+F5 step 3 still asks that the whole step, there and back, advances at 8 m/s or more, so a
+stay of at most about 15 minutes can be hidden this way; the ride then goes from the first
+station to the last in one, with interpolated samples only in that part. With fixes on both
+platforms the same can happen where a station's platforms on the two lines are each more than
+100 m from the other line (HaMifratz only, by the 2026-12 geometry). A
 vehicle that drives between the two lines where they are more than 100 m apart, but within
 the corridor of both, can also look like a turn-off; it is then split as a turn-around,
 which publishes less, not more.

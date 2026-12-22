@@ -3,7 +3,7 @@
  "params_version": 1,
  "geom_version": "2026-12-20.2",
  "generated": 300,
- "edge": 409,
+ "edge": 421,
  "redrawn_for_margin": 3,
  "coverage": {
   "F1": {
@@ -425,6 +425,12 @@
   "e-junction-seed-9217000",
   "e-junction-seed-77787000",
   "e-junction-seed-65001000",
+  "e-junction-change-hahagana",
+  "e-junction-change-hamifratz",
+  "e-junction-change-hahagana-no-fix",
+  "e-junction-turnoff-harishonim-rehovot",
+  "e-junction-turnoff-karmiel-coast-no-fix",
+  "e-junction-turnoff-modiin-a1-no-fix",
   "e-grid-0000-w0-v1p4-in60-normal-stop-known",
   "e-grid-0067-w0-v1p4-in915-dark-off-every2",
   "e-grid-0134-w0-v3-in630-normal-home-none_after",
@@ -760,6 +766,12 @@
   "e-f5-track_stop_other_line-over",
   "e-f5-track_stop_other_direction-over",
   "e-f5-reversal_turn_without_fix-over",
-  "e-f5-line_sign_after_fix_past_junction-over"
+  "e-f5-line_sign_after_fix_past_junction-over",
+  "e-f5-turn_off_100m_from_the_new_line-under",
+  "e-f5-turn_off_100m_from_the_new_line-over",
+  "e-f5-turn_off_100m_from_the_old_line-under",
+  "e-f5-turn_off_100m_from_the_old_line-over",
+  "e-f5-turn_off_50mps-under",
+  "e-f5-turn_off_50mps-over"
  ]
 }

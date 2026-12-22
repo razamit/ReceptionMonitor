@@ -1,8 +1,8 @@
 # 0028: a line gets the wrong direction when it runs beside another before their junction
 
-Status: spec and model rule done (S1, W04 report section "Ticket 0028"); junction table,
-reversal tests, fresh seeds and mutants open. Owner: W04, then W11 and W19. Found by the fresh-seed runs of the
-third W04 fix round.
+Status: done in the spec, the model and the fixtures (W04 report, section "Ticket 0028": junction
+table, turn-arounds, seeds, mutants). Open: the ports, W11 and W19 (port list item 5). Found by the
+fresh-seed runs of the third W04 fix round.
 
 ## Symptom
 A ride over a junction is taken for a turn-around there. It is split in two, ends early or
@@ -39,3 +39,12 @@ cases fails now and then (3 of 5 bases here) for a reason that is not in the pla
   fixtures, so it is a round of its own.
 - Not advised: widening NI-4's span to the first fix on each line. The property would pass and the
   rides would still be split.
+
+## Result (2026-12-22)
+- The direction is carried over a junction by a sign from the junction's geometry, with one
+  exception for a turn-off over a curve the bundle lacks.
+- Known gap, kept: a rider who turns back at a junction station onto the other line, with no fix
+  around the change (at HaMifratz also with fixes at the far ends of the platforms), gets one ride
+  in place of two. The part without a fix is interpolated. Limits and measurements in the report.
+- A new geometry version must be checked: `tests/test_junctions.py` asks that all lines meet along
+  each other and counts the junctions.
