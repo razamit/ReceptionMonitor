@@ -33,7 +33,7 @@ public final class HTTPUploadTransport: NSObject, UploadTransport, URLSessionDat
 
     public func send(_ request: UploadRequest) async throws -> TransportOutcome {
         try Task.checkCancellation()
-        let ticket = stops.ticket()
+        let ticket = request.ticket ?? stops.ticket()
         var urlRequest = endpoint.request(for: request.call)
         urlRequest.httpBody = request.body
         return await withCheckedContinuation { (continuation: CheckedContinuation<TransportOutcome, Never>) in
@@ -50,13 +50,15 @@ public final class HTTPUploadTransport: NSObject, UploadTransport, URLSessionDat
 
     public func cancel(rideId: String) async {
         stops.stop(rideId: rideId)
-        cancelTasks { $0.rideId == rideId }
+        cancelTasks { $0.rideId == rideId && $0.call != .delete }
     }
 
     public func cancelUploads() async {
         stops.stopUploads()
         cancelTasks { $0.call != .delete }
     }
+
+    public func uploadTicket() -> Int { stops.ticket() }
 
     private func cancelTasks(where matches: (UploadRequest) -> Bool) {
         let tasks = lock.withLock { inFlight.values.filter { matches($0.request) }.map(\.task) }

@@ -72,6 +72,29 @@ struct QueueState: Codable, Sendable, Equatable {
     /// queued twice (twice would send the same content under two ride IDs).
     var submittedRecordings: Set<String> = []
 
+    /// The rider's delete or withdrawal: nothing more is sent of these rides, and a delete
+    /// call is owed when a chunk was ever handed over.
+    mutating func markDeleted(_ ids: [String], reason: String, now: Double) {
+        for i in entries.indices where ids.contains(entries[i].rideId) {
+            entries[i].status = .deleted
+            entries[i].reason = reason
+            entries[i].waitingUpdate = false
+            if entries[i].attempted && !entries[i].deletePending { oweDelete(i, now: now) }
+        }
+    }
+
+    /// Takes over the deletes that `reason` knows and that could not be saved when the
+    /// rider asked (`UploadStore.noteDelete`). Returns their rides.
+    mutating func takeNotedDeletes(now: Double, reason: (String) -> String?) -> [String] {
+        var taken: [String] = []
+        for e in entries where e.status != .deleted && e.status != .deleteFailed {
+            guard let why = reason(e.rideId) else { continue }
+            markDeleted([e.rideId], reason: why, now: now)
+            taken.append(e.rideId)
+        }
+        return taken
+    }
+
     mutating func oweDelete(_ i: Int, now: Double) {
         entries[i].deletePending = true
         entries[i].deleteNextAt = now

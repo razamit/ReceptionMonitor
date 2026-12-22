@@ -125,4 +125,54 @@ import Testing
         #expect(UploadRequest.isUpload(key: Self.chunk().key) && !UploadRequest.isUpload(key: delete.key))
         #expect(!UploadRequest.isUpload(key: "something else"))
     }
+
+    /// Keeps every request open until it is answered or cancelled.
+    final class OpenProtocol: URLProtocol, @unchecked Sendable {
+        private static let lock = NSLock()
+        nonisolated(unsafe) private static var open: [String: OpenProtocol] = [:]
+
+        static func isOpen(_ call: UploadCall) -> Bool { lock.withLock { open[call.rawValue] != nil } }
+        static func answer(_ call: UploadCall) {
+            guard let p = lock.withLock({ open.removeValue(forKey: call.rawValue) }) else { return }
+            let r = HTTPURLResponse(url: p.request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
+            p.client?.urlProtocol(p, didReceive: r, cacheStoragePolicy: .notAllowed)
+            p.client?.urlProtocolDidFinishLoading(p)
+        }
+
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() { Self.lock.withLock { Self.open[request.url!.lastPathComponent] = self } }
+        override func stopLoading() {}
+    }
+
+    /// The rider deletes a ride whose delete call is already out (R6): that call goes on,
+    /// while a chunk of the ride is cancelled.
+    @Test func cancellingARideLeavesItsDeleteCallAlone() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [OpenProtocol.self]
+        let endpoint = try #require(IngestEndpoint(baseURL: "https://ingest.invalid/ingest"))
+        let transport = HTTPUploadTransport(endpoint: endpoint, session: URLSession(configuration: config))
+        async let chunk = transport.send(Self.chunk("a"))
+        async let delete = transport.send(UploadRequest(call: .delete, rideId: "a", seq: nil, body: Data("x".utf8),
+                                                        bodyFile: nil))
+        while !OpenProtocol.isOpen(.chunk) || !OpenProtocol.isOpen(.delete) { try await Task.sleep(nanoseconds: 1_000_000) }
+        await transport.cancel(rideId: "a")
+        #expect(try await chunk == .noAnswer)
+        OpenProtocol.answer(.delete)
+        #expect(try await delete == .answered(status: 200, body: Data(), retryAfterHeader: nil))
+    }
+
+    /// The transport goes by the ticket the queue took before it asked the gate (R3).
+    @Test func aChunkWithATicketFromBeforeAStopIsRefused() async throws {
+        let server = try TinyServer("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+        let endpoint = try #require(IngestEndpoint(baseURL: "http://127.0.0.1:\(server.port)/ingest"))
+        let transport = HTTPUploadTransport(endpoint: endpoint)
+        var chunk = Self.chunk()
+        chunk.ticket = transport.uploadTicket()
+        await transport.cancelUploads()
+        #expect(try await transport.send(chunk) == .noAnswer)
+        #expect(server.heads.isEmpty)
+        chunk.ticket = transport.uploadTicket()
+        #expect(try await transport.send(chunk) == .answered(status: 200, body: Data("{}".utf8), retryAfterHeader: nil))
+    }
 }

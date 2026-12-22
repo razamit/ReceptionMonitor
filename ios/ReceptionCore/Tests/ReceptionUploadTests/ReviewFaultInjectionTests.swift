@@ -389,7 +389,7 @@ import Testing
         }
 
         func send(_ request: UploadRequest) async throws -> TransportOutcome {
-            let ticket = stops.ticket()
+            let ticket = request.ticket ?? stops.ticket()
             let slow = lock.withLock { () -> Bool in
                 defer { slowFirst = false }
                 return slowFirst
@@ -420,6 +420,7 @@ import Testing
         }
 
         func cancelUploads() async { stops.stopUploads() }
+        func uploadTicket() -> Int { stops.ticket() }
     }
 
     /// The rider's Delete lands after the queue handed chunk 0 over and before the

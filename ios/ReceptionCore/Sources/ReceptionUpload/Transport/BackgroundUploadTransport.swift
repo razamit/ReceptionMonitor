@@ -51,7 +51,7 @@ public final class BackgroundUploadTransport: NSObject, UploadTransport, URLSess
 
     public func send(_ request: UploadRequest) async throws -> TransportOutcome {
         try Task.checkCancellation()
-        let ticket = stops.ticket()
+        let ticket = request.ticket ?? stops.ticket()
         if let late = journal.take(key: request.key) { return late }
         guard let file = request.bodyFile else { return .noAnswer }
         let running = await session.allTasks.first { $0.taskDescription == request.key && $0.state == .running }
@@ -78,7 +78,7 @@ public final class BackgroundUploadTransport: NSObject, UploadTransport, URLSess
 
     public func cancel(rideId: String) async {
         stops.stop(rideId: rideId)
-        await cancelTasks { $0.hasPrefix(rideId + "|") }
+        await cancelTasks { $0.hasPrefix(rideId + "|") && UploadRequest.isUpload(key: $0) }
         journal.drop(rideId: rideId)
     }
 
@@ -87,6 +87,8 @@ public final class BackgroundUploadTransport: NSObject, UploadTransport, URLSess
         stops.stopUploads()
         await cancelTasks(where: UploadRequest.isUpload(key:))
     }
+
+    public func uploadTicket() -> Int { stops.ticket() }
 
     private func cancelTasks(where matches: (String) -> Bool) async {
         for task in await session.allTasks {

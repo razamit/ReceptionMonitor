@@ -14,14 +14,15 @@ public final class UploadStopList: @unchecked Sendable {
 
     public init() {}
 
-    /// Taken when a request comes in; a `stopUploads` after that refuses it.
+    /// Taken before the queue asks whether uploads may go out; a `stopUploads` after that
+    /// refuses the request.
     public func ticket() -> Int { lock.withLock { pauses } }
 
     /// From now on no chunk or finish of this ride starts. For good: the queue never sends
     /// a deleted ride again.
     public func stop(rideId: String) { lock.withLock { _ = rides.insert(rideId) } }
 
-    /// Refuses the chunks and finishes that came in before now. Later ones may start.
+    /// Refuses the chunks and finishes whose ticket is from before now. Later ones may start.
     public func stopUploads() { lock.withLock { pauses += 1 } }
 
     /// Runs `begin`, which creates and starts the task, unless the request was stopped.

@@ -19,12 +19,19 @@ protocol UploadStore: Sendable {
     func bodyFile(rideId: String, call: UploadCall, seq: Int?) -> URL?
     /// Removes the chunk and finish bodies, and the delete body too unless `keepDelete`.
     func removeBodies(rideId: String, keepDelete: Bool) throws
+    /// Notes beside the bodies that the ride is to be deleted, for when the state cannot be
+    /// saved. Needs no free space. A ride noted before keeps its first reason.
+    func noteDelete(rideId: String, reason: String) throws
+    /// The reason noted by `noteDelete`, or nil. Stays until the delete body is removed.
+    func notedDelete(rideId: String) -> String?
     /// Removes body folders of rides the state does not know (an enqueue cut short).
     func removeOrphans(keeping rideIds: Set<String>) throws
 }
 
 /// The queue on disk: `state.json` (written atomically) and one folder per ride with
-/// `chunk-<seq>.json.gz`, `finish.json.gz` and `delete.json.gz`. The folder is excluded
+/// `chunk-<seq>.json.gz`, `finish.json.gz` and `delete.json.gz`. A delete that could not be
+/// saved renames the last one to `delete-<reason>.json.gz`: renaming needs no free space,
+/// and a body that is missing for any other reason is never taken for a delete. The folder is excluded
 /// from iCloud backup and device transfer through `StorageProtection` (plan section 2:
 /// ride secrets and positions do not leave through a backup).
 final class FileUploadStore: UploadStore, @unchecked Sendable {
@@ -84,11 +91,28 @@ final class FileUploadStore: UploadStore, @unchecked Sendable {
     }
 
     func body(rideId: String, call: UploadCall, seq: Int?) throws -> Data {
-        try Data(contentsOf: rideDir(rideId).appendingPathComponent(name(call, seq)))
+        try Data(contentsOf: file(rideId, call, seq))
     }
 
-    func bodyFile(rideId: String, call: UploadCall, seq: Int?) -> URL? {
-        rideDir(rideId).appendingPathComponent(name(call, seq))
+    func bodyFile(rideId: String, call: UploadCall, seq: Int?) -> URL? { file(rideId, call, seq) }
+
+    private func file(_ rideId: String, _ call: UploadCall, _ seq: Int?) -> URL {
+        let noted = call == .delete ? notedDelete(rideId: rideId) : nil
+        return rideDir(rideId).appendingPathComponent(noted.map(Self.notedName) ?? name(call, seq))
+    }
+
+    private static func notedName(_ reason: String) -> String { "delete-\(reason).json.gz" }
+
+    func noteDelete(rideId: String, reason: String) throws {
+        guard notedDelete(rideId: rideId) == nil else { return }
+        let dir = rideDir(rideId)
+        try fm.moveItem(at: dir.appendingPathComponent(name(.delete, nil)),
+                        to: dir.appendingPathComponent(Self.notedName(reason)))
+    }
+
+    func notedDelete(rideId: String) -> String? {
+        let files = (try? fm.contentsOfDirectory(atPath: rideDir(rideId).path)) ?? []
+        return files.first { $0.hasPrefix("delete-") }.map { String($0.dropFirst(7).prefix { $0 != "." }) }
     }
 
     func removeBodies(rideId: String, keepDelete: Bool) throws {
@@ -98,7 +122,7 @@ final class FileUploadStore: UploadStore, @unchecked Sendable {
             try fm.removeItem(at: dir)
             return
         }
-        for file in try fm.contentsOfDirectory(atPath: dir.path) where file != name(.delete, nil) {
+        for file in try fm.contentsOfDirectory(atPath: dir.path) where !file.hasPrefix("delete") {
             try fm.removeItem(at: dir.appendingPathComponent(file))
         }
     }

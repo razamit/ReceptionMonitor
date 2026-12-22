@@ -10,7 +10,8 @@ import ReceptionRecorder
 ///
 /// Every change goes through `commit`: saved first, in memory only when the save held. So
 /// memory equals the file at all times, after an app kill the queue resumes from the last
-/// handled answer, and nothing is shown that a restart would undo.
+/// handled answer, and nothing is shown that a restart would undo. A delete that cannot be
+/// saved is noted beside the ride's bodies and finished by the next run or start.
 ///
 /// Deletes can arrive while a request is in flight: the ride is marked deleted and its
 /// requests are cancelled, and the run sends nothing more for it.
@@ -48,10 +49,13 @@ public actor UploadQueue {
         self.store = store
         self.transport = transport
         self.params = params
-        let loaded = try store.loadState()
-        state = loaded
+        var loaded = try store.loadState()
         clock = QueueClock(source: source, state: loaded)
-        state.clockOffset = clock.offset
+        loaded.clockOffset = clock.offset
+        var finished = loaded
+        if !finished.takeNotedDeletes(now: clock.now(), reason: store.notedDelete).isEmpty,
+           (try? store.saveState(finished)) != nil { loaded = finished }
+        state = loaded
         try store.removeOrphans(keeping: Set(loaded.entries.map(\.rideId)))
         for e in loaded.entries where e.status.isFinal {
             try? store.removeBodies(rideId: e.rideId, keepDelete: e.needsDeleteBody)
@@ -119,9 +123,10 @@ public actor UploadQueue {
     /// a chunk was ever handed over, and goes out in the next run.
     ///
     /// Throws when the delete could not be saved: the ride then keeps its state, and the
-    /// caller must tell the rider that nothing was deleted. The request in flight is
-    /// cancelled in every case, and the transport sends no more chunks of the ride until
-    /// the app starts again.
+    /// caller must tell the rider that the delete is not finished. The wish is kept all the
+    /// same: the request in flight is cancelled, the chunk and finish bodies are removed, so
+    /// nothing more of the ride can be sent, and the next run or start with room on the disk
+    /// finishes the delete.
     func userDelete(rideId: String) async throws {
         guard let e = entry(rideId), e.status != .deleted, e.status != .deleteFailed else { return }
         try await markDeleted([rideId], reason: "user")
@@ -150,17 +155,30 @@ public actor UploadQueue {
         let now = clock.now()
         let saved = Result {
             try commit { s in
-                for i in s.entries.indices where ids.contains(s.entries[i].rideId) {
-                    s.entries[i].status = .deleted
-                    s.entries[i].reason = reason
-                    s.entries[i].waitingUpdate = false
-                    if s.entries[i].attempted && !s.entries[i].deletePending { s.oweDelete(i, now: now) }
-                }
+                s.markDeleted(ids, reason: reason, now: now)
                 if let recording { s.submittedRecordings.insert(recording) }
+            }
+        }
+        if case .failure = saved {
+            // Neither needs free space. The bodies go even when the note fails: a ride
+            // without them cannot be sent, and stays in the list until the rider deletes it
+            // again or it is given up.
+            for id in ids {
+                try? store.noteDelete(rideId: id, reason: reason)
+                try? store.removeBodies(rideId: id, keepDelete: true)
             }
         }
         for id in ids { await transport.cancel(rideId: id) }
         try saved.get()
+        for id in ids { dropUnneededBodies(id) }
+    }
+
+    /// Finishes the deletes that could not be saved when the rider asked. Still no room:
+    /// the next run tries again, and owed delete calls go out meanwhile.
+    private func finishNotedDeletes() {
+        var next = state
+        let ids = next.takeNotedDeletes(now: clock.now(), reason: store.notedDelete)
+        guard !ids.isEmpty, (try? commit { $0 = next }) != nil else { return }
         for id in ids { dropUnneededBodies(id) }
     }
 
@@ -224,6 +242,7 @@ public actor UploadQueue {
     }
 
     private func pass() async throws {
+        finishNotedDeletes()
         for id in state.deleteOrder {
             guard let e = entry(id) else { continue }
             if e.deletePending && !e.waitingUpdate, let at = e.deleteNextAt, at <= clock.now() {
@@ -232,11 +251,15 @@ public actor UploadQueue {
         }
         // Entries are only ever appended, so `i` stays right across the awaits.
         var i = 0
+        var open = true
         while i < state.entries.count {
             defer { i += 1 }
-            guard await mayUpload() else { return }
             if state.entries[i].status.isFinal { continue }
+            // Giving a ride up sends no ride data, so it does not wait for the gate, and the
+            // delete call it owes goes out (Android asks the gate first).
             if try expire(i) { continue }
+            if open { open = await mayUpload() }
+            if !open { continue }
             if !state.entries[i].waitingUpdate && state.entries[i].nextAt <= clock.now() {
                 try await upload(state.entries[i].rideId)
             }
@@ -261,6 +284,8 @@ public actor UploadQueue {
 
     private func upload(_ rideId: String) async throws {
         for _ in 0..<40 {  // a bound only; each answer either stops or moves the ride on
+            // Before the gate is asked, so a `stopUploads` after the answer refuses the request.
+            let ticket = transport.uploadTicket()
             guard await mayUpload() else { return }
             guard let i = index(of: rideId), !state.entries[i].status.isFinal else { return }
             let e = state.entries[i]
@@ -268,7 +293,7 @@ public actor UploadQueue {
             let call: UploadCall = seq == nil ? .finish : .chunk
             // Saved before the request: a restart must know that the server may hold the ride.
             try commit { if call == .chunk { $0.entries[i].attempted = true } }
-            let outcome = try await hand(rideId: rideId, call: call, seq: seq)
+            let outcome = try await hand(rideId: rideId, call: call, seq: seq, ticket: ticket)
             // No answer because the app itself cancelled the request (`stopUploads`): not a
             // failure of the ride, so it does not back off.
             if outcome == .noAnswer, await !mayUpload() { return }
@@ -284,7 +309,7 @@ public actor UploadQueue {
     }
 
     private func sendDelete(_ rideId: String) async throws {
-        let outcome = try await hand(rideId: rideId, call: .delete, seq: nil)
+        let outcome = try await hand(rideId: rideId, call: .delete, seq: nil, ticket: nil)
         guard let i = index(of: rideId), state.entries[i].deletePending else { return }
         let now = clock.now()
         // Saved before the delete body goes: a kill in between must not leave a delete
@@ -305,10 +330,10 @@ public actor UploadQueue {
 
     /// Hands the stored body over. A body that cannot be read (storage damaged) counts as
     /// no answer, so the ride backs off instead of sending anything else.
-    private func hand(rideId: String, call: UploadCall, seq: Int?) async throws -> TransportOutcome {
+    private func hand(rideId: String, call: UploadCall, seq: Int?, ticket: Int?) async throws -> TransportOutcome {
         guard let body = try? store.body(rideId: rideId, call: call, seq: seq) else { return .noAnswer }
         let request = UploadRequest(call: call, rideId: rideId, seq: seq, body: body,
-                                    bodyFile: store.bodyFile(rideId: rideId, call: call, seq: seq))
+                                    bodyFile: store.bodyFile(rideId: rideId, call: call, seq: seq), ticket: ticket)
         return try await transport.send(request)
     }
 

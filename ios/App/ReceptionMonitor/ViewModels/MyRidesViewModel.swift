@@ -7,9 +7,11 @@ import ReceptionUpload
 @MainActor
 @Observable
 final class MyRidesViewModel {
-    static let deleteFailedText = "This could not be deleted. Free some space on the phone and try again."
+    static let deleteFailedText = "The delete is not finished, because it could not be saved. Nothing more of this "
+        + "ride will be uploaded. Free some space on the phone and the app will finish the delete. If the ride is "
+        + "still listed after that, delete it again."
 
-    /// Set when a delete failed; the ride is then still listed as it was.
+    /// Set when a delete could not be saved; the ride is then still listed as it was.
     var errorText: String?
     private let uploads: UploadCoordinator
 

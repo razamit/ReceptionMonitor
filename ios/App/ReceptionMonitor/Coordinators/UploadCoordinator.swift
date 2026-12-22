@@ -84,7 +84,8 @@ final class UploadCoordinator {
         await refresh()
     }
 
-    /// Throws when nothing was deleted; the list then still shows the ride as it is.
+    /// Throws when the delete could not be saved; the list then still shows the ride as it
+    /// is, and a later run finishes the delete.
     func delete(_ ride: QueuedRide) async throws {
         defer { kick() }
         do { try await cycle?.delete(rideId: ride.rideId) } catch {
