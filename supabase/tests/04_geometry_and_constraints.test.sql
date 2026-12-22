@@ -99,13 +99,13 @@ select throws_ok($$ execute ins_ride('rejected', null, sha256('f'::bytea), '2027
   '23514', null, 'rejected rides are stubs, not ride rows');
 
 select throws_ok($$
-  insert into app.samples (ride_id, idx, t_offset_s, lat, lon, loc_source, rat, in_service, data_state, transport)
-  select ride_id, 0, 0, 32.79412, 35.00231, 'gps', 'LTE', true, 'connected', 'cellular'
+  insert into app.samples (ride_id, seq, pos, idx, t_offset_s, lat, lon, loc_source, rat, in_service, data_state, transport)
+  select ride_id, 0, 0, 0, 0, 32.79412, 35.00231, 'gps', 'LTE', true, 'connected', 'cellular'
   from app.rides limit 1 $$,
   '23514', null, 'a gps sample needs accuracy_m');
 select throws_ok($$
-  insert into app.samples (ride_id, idx, t_offset_s, lat, lon, loc_source, rat, in_service, data_state, transport)
-  select ride_id, 0, 0, 40.0, 35.00231, 'interpolated', 'LTE', true, 'connected', 'cellular'
+  insert into app.samples (ride_id, seq, pos, idx, t_offset_s, lat, lon, loc_source, rat, in_service, data_state, transport)
+  select ride_id, 0, 0, 0, 0, 40.0, 35.00231, 'interpolated', 'LTE', true, 'connected', 'cellular'
   from app.rides limit 1 $$,
   '23514', null, 'a sample outside Israel is refused');
 select throws_ok($$
@@ -131,16 +131,16 @@ select throws_ok($$
   update app.rides set attestation_kind = null where secret_hash = sha256('b'::bytea) $$,
   '23514', null, 'a token needs its kind');
 select throws_ok($$
-  insert into app.ride_stubs (ride_id, kind, expires_at) values (gen_random_uuid(), 'rejected', now() + interval '24 hours 1 second') $$,
+  insert into app.ride_stubs (ride_id, kind, check_name, expires_at) values (gen_random_uuid(), 'rejected', 'C1', now() + interval '24 hours 1 second') $$,
   '23514', null, 'a stub expiry is stored on the hour');
 select throws_ok($$
-  insert into app.samples (ride_id, idx, t_offset_s, lat, lon, loc_source, rat, in_service, data_state, transport)
-  select ride_id, 0, 0, 32.794123456789, 35.00231, 'interpolated', 'LTE', true, 'connected', 'cellular'
+  insert into app.samples (ride_id, seq, pos, idx, t_offset_s, lat, lon, loc_source, rat, in_service, data_state, transport)
+  select ride_id, 0, 0, 0, 0, 32.794123456789, 35.00231, 'interpolated', 'LTE', true, 'connected', 'cellular'
   from app.rides where secret_hash = sha256('a'::bytea) $$,
   '23514', null, 'a sample position has at most 5 decimals');
 select lives_ok($$
-  insert into app.samples (ride_id, idx, t_offset_s, lat, lon, loc_source, rat, in_service, data_state, transport)
-  select ride_id, 0, 0, 32.79412, 35.00231, 'interpolated', 'LTE', true, 'connected', 'cellular'
+  insert into app.samples (ride_id, seq, pos, idx, t_offset_s, lat, lon, loc_source, rat, in_service, data_state, transport)
+  select ride_id, 0, 0, 0, 0, 32.79412, 35.00231, 'interpolated', 'LTE', true, 'connected', 'cellular'
   from app.rides where secret_hash = sha256('a'::bytea) $$,
   'a sample position with 5 decimals is accepted');
 select throws_ok($$

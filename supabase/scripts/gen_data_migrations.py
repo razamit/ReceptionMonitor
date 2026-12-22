@@ -8,6 +8,7 @@ fresh database and the hosted project get the same data from `supabase db reset`
   geometry  schema/geometry/<version>/ (W02 server files, checked against manifest.json)
   operators schema/operators.json
   config    schema/params.json plus the plan section 5 values that params.json lacks
+  contract  schema/v1/*.schema.json, bundled per request body for pg_jsonschema (W06)
 
 Usage (from the repo root):
 
@@ -15,6 +16,7 @@ Usage (from the repo root):
   python3 supabase/scripts/gen_data_migrations.py geometry            # version from LATEST, timestamp now
   python3 supabase/scripts/gen_data_migrations.py operators --timestamp 20261221000800
   python3 supabase/scripts/gen_data_migrations.py config --timestamp 20261221000810
+  python3 supabase/scripts/gen_data_migrations.py contract --timestamp 20261222100100
   python3 supabase/scripts/gen_data_migrations.py check               # committed files match the sources
 
 operators and config files are named after operators_version and params_version; a new
@@ -161,6 +163,47 @@ def config_sql() -> str:
     return "".join(out)
 
 
+CONTRACT_BODIES = ("chunk", "finish", "delete")
+CONTRACT_PARTS = ("common", "ride", "sample")
+
+
+def contract_bundle(body: str) -> dict:
+    """One request body schema with the shared documents embedded under $defs. Each
+    embedded document keeps its $id, so the original $ref URNs resolve inside the bundle
+    (JSON Schema 2020-12 compound documents) without a network lookup."""
+    def load(name):
+        return json.loads((SCHEMA / "v1" / f"{name}.schema.json").read_text(encoding="utf-8"))
+    top = load(body)
+    defs = dict(top.get("$defs", {}))
+    for part in CONTRACT_PARTS:
+        doc = load(part)
+        doc.pop("$schema", None)
+        defs[f"rm_{part}"] = doc
+    top["$defs"] = defs
+    return top
+
+
+def contract_version() -> int:
+    ride = json.loads((SCHEMA / "v1" / "ride.schema.json").read_text(encoding="utf-8"))
+    return int(ride["properties"]["schema_version"]["const"])
+
+
+def contract_sql() -> str:
+    out = [HEADER.format(kind="contract")]
+    out.append("-- Request body schemas of schema/v1 (schema_version "
+               f"{contract_version()}), one bundled document per call. W06 validates\n"
+               "-- with pg_jsonschema; the files in schema/v1 stay the source of truth.\n\n")
+    out.append("insert into app.contract_schemas (schema_version, body, doc) values\n")
+    rows = [f"  ({contract_version()}, '{b}', {literal(contract_bundle(b))})" for b in CONTRACT_BODIES]
+    out.append(",\n".join(rows))
+    out.append("\non conflict (schema_version, body) do update set doc = excluded.doc;\n")
+    return "".join(out)
+
+
+def contract_name() -> str:
+    return f"contract_v{contract_version()}"
+
+
 def find(kind_suffix: str) -> list[Path]:
     return sorted(MIGRATIONS.glob(f"*_{kind_suffix}.sql"))
 
@@ -194,7 +237,8 @@ def write(name: str, timestamp: str | None, text: str) -> Path:
 def check() -> int:
     """Every committed generated migration equals what the sources give today."""
     failures = 0
-    expected = {operators_name(): operators_sql(), config_name(): config_sql()}
+    expected = {operators_name(): operators_sql(), config_name(): config_sql(),
+                contract_name(): contract_sql()}
     for path in sorted(MIGRATIONS.glob("*_geometry_*.sql")):
         m = re.search(r"--version (\S+)\. Do not", path.read_text(encoding="utf-8").splitlines()[0])
         if m:
@@ -214,7 +258,7 @@ def check() -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("kind", choices=["geometry", "operators", "config", "check"])
+    ap.add_argument("kind", choices=["geometry", "operators", "config", "contract", "check"])
     ap.add_argument("--version", help="geometry version (default: schema/geometry/LATEST)")
     ap.add_argument("--timestamp", help="14 digit migration timestamp (default: now, UTC)")
     a = ap.parse_args()
@@ -225,6 +269,8 @@ def main() -> int:
         path = write(geometry_name(version), a.timestamp, geometry_sql(version))
     elif a.kind == "operators":
         path = write(operators_name(), a.timestamp, operators_sql())
+    elif a.kind == "contract":
+        path = write(contract_name(), a.timestamp, contract_sql())
     else:
         path = write(config_name(), a.timestamp, config_sql())
     print(path.relative_to(REPO))

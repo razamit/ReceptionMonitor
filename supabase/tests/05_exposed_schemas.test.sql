@@ -23,6 +23,10 @@ where n.nspname not like 'pg\_%' and n.nspname <> 'information_schema'
 -- Functions service_role may execute. W06 adds one line per RPC, with its argument
 -- types, such as ('rpc.ingest_chunk(jsonb)').
 create temp table rpc_allowlist (fn text) on commit drop;
+insert into rpc_allowlist values
+  ('rpc.ingest_chunk(jsonb,bytea,boolean,integer)'),
+  ('rpc.finish_ride(jsonb)'),
+  ('rpc.delete_ride(jsonb)');
 
 -- 1-2 which schemas are ours, and who owns schemas
 select set_eq($$ select nspname from our_schemas $$, array['public', 'app', 'api', 'rpc'],
@@ -115,7 +119,7 @@ select is_empty($$
   where p.pronamespace in (select oid from our_schemas)
     and has_function_privilege('service_role', p.oid, 'EXECUTE')
   except select fn from rpc_allowlist
-$$, 'service_role can execute only the functions on the rpc allowlist (none until W06)');
+$$, 'service_role can execute only the functions on the rpc allowlist');
 
 select is_empty($$
   select a.fn from rpc_allowlist a
@@ -187,16 +191,10 @@ select ok(not exists (
      or has_function_privilege(r.role, 'public.w05_probe_f()', 'EXECUTE')),
   'new objects in public get no grant for anon, authenticated or service_role');
 
--- 21 placeholder for W06: the grant pattern of 20261222000200_rpc_schema.sql works.
--- service_role calls a definer RPC that reads app; anon, authenticated and exporter
--- are refused; service_role still cannot read app itself. W06 replaces the probe with
--- its RPCs and adds them to rpc_allowlist above.
-create function rpc.w05_probe() returns bigint
-  language sql stable security definer set search_path = ''
-as $$ select count(*) from app.geom_versions $$;
-revoke all on function rpc.w05_probe() from public, anon, authenticated;
-grant execute on function rpc.w05_probe() to service_role;
-
+-- 21 the W06 RPCs (grant pattern of 20261222000200_rpc_schema.sql): service_role calls
+-- them and they read app; anon, authenticated and exporter are refused; service_role
+-- still cannot read app itself. A delete of an unknown ride answers 200 and writes
+-- nothing, so the probe changes no state.
 create function pg_temp.try(sql text) returns text language plpgsql as $f$
 begin
   execute sql;
@@ -211,17 +209,17 @@ grant insert on seen to anon, authenticated, service_role, exporter;
 grant exporter to postgres with inherit false, set true;
 
 set local role service_role;
-insert into seen values ('service_role', 'rpc', pg_temp.try('select rpc.w05_probe()')),
+insert into seen values ('service_role', 'rpc', pg_temp.try($q$select rpc.delete_ride('{"ride_id": "00000000-0000-4000-8000-000000000001", "ride_secret": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}')$q$)),
                         ('service_role', 'app', pg_temp.try('select count(*) from app.geom_versions'));
 reset role;
 set local role anon;
-insert into seen values ('anon', 'rpc', pg_temp.try('select rpc.w05_probe()'));
+insert into seen values ('anon', 'rpc', pg_temp.try($q$select rpc.delete_ride('{}')$q$));
 reset role;
 set local role authenticated;
-insert into seen values ('authenticated', 'rpc', pg_temp.try('select rpc.w05_probe()'));
+insert into seen values ('authenticated', 'rpc', pg_temp.try($q$select rpc.delete_ride('{}')$q$));
 reset role;
 set local role exporter;
-insert into seen values ('exporter', 'rpc', pg_temp.try('select rpc.w05_probe()'));
+insert into seen values ('exporter', 'rpc', pg_temp.try($q$select rpc.delete_ride('{}')$q$));
 reset role;
 
 select set_eq($$ select role, what, code from seen $$,
