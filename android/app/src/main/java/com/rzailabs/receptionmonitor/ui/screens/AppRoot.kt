@@ -30,6 +30,7 @@ import com.rzailabs.receptionmonitor.ui.theme.AppSpacing
 class AppActions(
     val onStart: () -> Unit,
     val onStop: () -> Unit,
+    val onOpenLocationSettings: () -> Unit,
     val onConfirmPrompt: () -> Unit,
     val onDismissPrompt: () -> Unit,
     val onExport: (String) -> Unit,
@@ -44,6 +45,7 @@ fun AppRoot(
     rows: List<RideRow>,
     prompt: PermissionStep?,
     locationMissing: Boolean,
+    locationOff: Boolean,
     canExport: Boolean,
     policy: ConsentText?,
     about: AboutInfo,
@@ -67,7 +69,7 @@ fun AppRoot(
                 return@Box
             }
             when (nav.tab) {
-                Tab.STATUS -> StatusScreen(recorder, locationMissing, actions.onStart, actions.onStop)
+                Tab.STATUS -> StatusScreen(recorder, locationMissing, locationOff, actions.onStart, actions.onStop, actions.onOpenLocationSettings)
                 Tab.RIDES -> RidesScreen(rows, canExport, actions.onExport, actions.onDelete)
                 Tab.SETTINGS -> SettingsScreen(about, onShowPolicy = { nav.showPolicy = true }, onWithdraw = actions.onWithdraw)
             }

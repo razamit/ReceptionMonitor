@@ -1,6 +1,6 @@
 # Android field test, first ride (2026-12-22)
 
-Build: debug APK from branch `w17a-android-field` (W17a). Phone: the owner's Android on
+Build: debug APK from W17a with the W17a fix round (branch `fix-w17a-field`). Phone: the owner's Android on
 Cellcom (decision 11). No server is deployed, so nothing is uploaded. The ride stays on
 the phone until you export it.
 
@@ -22,21 +22,51 @@ Without a cable (file transfer):
    that app only, go back and tap Install. Play Protect may warn about an unknown
    developer: tap "Install anyway". You can turn the permission off again afterwards.
 
-## 2. First open
+Button names below are given in English with the Hebrew label the phone shows in
+Hebrew: Start ride (התחלת נסיעה), Stop (עצירה), Export (debug) (ייצוא (דיבאג)), and the
+tabs Ride (נסיעה), My rides (הנסיעות שלי), Settings (הגדרות).
+
+If an older ReceptionMonitor build is on the phone and was built on another computer,
+Android refuses the update and asks you to uninstall first. Uninstalling deletes all
+recordings on the phone (no backup), so export any ride you want to keep first.
+
+## 2. Before you leave home
+
+1. Phone Location on (quick settings tile). If it is off the Ride tab shows a red note
+   with an "Open location settings" button, and Start does not record.
+2. Battery saver off for the whole ride. Battery saver can switch GPS off while the
+   screen is off, and then the recording ends by itself (see section 4).
+3. Settings, Apps, ReceptionMonitor, Battery: set it to Unrestricted (the name differs
+   by maker: "No restrictions", "Don't optimize"). On Samsung, also make sure the app is
+   not in "Sleeping apps".
+4. Do not swipe the app away from the recent apps list during a ride. Some phones stop
+   the recorder when you do.
+
+## 3. First open
 
 1. The consent screen comes first, in Hebrew (English when the phone is in English; per
    app language is in Settings, Apps, ReceptionMonitor, Language). Read it, tick the box,
    tap Continue. Without the tick nothing records.
 2. Tap "Start ride". A short note explains location, then Android asks. Choose
-   **Precise** and **While using the app**. If you pick Approximate, the app asks again
-   for Precise. If you denied twice, the app sends you to its settings page.
+   **Precise** and **While using the app**. If you pick Approximate, the app explains
+   once more and asks for Precise. If you close the system dialog with back, tap Start
+   again and it asks again. Only when Android no longer shows the dialog at all ("don't
+   ask again") does the app send you to its settings page.
 3. A second note explains the notification; allow it so the Stop button shows in the
    notification. Denying it does not stop the ride.
 
-## 3. On the train
+## 4. On the train
 
 - Tap Start when you board, Stop after you get off. Before Jerusalem the last stretch is
   long: press Stop only on the platform, not before.
+- Sit by a window if you can; GPS inside the carriage is weak.
+- **The recording can end by itself.** It stops after 15 minutes with no usable GPS fix
+  on the rail line (after it had one), or after 30 minutes from Start with none at all.
+  Long tunnels, a weak fix inside the carriage or battery saver can cause this. When it
+  happens the phone shows an alerting notification "The recording stopped by itself"
+  (ההקלטה נעצרה מעצמה), and the Ride tab shows a red card with the reason. If you are
+  still on the train, tap Start ride again: the first part is saved as its own recording.
+  Glance at the Ride tab about every 10 minutes, and after every long tunnel.
 - You can lock the screen. Keep the phone charged if you can; under 20 percent battery the
   speed tests stop, under 10 percent (not charging) the ride ends.
 - The Ride tab shows the live values. Check:
@@ -53,7 +83,7 @@ Without a cable (file transfer):
     test shows "failed (dns)" and there are no speed results. That is expected for this
     ride; the radio values are what we test.
 
-## 4. Device checks (from docs/reports/W10.md, W13.md and ticket 0014)
+## 5. Device checks (from docs/reports/W10.md, W13.md and ticket 0014)
 
 Note what you see; the export holds the numbers.
 
@@ -77,25 +107,33 @@ Note what you see; the export holds the numbers.
 10. With a cable, after the ride: `adb logcat -d | grep -iE "telephony|RadioSampler"`
     shows no SecurityException (W10 check 8).
 
-## 5. Export and send the ride
+## 6. Export and send the ride
 
 1. Open the "My rides" tab. Each finished recording shows its length, ticks, how it
    ended, and what the privacy filter kept: rides, km, samples and stations. "No
    station-to-station ride found" means nothing would have been uploaded.
-2. Tap "Export (debug)" on the ride. The share sheet opens with a zip
+2. Stop the ride first; then tap "Export (debug)" on it. You can export the outbound ride
+   while the return ride records: a failed export shows a message and never stops the
+   recording. The share sheet opens with a zip
    `ride-xxxxxxxx.zip`. Send it to yourself only (Saved Messages, your own email, Drive).
    It holds your raw GPS trace.
-3. Inside the zip: `raw_ticks.jsonl` (every tick as stored), `filter_result.json` (what
-   the filter decided per leg), `upload/ride_N.json` (the exact samples and header that
-   the upload would send, without the ride ID and code that the upload adds later) and
-   `recording.json`.
+3. Inside the zip: `raw_ticks.jsonl` (every tick as stored), `recording.json` (summary,
+   end reason, Android SDK level and the recording thresholds), `filter_result.json`
+   (what the filter decided per leg), `filter_trace.json` (per tick: on, off or no_fix,
+   and whether the fix was usable), and `upload/ride_N.json` (the exact samples and
+   header that the upload would send, without the ride ID and code that the upload adds
+   later). The raw files are written even when the filter fails; then
+   `filter_error.txt` holds the error text instead of the filter files.
 4. Raw ticks are deleted from the phone 7 days after the ride. Export before that.
    "Delete" removes a recording from the phone at once.
 
-## 6. If something goes wrong
+## 7. If something goes wrong
 
-- The notification disappears and the ride stops by itself: note the time and the
-  "Ended" reason in My rides. "Stopped by the system" means the phone killed the service.
+- The ride stops by itself: note the time and the reason (notification, Ride tab, and
+  "Ended" in My rides), then tap Start ride again if you are still on the train.
+  "Stopped by the system" means the phone killed the service: check section 2 again.
+- No notification at all when a ride stops: the notification permission was denied.
+  The Ride tab still shows the red card.
 - The app crashes: with a cable, `adb logcat -d > crash.txt` right after, and send it.
 - Withdraw consent in Settings stops a running recording and blocks new ones until you
   agree again.

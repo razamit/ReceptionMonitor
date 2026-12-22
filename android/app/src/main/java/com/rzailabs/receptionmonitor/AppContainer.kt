@@ -53,7 +53,7 @@ class AppContainer(context: Context) {
     val summaries: RideSummaryManager by lazy { RideSummaryManager(filterRunner) }
 
     /** Raw export for field tests. Null in release builds. */
-    val exporter: RideExporter? by lazy { BuildTools.exporter(appContext, filterRunner, privacy) }
+    val exporter: RideExporter? by lazy { BuildTools.exporter(appContext, store) { privacy } }
 
     private val telephonyPort by lazy { AndroidTelephonyPort(appContext, clock) }
 

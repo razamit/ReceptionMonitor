@@ -8,12 +8,15 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.rzailabs.receptionmonitor.recorder.R
+import com.rzailabs.receptionmonitor.recorder.session.EndReason
 import com.rzailabs.receptionmonitor.recorder.session.GpsState
 import com.rzailabs.receptionmonitor.recorder.session.RecorderStatus
 
 /**
  * The ongoing notification of a recording, with a Stop action. Updated only when
- * the text changes, not at every tick.
+ * the text changes, not at every tick. A recording that ends by itself (a stop rule or
+ * an error) also posts a separate, alerting notification, so a ride is never cut
+ * without the rider noticing.
  */
 class RecordingNotifications(private val context: Context) {
 
@@ -25,7 +28,45 @@ class RecordingNotifications(private val context: Context) {
             context.getString(R.string.recorder_channel_name),
             NotificationManager.IMPORTANCE_LOW,
         ).apply { setShowBadge(false) }
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        val ended = NotificationChannel(
+            ENDED_CHANNEL_ID,
+            context.getString(R.string.recorder_ended_channel_name),
+            NotificationManager.IMPORTANCE_HIGH,
+        )
+        context.getSystemService(NotificationManager::class.java).apply {
+            createNotificationChannel(channel)
+            createNotificationChannel(ended)
+        }
+    }
+
+    /** Tells the rider the recording stopped by itself and how to go on. */
+    fun showEnded(reason: EndReason, openApp: PendingIntent) {
+        val text = context.getString(R.string.recorder_ended_text, context.getString(endReasonText(reason)))
+        val notification = NotificationCompat.Builder(context, ENDED_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_recorder_notification)
+            .setContentTitle(context.getString(R.string.recorder_ended_title))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setAutoCancel(true)
+            .setContentIntent(openApp)
+            .build()
+        val manager = NotificationManagerCompat.from(context)
+        if (!manager.areNotificationsEnabled()) return
+        try {
+            manager.notify(ENDED_NOTIFICATION_ID, notification)
+        } catch (e: SecurityException) {
+            // POST_NOTIFICATIONS denied: the Ride tab still shows how the recording ended.
+        }
+    }
+
+    private fun endReasonText(reason: EndReason): Int = when (reason) {
+        EndReason.NO_FIX_AFTER_FIX -> R.string.recorder_end_no_fix_after_fix
+        EndReason.NO_FIX_FROM_START -> R.string.recorder_end_no_fix_from_start
+        EndReason.MAX_DURATION -> R.string.recorder_end_max_duration
+        EndReason.LOW_BATTERY -> R.string.recorder_end_low_battery
+        else -> R.string.recorder_end_other
     }
 
     fun build(status: RecorderStatus, openApp: PendingIntent): Notification {
@@ -75,5 +116,7 @@ class RecordingNotifications(private val context: Context) {
     companion object {
         const val CHANNEL_ID = "recording"
         const val NOTIFICATION_ID = 1001
+        const val ENDED_CHANNEL_ID = "recording_ended"
+        const val ENDED_NOTIFICATION_ID = 1002
     }
 }

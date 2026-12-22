@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import com.rzailabs.receptionmonitor.R
+import com.rzailabs.receptionmonitor.recorder.session.EndReason
 import com.rzailabs.receptionmonitor.status.CorridorState
 import com.rzailabs.receptionmonitor.status.LiveValues
 import com.rzailabs.receptionmonitor.ui.GpsLine
@@ -29,15 +30,29 @@ import com.rzailabs.receptionmonitor.ui.theme.AppSpacing
 
 /** Home: Start when idle, the live values while recording. */
 @Composable
-fun StatusScreen(state: RecorderUiState, locationMissing: Boolean, onStart: () -> Unit, onStop: () -> Unit) {
+fun StatusScreen(
+    state: RecorderUiState,
+    locationMissing: Boolean,
+    locationOff: Boolean,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onOpenLocationSettings: () -> Unit,
+) {
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(AppSpacing.screen),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.block),
     ) {
+        if (locationOff) LocationOffCard(onOpenLocationSettings)
         when (state.phase) {
             RecorderPhase.IDLE -> {
                 Text(stringResource(R.string.idle_hint))
-                state.lastEnd?.let { Text(stringResource(R.string.last_end, it.label())) }
+                state.lastEnd?.let { end ->
+                    if (end == EndReason.USER) {
+                        Text(stringResource(R.string.last_end, end.label()))
+                    } else {
+                        AutoEndCard(end)
+                    }
+                }
                 if (locationMissing) Text(stringResource(R.string.need_location), color = MaterialTheme.colorScheme.error)
                 Button(onClick = onStart, enabled = state.canStart, modifier = Modifier.fillMaxWidth().testTag("start")) {
                     Text(stringResource(R.string.start_ride))
@@ -57,6 +72,30 @@ fun StatusScreen(state: RecorderUiState, locationMissing: Boolean, onStart: () -
                     SignalCard(live)
                     TestsCard(live)
                 }
+            }
+        }
+    }
+}
+
+/** The recording stopped by itself: say so plainly, since the rider may still be on the train. */
+@Composable
+private fun AutoEndCard(end: EndReason) {
+    Card(Modifier.fillMaxWidth().testTag("auto_end")) {
+        Column(Modifier.padding(AppSpacing.screen), verticalArrangement = Arrangement.spacedBy(AppSpacing.line)) {
+            Text(stringResource(R.string.auto_end_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.last_end, end.label()))
+            Text(stringResource(R.string.auto_end_hint))
+        }
+    }
+}
+
+@Composable
+private fun LocationOffCard(onOpenLocationSettings: () -> Unit) {
+    Card(Modifier.fillMaxWidth().testTag("location_off")) {
+        Column(Modifier.padding(AppSpacing.screen), verticalArrangement = Arrangement.spacedBy(AppSpacing.line)) {
+            Text(stringResource(R.string.location_off), color = MaterialTheme.colorScheme.error)
+            Button(onClick = onOpenLocationSettings, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.open_location_settings))
             }
         }
     }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
@@ -68,6 +69,8 @@ class RecorderService : LifecycleService() {
             stopSelf()
             return
         }
+        // A new ride replaces the notice that the last one ended by itself.
+        NotificationManagerCompat.from(this).cancel(RecordingNotifications.ENDED_NOTIFICATION_ID)
         if (!foreground) {
             try {
                 ServiceCompat.startForeground(
@@ -97,7 +100,11 @@ class RecorderService : LifecycleService() {
             // The recording may already have ended (low battery at tick 0) before the
             // status collector saw it as Recording; leave the foreground in that case.
             sawRecording = true
-            if (host.recordingManager.status.value is RecorderStatus.Idle) stopRecordingService()
+            val now = host.recordingManager.status.value
+            if (now is RecorderStatus.Idle) {
+                notifyIfEndedByItself(now)
+                stopRecordingService()
+            }
         }
     }
 
@@ -116,9 +123,18 @@ class RecorderService : LifecycleService() {
                 if (foreground) notifications.update(status, host.openAppIntent())
             }
             // The recording ended by itself (stop rule, error): leave the foreground.
-            is RecorderStatus.Idle -> if (sawRecording) stopRecordingService()
+            is RecorderStatus.Idle -> if (sawRecording) {
+                notifyIfEndedByItself(status)
+                stopRecordingService()
+            }
             else -> Unit
         }
+    }
+
+    /** A stop rule or an error ended the recording: tell the rider, who may still be on the train. */
+    private fun notifyIfEndedByItself(status: RecorderStatus.Idle) {
+        val reason = status.lastEnd ?: return
+        if (reason != EndReason.USER) notifications.showEnded(reason, host.openAppIntent())
     }
 
     private fun stopRecordingService() {

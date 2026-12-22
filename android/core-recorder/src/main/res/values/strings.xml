@@ -7,4 +7,12 @@
     <string name="recorder_gps_waiting">Waiting for GPS</string>
     <string name="recorder_gps_fix">GPS fix</string>
     <string name="recorder_gps_lost">No GPS fix right now (tunnel or carriage)</string>
+    <string name="recorder_ended_channel_name">Recording stopped by itself</string>
+    <string name="recorder_ended_title">The recording stopped by itself</string>
+    <string name="recorder_ended_text">%1$s If you are still on the train, open the app and press Start again.</string>
+    <string name="recorder_end_no_fix_after_fix">No usable GPS fix on the rail line for 15 minutes.</string>
+    <string name="recorder_end_no_fix_from_start">No usable GPS fix on the rail line in the first 30 minutes.</string>
+    <string name="recorder_end_max_duration">The 5 hour limit was reached.</string>
+    <string name="recorder_end_low_battery">The battery fell under 10 percent.</string>
+    <string name="recorder_end_other">The recorder stopped because of an error.</string>
 </resources>
