@@ -19,6 +19,8 @@ import com.rzailabs.receptionmonitor.model.ThroughputReading
 import com.rzailabs.receptionmonitor.model.TickReadings
 import com.rzailabs.receptionmonitor.model.Transport
 import com.rzailabs.receptionmonitor.privacy.FilterResult
+import com.rzailabs.receptionmonitor.privacy.FilterTrace
+import com.rzailabs.receptionmonitor.privacy.TickClass
 import com.rzailabs.receptionmonitor.privacy.FilteredRide
 import com.rzailabs.receptionmonitor.privacy.LocSource
 import com.rzailabs.receptionmonitor.privacy.RideSample
@@ -83,6 +85,55 @@ class DebugExportTest {
     @Test
     fun debugBuildHasAnExporter() {
         assertNotNull(ApplicationProvider.getApplicationContext<ReceptionMonitorApp>().container.exporter)
+    }
+
+    private val summary = RecordingSummary("rec-1", 1_800_000_000_000L, 1_800_000_020_000L, 20, RecordingState.RECORDED, EndReason.NO_FIX_AFTER_FIX, 4, 4, false, 1_000L)
+
+    @Test
+    fun rawFilesAreExportedWhenTheFilterCannotRun() {
+        val filter = ExportFilterStep.run(summary, ticks) { null }
+        assertNotNull(filter.error)
+        val buf = ByteArrayOutputStream()
+        ExportZipWriter.write(buf, summary, ticks, ctx, filter, ExportExtras(sdkInt = 36))
+        val files = entries(buf.toByteArray())
+        assertEquals(setOf("README.txt", "recording.json", "raw_ticks.jsonl", "filter_error.txt"), files.keys)
+        assertEquals(4, files["raw_ticks.jsonl"]!!.lines().size)
+        val rec = Json.parseToJsonElement(files["recording.json"]!!).jsonObject
+        assertEquals("1000", rec["started_elapsed_ms"]!!.toString())
+        assertEquals("36", rec["sdk_int"]!!.toString())
+        assertEquals("900", rec["recording_params"]!!.jsonObject["end_after_no_fix_once_fixed_s"]!!.toString())
+    }
+
+    @Test
+    fun aThrowingFilterBecomesErrorText() {
+        val filter = ExportFilterStep.run(summary, ticks) { throw IllegalStateException("bundle broken") }
+        assertTrue(filter.error!!.contains("bundle broken"))
+    }
+
+    @Test
+    fun openRecordingExportsRawWithANote() {
+        val open = summary.copy(endedWallMs = null, durationS = null, endReason = null)
+        val filter = ExportFilterStep.run(open, ticks) { error("not reached") }
+        assertTrue(filter.error!!.contains("still open"))
+    }
+
+    @Test
+    fun traceIsWrittenPerTick() {
+        val trace = FilterTrace(
+            classes = listOf(TickClass.ON, TickClass.ON, TickClass.NO_FIX, TickClass.OFF),
+            usable = listOf(true, true, false, true),
+            runs = listOf(0..1), runsWithKeptRide = emptyList(), movingGroupCount = 1,
+        )
+        val buf = ByteArrayOutputStream()
+        ExportZipWriter.write(buf, summary, ticks, ctx, FilterOutput(FilterResult(true, null, emptyList(), emptyList()), trace))
+        val files = entries(buf.toByteArray())
+        assertTrue("filter_trace.json" in files.keys)
+        assertFalse("filter_error.txt" in files.keys)
+        val t = Json.parseToJsonElement(files["filter_trace.json"]!!).jsonObject
+        val rows = t["ticks"]!!.jsonArray
+        assertEquals(4, rows.size)
+        assertEquals("\"no_fix\"", rows[2].jsonObject["class"]!!.toString())
+        assertEquals("false", rows[2].jsonObject["f1_usable"]!!.toString())
     }
 
     @Test

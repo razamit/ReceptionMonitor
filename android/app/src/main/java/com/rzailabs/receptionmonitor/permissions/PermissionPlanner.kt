@@ -7,8 +7,12 @@ data class PermissionFacts(
     /** Android 13 and later need POST_NOTIFICATIONS at runtime. */
     val notificationsRequired: Boolean,
     val notifications: Boolean,
-    /** We asked for location before (kept in preferences). */
-    val locationAsked: Boolean,
+    /**
+     * The last location request came back denied at once, with no dialog shown (kept in
+     * preferences). That is how "don't ask again" shows itself; a dialog closed with
+     * back, or an "Only this time" grant that expired, does not set it.
+     */
+    val locationBlocked: Boolean,
     /** shouldShowRequestPermissionRationale for fine location. */
     val locationRationale: Boolean,
     val notificationsAsked: Boolean,
@@ -33,14 +37,15 @@ enum class PermissionStep {
  * start with it), then notifications on Android 13+. Android 12+ shows the precise or
  * approximate choice only when fine and coarse are asked together, so they always are.
  *
- * "Don't ask again" cannot be read directly. After a denial Android shows the dialog
- * again only while shouldShowRequestPermissionRationale is true; once we have asked
- * before and the rationale is false, a request would return at once with a denial.
+ * "Don't ask again" cannot be read directly, and a false rationale flag alone is not
+ * enough: it is also false after the dialog was dismissed or a one-time grant expired.
+ * So the app asks, and treats a denial that returns at once without a dialog as
+ * blocked (see StartRideCoordinator). Only then the settings page is the way.
  */
 object PermissionPlanner {
     fun next(f: PermissionFacts): PermissionStep {
         if (!f.fineLocation) {
-            val canAsk = !f.locationAsked || f.locationRationale
+            val canAsk = !f.locationBlocked || f.locationRationale
             return when {
                 !canAsk -> PermissionStep.LOCATION_BLOCKED
                 f.coarseLocation -> PermissionStep.EXPLAIN_PRECISE

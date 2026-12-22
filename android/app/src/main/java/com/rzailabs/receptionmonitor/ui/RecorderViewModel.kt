@@ -67,7 +67,9 @@ class RecorderViewModel(
     val uiState: StateFlow<RecorderUiState> = status
         .scan(Acc()) { acc, s -> remember(acc, s) }
         .map { toUiState(it.status, corridor, it.probe, it.throughput) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecorderUiState())
+        // Eagerly: the remembered test results must survive the screen being off, when the
+        // screen stops collecting (W17a review item 6).
+        .stateIn(viewModelScope, SharingStarted.Eagerly, RecorderUiState())
 
     private fun remember(acc: Acc, s: RecorderStatus): Acc {
         if (s !is RecorderStatus.Recording) return acc.copy(status = s)
@@ -104,7 +106,9 @@ class RecorderViewModel(
                     )
                     GpsState.LOST -> GpsLine.Lost(status.lastFixAgeS ?: 0)
                 },
-                corridor = corridorState(status.lastFix, corridor),
+                // Judge only a fix that is usable now; a stale one would say "on the
+                // corridor" while the GPS line says there is no fix (tunnel).
+                corridor = corridorState(status.lastFix.takeIf { status.gps == GpsState.FIX }, corridor),
                 live = LiveValuesMapper.map(status.readings, probe, throughput, status.runningS),
             )
         }

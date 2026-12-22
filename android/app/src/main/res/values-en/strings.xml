@@ -101,7 +101,7 @@
     <string name="filter_kept">Kept %1$d ride(s), %2$s km, %3$d samples: %4$s</string>
     <string name="filter_failed">Privacy filter stopped (%1$s), nothing would be uploaded</string>
     <string name="export_debug">Export (debug)</string>
-    <string name="export_failed">Export failed: no raw data or no rail map.</string>
+    <string name="export_failed">Export failed. The raw data of this ride may be gone (kept 7 days).</string>
     <string name="delete">Delete</string>
     <string name="delete_confirm">Delete this recording and its raw data from the phone?</string>
 
@@ -112,4 +112,8 @@
     <string name="version_app">App %1$s</string>
     <string name="version_consent">Consent text %1$d</string>
     <string name="version_filter">Filter %1$s, rail map %2$s</string>
+    <string name="auto_end_title">The recording stopped by itself</string>
+    <string name="auto_end_hint">If you are still on the train, press Start ride again. The data recorded so far is saved.</string>
+    <string name="location_off">Location is off on this phone. Without it there is no GPS and no ride can start. Turn Location on.</string>
+    <string name="open_location_settings">Open location settings</string>
 </resources>

@@ -1,6 +1,7 @@
 package com.rzailabs.receptionmonitor.ui
 
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,6 +24,7 @@ import com.rzailabs.receptionmonitor.ui.screens.AppActions
 import com.rzailabs.receptionmonitor.ui.screens.AppRoot
 import com.rzailabs.receptionmonitor.ui.screens.ConsentScreen
 import com.rzailabs.receptionmonitor.ui.theme.AppTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Functional screens until the approved design (W15). Styling lives in ui/theme. */
@@ -77,6 +79,7 @@ class MainActivity : ComponentActivity() {
         val actions = AppActions(
             onStart = startRide::start,
             onStop = startRide::stop,
+            onOpenLocationSettings = startRide::openLocationSettings,
             onConfirmPrompt = startRide::confirmPrompt,
             onDismissPrompt = startRide::dismissPrompt,
             onExport = ::export,
@@ -101,6 +104,7 @@ class MainActivity : ComponentActivity() {
                         rows = rows,
                         prompt = startRide.prompt,
                         locationMissing = startRide.locationMissing,
+                        locationOff = startRide.locationOff,
                         canExport = container.exporter != null,
                         policy = policy,
                         about = about,
@@ -114,9 +118,21 @@ class MainActivity : ComponentActivity() {
     private fun export(id: String) {
         val exporter = container.exporter ?: return
         lifecycleScope.launch {
-            if (!exporter.exportAndShare(this@MainActivity, id)) {
-                Toast.makeText(this@MainActivity, R.string.export_failed, Toast.LENGTH_LONG).show()
+            // An export failure must never take the process down, since a recording may be
+            // running in the same process (W17a review item 3).
+            val ok = try {
+                exporter.exportAndShare(this@MainActivity, id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.e(TAG, "export failed", e)
+                false
             }
+            if (!ok) Toast.makeText(this@MainActivity, R.string.export_failed, Toast.LENGTH_LONG).show()
         }
+    }
+
+    private companion object {
+        const val TAG = "ReceptionMonitor"
     }
 }
