@@ -135,9 +135,9 @@ def stops_before_and_after_a_station_without_speed(bundle, geom):
 
 @case("F5")
 def fix_without_speed_before_a_long_stop(bundle, geom):
-    """A fix or two without speed on open track (two groups, all train steps), then a stop of
-    440 s. The mistake: the pair of train steps adds to the 480 s sum. No ride is left."""
-    return _hof_caesarea(bundle, geom, [(M[ATLIT], 40), (62000.0, 440), (M[BIN], 40)], (55000.0, 55200.0))
+    """Five fixes without speed on open track (two groups, all train steps, 30 s), then a stop
+    of 440 s. The mistake: the pair of train steps adds to the 480 s sum. No ride is left."""
+    return _hof_caesarea(bundle, geom, [(M[ATLIT], 40), (62000.0, 440), (M[BIN], 40)], (55000.0, 55900.0))
 
 
 @case("F5")
