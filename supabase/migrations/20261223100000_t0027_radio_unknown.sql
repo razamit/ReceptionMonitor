@@ -19,6 +19,10 @@
 
 alter table app.samples alter column rat drop not null, alter column in_service drop not null,
   alter column data_state drop not null, alter column transport drop not null;
+-- These two constraints are the check of the group. The contract says it with
+-- dependentRequired, which pg_jsonschema ignores, so app.contract_valid lets a partial group
+-- pass. The insert then fails here, and rpc.ingest_chunk answers 422 "schema" and stores
+-- nothing (supabase/tests/14).
 alter table app.samples add constraint samples_radio_group
   check (num_nulls(rat, in_service, data_state, transport) in (0, 4));
 alter table app.samples add constraint samples_radio_details

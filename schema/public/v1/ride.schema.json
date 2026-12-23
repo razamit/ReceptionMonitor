@@ -197,7 +197,7 @@
       ]
     },
     "events": {
-      "description": "A dropout runs over samples with in_service false. Samples whose radio was not read may lie inside it, when the phone was out of service on both sides. It ends at the next sample, or at the first one not read when service was not seen again.",
+      "description": "A dropout runs over samples with in_service false. Samples whose radio was not read may lie inside it, when the phone was out of service on both sides. It ends at the sample after its last one out of service, also when that sample was not read, or at the last sample of the ride when none follows.",
       "type": "array",
       "items": {
         "type": "object",

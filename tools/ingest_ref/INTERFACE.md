@@ -331,7 +331,10 @@ round"):
     battery and screen are free of it. What an unknown sample does to a ride's events,
     seconds, shares and distance is in the docstring of `ingest_ref/summaries.py`, and
     `tests/test_summaries.py` has one case per rule. An all unknown ride is accepted and
-    released like any other.
+    released like any other. The SQL refuses a bad group only when it inserts the samples,
+    because pg_jsonschema ignores `dependentRequired`, so a chunk that also fails a later
+    check or an admission limit gets that answer from the RPC (for example `C2` or 429)
+    and `schema` from the model.
 14. An unread data state (ticket 0027, addition). `in_service: true` with `data_state:
     unknown` is service: no `no_data` event, its seconds go to `data_unknown_s` and not to
     `no_data_s`, and `connected_share` leaves them out of its total. A `no_data` run looks

@@ -5,7 +5,7 @@
 -- random rides with it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(45);
+select plan(52);
 
 insert into app.test_clock values (true, extract(epoch from timestamptz '2027-01-05 08:00+02')::bigint);
 
@@ -34,6 +34,18 @@ $$;
 create function pg_temp.rid(n int) returns uuid language sql immutable as $$
   select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 
+-- Send the samples as chunk 0 of ride n, which holds the whole ride.
+create function pg_temp.send(n int, samples jsonb) returns jsonb language sql as $$
+  select rpc.ingest_chunk(jsonb_build_object('ride_id', pg_temp.rid(n), 'ride_secret', repeat('A', 43), 'seq', 0,
+    'samples', samples,
+    'ride', jsonb_build_object('schema_version', 1, 'geom_version', '2026-12-20.2', 'platform', 'android',
+      'app_version', '1.0.0', 'os_version', '16', 'filter_version', 1, 'budget_profile', 'light',
+      'consent_version', 1, 'device_maker', 'samsung', 'device_model', 'SM-S921B',
+      'operator_mccmnc', '42502', 'operator_source', 'api', 'sim_mccmnc', '42502', 'roaming', false,
+      'multi_sim', false, 'started_hour', '2027-01-05T07:00:00+02:00', 'duration_s', 327,
+      'sample_count', 66, 'test_bytes_down', 1000000, 'test_bytes_up', 200000)),
+    pg_catalog.sha256(n::text::bytea), false, 1000) $$;
+
 -- Upload and finish ride n. states is filled up to 66 samples with its fill letter.
 create function pg_temp.up(n int, states text, fill text default 'o', probe int default null)
 returns text language plpgsql as $$
@@ -41,15 +53,7 @@ declare
   sec text := repeat('A', 43);
   r jsonb;
 begin
-  r := rpc.ingest_chunk(jsonb_build_object('ride_id', pg_temp.rid(n), 'ride_secret', sec, 'seq', 0,
-    'samples', pg_temp.smp(rpad(states, 66, fill), probe, n),
-    'ride', jsonb_build_object('schema_version', 1, 'geom_version', '2026-12-20.2', 'platform', 'android',
-      'app_version', '1.0.0', 'os_version', '16', 'filter_version', 1, 'budget_profile', 'light',
-      'consent_version', 1, 'device_maker', 'samsung', 'device_model', 'SM-S921B',
-      'operator_mccmnc', '42502', 'operator_source', 'api', 'sim_mccmnc', '42502', 'roaming', false,
-      'multi_sim', false, 'started_hour', '2027-01-05T07:00:00+02:00', 'duration_s', 327,
-      'sample_count', 66, 'test_bytes_down', 1000000, 'test_bytes_up', 200000)),
-    pg_catalog.sha256(n::text::bytea), false, 1000);
+  r := pg_temp.send(n, pg_temp.smp(rpad(states, 66, fill), probe, n));
   if r->>'http' <> '200' then
     return r::text;
   end if;
@@ -168,6 +172,25 @@ select throws_ok($$ select pg_temp.ins(', transport', ', ''cellular''') $$, '235
 select throws_ok($$ select pg_temp.ins(', rsrp', ', -90') $$, '23514', null, 'a signal value needs the group');
 select throws_ok($$ select pg_temp.ins(', cell_id', ', 5') $$, '23514', null, 'a cell needs the group');
 select lives_ok($$ select pg_temp.ins('', '') $$, 'none of them is accepted');
+-- ---- the same through the RPC: pg_jsonschema lets a partial group pass, the constraints do not ----
+-- Rides 21 and 22 are ride 20 with sample 5 changed.
+create function pg_temp.stored(n int) returns text language sql as $$
+  select concat_ws('|', (select count(*) from app.rides where ride_id = pg_temp.rid(n)),
+    (select count(*) from app.ride_chunks where ride_id = pg_temp.rid(n)),
+    (select count(*) from app.samples where ride_id = pg_temp.rid(n))) $$;
+create function pg_temp.smp5(n int, states text, gone text, extra jsonb) returns jsonb language sql as $$
+  select jsonb_set(s, '{5}', (s->5) - gone || extra) from pg_temp.smp(rpad(states, 66, 'o'), null, n) s $$;
+select is(pg_temp.send(20, pg_temp.smp5(20, 'ooooo?', '', '{}'))->>'http', '200', 'the ride with sample 5 unread is taken');
+select is(pg_temp.stored(20), '1|1|66', 'and stored');
+select is(pg_temp.send(21, pg_temp.smp5(21, 'o', 'transport', '{}')),
+  '{"http": 422, "body": {"status": "invalid", "check": "schema"}}'::jsonb, 'without transport in it: 422 schema');
+select is(pg_temp.stored(21), '0|0|0', 'and nothing of the ride is stored');
+select is(pg_temp.send(22, pg_temp.smp5(22, 'ooooo?', '', '{"rsrp": -90}')),
+  '{"http": 422, "body": {"status": "invalid", "check": "schema"}}'::jsonb, 'a signal value in the unread sample: 422 schema');
+select is(pg_temp.stored(22), '0|0|0', 'and nothing of the ride is stored');
+select is((select string_agg(check_name, ' ') from app.ride_stubs where ride_id in (pg_temp.rid(21), pg_temp.rid(22))),
+  'schema schema', 'both rides leave a stub, so a later chunk of them is refused too');
+
 select is((select app.rat_class(null)), null, 'rat_class of an unread sample is null, not none');
 
 select * from finish();
