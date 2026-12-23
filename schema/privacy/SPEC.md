@@ -4,7 +4,8 @@ Status: written for W04 (plan section 4); W04 fix round 2026-12-22 (review
 `docs/reviews/W04-review.md`) changed F2, F6 and F7, and the second fix round (the
 review's re-check) changed F5, F6, F7 and NI-4, and the third (decision 24, ticket 0024)
 changed progress P, F5 and F6, and the fix round after its review changed F5 rule 2, and
-the fourth (ticket 0036) changed F7 step 6; see the change lists at the end. The Android filter (W11), the iOS filter (W19)
+the fourth (ticket 0036) changed F7 step 6, and the re-check of the third changed F5 rule 1; see
+the change lists at the end. The Android filter (W11), the iOS filter (W19)
 and the Python reference model (`tools/privacy_ref/`) implement this text. Where the
 three disagree, this text decides; where this text is unclear, the reference model's
 output on the fixture set in `schema/fixtures/privacy/` decides until the text is fixed.
@@ -262,10 +263,16 @@ closed candidate is a moving group when it holds at least `f4_min_fixes` [3] fix
 Take each pair of consecutive moving groups G, H of a run. At most one split per pair:
 
 1. **Reversal**: if their directions differ, the split tick is the on fix from G's first
-   to H's last fix with the largest `P * direction(G)`; the earliest wins a tie. When
+   to H's last fix with the largest `P * direction(G)`; the earliest wins a tie, but the
+   split tick is never before G's last fix. When
    that fix is one of H's and not one of G's, the split tick is the tick before it: the
    turn had no fix (an underground terminus such as Navon) and the fix belongs to the way
    back.
+
+   P never falls inside a group, so an earlier fix of G can only tie with its last one: past
+   the end of a line, where every fix is placed at the line's end, or when the phone delivers
+   one position twice. Split at the earlier one, G's last fix would start the way back, and step
+   3 could join it to H over a stay of any length in a station zone.
 2. **Station stop**: otherwise, look at the on fixes from G's last to H's first (both
    included). For a station S (F6 zones), let `s1` be the first and `s2` the last of them
    that is placed in S. If `t(s2) - t(s1) > f5_station_stop_split_s` [180] s for some
@@ -627,6 +634,8 @@ The rider's summary screen is built from `legs` and `rides`.
   25 and 40 m/s, the fit both ways, and runs shorter than the braking distance.
 - **Zone ends** (`e-zone-end-*`): two rides past Rosh HaAyin North that come out in two parts
   when a zone end or `m` is rounded to a whole metre, or on geometry 2026-12-20.2.
+- **Turn with a tie** (`e-turntie-*`): a car that turns past a line's end, or whose last fast fix
+  comes twice, and then stands at a home in another station's zone (F5 rule 1), with controls.
 - **Past a line's end** (`e-line-end-*`): a tick without a fix that F8 places 0.05 m past the
   coast line's end, before the junction.
 
@@ -847,7 +856,9 @@ From ticket 0036. `filter_version` stays 1.
 
 From `docs/reviews/W04-round3-recheck.md`. `filter_version` stays 1.
 
-1. Section 1: the time of a fix is the `t_ms` of its tick (finding 6). Text only, the model did
+1. F5 rule 1: the split tick is never before G's last fix (finding 1). Before, a turn-around
+   whose last two fast fixes lay at one place could publish a stay of any length.
+2. Section 1: the time of a fix is the `t_ms` of its tick (finding 6). Text only, the model did
    this before.
-2. Position to coordinates: a position past the end of its line (finding 7). Text only.
-3. Section 5: the case `e-line-end-*`.
+3. Position to coordinates: a position past the end of its line (finding 7). Text only.
+4. Section 5: the cases `e-turntie-*` and `e-line-end-*`.
