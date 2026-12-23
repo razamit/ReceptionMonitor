@@ -23,9 +23,7 @@ F7 step 6 to "cruise at v, then brake". It is merged into this branch before S1 
   run under 480 m can be slower than 8 m/s, but only for its own length, under 70 s. Checked: 53 such rides (v' down to
   6.98 m/s), 52 of them with a track stop of 460 s before the run. None refused, longest C7 stretch 465 s.
 
-The numbers marked **[again]** were measured on snapshots of that branch: the stored rides, the `special` and `signal` kinds
-and the slow fits at 7881c32 (F5 rule 1 changed, 806 stored cases), the rest at 74e6cf2. No rule here depends on the change between the two, but the
-branch is still open. S3 measures them again after the merge.
+The numbers marked **[S3]** were measured in S3 with the model itself, on the merged leg rule (7510af9, 826 stored cases).
 
 ## 1. The checks
 **Notation.** Samples in upload order. `D` is the difference of two `t_offset_s`. `L` is the track distance of two
@@ -107,11 +105,11 @@ is chosen among the stations that pass, not nearest first.
   leaves F in its heading; the server takes the shortest path. They are the same path on the real network: 313
   qualifying positions of F (every 100 m, both headings), no difference. S4 turns this scan into a check per geometry
   version.
-- *Why no output fails 5.* **[again]** F7 step 6 cruises at v >= 8 and brakes at 0.5 m/s2, so it is slower than 8 m/s only
+- *Why no output fails 5.* **[S3]** F7 step 6 cruises at v >= 8 and brakes at 0.5 m/s2, so it is slower than 8 m/s only
   in the last 64 m, and the ride ends at least 366 m before U's track point, at the zone. Two kinds of run are slower,
   and `hold` covers both. When `d < v^2` there is no cruise and the train stands at F for `(sqrt(d / v) - sqrt(v))^2`
   seconds; `hold` is that value at v = 60. And a fit (step 5) of such a run can cruise below 8 m/s when d < 480. 95,642
-  random profiles (both modes, v from 8 to 60) never lagged more than `hold`; the 53 slow fits above had 26 s to spare.
+  random profiles (both modes, v from 8 to 60) never lagged more than `hold`; the 53 slow fits of section 2 all pass.
 - *Exception for 5*: a speed field above 60 m/s on average over 12 fixes, on a run under 3.6 km. That is a broken sensor.
 - *Rule 3 has no ride of its own today.* On all three versions every F whose path meets another zone also fails rule 2
   or rule E. It stays for a later geometry and is tested on its function.
@@ -171,7 +169,7 @@ part that is F7 chain from end to end is left out: every step is chain towards t
   by itself. A ride with a sample every second and no speeds was chain from end to end, so rule D left it out, and a stay
   of 2,400 s in the zone of Caesarea passed every rule A to G. The filter asks 8 m/s of each such step (F7 step 1), so the
   row test of "slow for certain" refuses no output.
-- *Why no output fails.* The filter splits the leg there. Longest stay seen in an honest ride: 175 s. **[again]**
+- *Why no output fails.* The filter splits the leg there. Longest stay seen in an honest ride: 175 s. **[S3]**
 - *Still possible, as SPEC.md F5 says*: several stands under 180 s with fast fixes between them.
 
 ### E. Station before the target
@@ -208,25 +206,29 @@ sample keeps more than one line, the step is slow, and the sample outside the zo
 - The F7 span check (1,200 + 1 s) stays.
 
 ## 2. What the prototype showed
-A throwaway Python version of rules A to G (`/tmp/rm-recheck-plan/p4.py`, not committed; the C3 pair of rule H is not
-in it). S2 and S3 write the real model from this text, not from it. All rules were on, A5 and the C7 cap included.
+The honest rides below are from the model of S2 and S3. The rest of this section is from a throwaway Python version of rules
+A to G (`/tmp/rm-recheck-plan/p4.py`, not committed; the C3 pair of rule H is not in it), with all rules on.
 
-**Honest rides: none refused.** **[again]**
+**Honest rides: none refused, and the server finds the filter's own station pair for each.** **[S3]**
 
 | Set | Rides |
 |---|---|
-| stored expected rides, new F7 profile (7881c32) | 488, 63 with a run |
-| stored expected rides of this branch (fb443a9), A5 off because of the old profile | 465, 51 with a run |
-| fresh recordings, 700 seeds from 97000000 and 700 from 99500000 | 693, 121 with a run |
-| the generator's `special` (near an underground station) and `signal` kinds, 300 seeds each | 346 |
-| F7 sweep to and from Ben Gurion Airport and Navon: F, speeds of 8.1 to 60 m/s, stretch lengths, late ticks | 1,435, 1,091 with a run |
-| fitted runs with v' below 8 m/s (section 0) | 53 |
+| stored expected rides on real geometry | 502, 76 with a run |
+| stored expected rides on the small synthetic geometries | 167, 26 with a run |
+| 5,710 fresh recordings, eight seed bases | 3,848, 1,179 with a run |
+| the generator's `special` (near an underground station) and `signal` kinds, 300 seeds each | 346, 26 with a run |
+| F7 sweep to and from Ben Gurion Airport and Navon: F, speeds of 8.1 to 60 m/s, stretch lengths, late ticks | 1,436, 1,092 with a run |
+| the same with one speed all the way | 272, all with a run |
+| fitted runs with v' below 8 m/s (down to 6.98), most with a track stop of 460 s before the run | 53 |
 | two neighbouring stations with fixes only in their zones, so no gps sample at all | 69 |
+
+The longest C7 stretch was 465 s, and the server's chainage was at most 0.73 m from the filter's. None of these rides is of
+ticket 0032's kind; a test makes one, and G alone refuses it.
 
 No stored or fresh ride has a run whose F's row is shorter than 3, so that case needs a test of its own.
 
 **Tampered rides.** Every ride of the table in section 5 was refused, and by the rule the table names, except the one
-for H, which was not run. The checker's rides of findings 1, 2, 3, 6 and 8 are among them. Honest neighbours of the
+for H, which was not run then. S3 has both rides for H, and its own list of tampered rides. The checker's rides of findings 1, 2, 3, 6 and 8 are among them. Honest neighbours of the
 limits pass: a track stop of 465 s, and 590 s at 1 m/s with a speed field of 9.
 
 **Filters with one rule switched off** (finding 9; 350 fresh recordings):
@@ -377,7 +379,7 @@ they fail when it is switched off:
 
 | Mode | Runs | Passes when |
 |---|---|---|
-| `expected` | all expected rides on real geometries (488 today **[again]**) | none is refused |
+| `expected` | all expected rides on real geometries (502 on 7510af9 **[S3]**) | none is refused |
 | `raw` | unchanged | far traces are refused |
 | `prefix` | three older filters, each with the `params.json` of its commit | see below |
 | `config` | all keys of `filter_recheck` | equal to `params.json` |
@@ -432,7 +434,7 @@ after steps 1 and 2 of section 6.
 - *Files*: `ingest_ref/recheck_ends.py` (A, B, E, H), the finish in `ingest_ref/checks.py`, `tests/test_recheck_ends.py`,
   ingest fixtures generated again.
 - *Tests*: all of `tools/ingest_ref`. The model refuses no stored expected ride and no ride of 1,000 fresh ones except
-  0032. Every number marked **[again]** is measured and written into this plan.
+  0032. Every number marked **[S3]** is measured and written into this plan (done).
 - *End state*: the model is the reference; the database does not match it until S6, and the report says so.
 
 **S4. Geometry relations and config in SQL.**
@@ -469,7 +471,7 @@ None from this plan. Ticket 0032 stays open with the owner; nothing here waits f
 
 | Finding | Section | Different from the checker's proposal |
 |---|---|---|
-| 1 | 1 B | yes: the rule counts F's row. With two fixes instead of one the same ride would have passed |
+| 1 | 1 B | yes: the rule follows the chain to a moving group (S3; before that it counted the samples of F's row) |
 | 2 | 1 Parts, D | no |
 | 3 | 1 A0 | no |
 | 4 | 1 Line | 4 m confirmed by a full scan, with the price of "every kept line" measured |

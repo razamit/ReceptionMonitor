@@ -123,8 +123,8 @@ def every_second(m0, m1, mps, field=None, source=GPS):
     return go(m0, m1, mps, field, source, dt=1)
 
 
-ATTACKS = {  # name: (refused by, stretches on the coast line, Binyamina to Hadera West)
-    "a walk all the way, every second, no speeds": ("CDG", [every_second(71300, 74900, 1.4), go(74900, 81100)]),
+ATTACKS = {  # name: (refused by these and maybe more, stretches on the coast line, Binyamina to Hadera West)
+    "a walk of 43 min, every second, no speeds": ("CDG", [every_second(71300, 74900, 1.4), go(74900, 81100)]),
     "the same marked interpolated": ("CG", [every_second(71300, 74900, 1.4, source=INTER), go(74900, 81100)]),
     "one even walk marked interpolated": ("CG", [every_second(71300, 74800, 1, source=INTER)]),
     "a home beside the track, every second, 3 m of noise": ("CG", [
@@ -134,7 +134,7 @@ ATTACKS = {  # name: (refused by, stretches on the coast line, Binyamina to Hade
     "every second sample without a speed, at a stand": ("C", [
         go(71300, 77000), [(77000, (0, None)[k % 2], GPS, 1) for k in range(520)], go(77000, 81100)]),
     "one sample": ("", [[(71300, 30, GPS, 5)]]),
-    "two samples, 600 s apart": ("C", [[(71300, 30, GPS, 600), (81100, 30, GPS, 5)][:1], [(75000, 30, GPS, 5)]]),
+    "two samples, 700 s apart": ("CG", [[(71300, 30, GPS, 700), (75000, 30, GPS, 5)]]),
 }
 
 
