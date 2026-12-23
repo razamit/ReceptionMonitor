@@ -46,7 +46,9 @@
     "c4_min_progress_m": 5000,
     "c4_max_stop_s": 1200,
     "c7_max_slow_stretch_s": 600,
-    "c5_mcc": "425"
+    "c5_mcc": "425",
+    "position_tol_m": 3,
+    "line_tol_m": 4
   },
   "recording": {
     "end_after_no_fix_once_fixed_s": 900,
