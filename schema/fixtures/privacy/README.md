@@ -26,6 +26,10 @@ cd tools/privacy_ref
   a crawl on open track (F5 step 3, track stop), which must stay whole; the controls that
   must still be cut (600 s, a crawl over a junction, a home inside a station zone); and
   the generated traces of ticket 0024.
+- `cases/e-stationstay-<name>.json`: a stay off the train in the zone of a station on the way
+  (F5 rule 2): the moving fix before or after it lies outside the zone, fixes that jump, a
+  walk between two platforms, a car that stands several times. `residual-*` and
+  `break-120s-*` hold the stay in the ride on purpose.
 - `cases/e-junction-*.json`: rides over junctions where two lines run side by side (ticket
   0028): clean rides on whole routes and the three seeds that failed NI-4.
 - `cases/e-trackwalk-<NNN>-<station>-<kind>-v<speed>-<seconds>s-<metres>m.json`: a train to

@@ -3,7 +3,7 @@
  "params_version": 1,
  "geom_version": "2026-12-20.2",
  "generated": 300,
- "edge": 421,
+ "edge": 467,
  "redrawn_for_margin": 3,
  "coverage": {
   "F1": {
@@ -24,11 +24,11 @@
   },
   "F5": {
    "pass": 245,
-   "fail": 77
+   "fail": 78
   },
   "F6": {
    "pass": 182,
-   "fail": 89
+   "fail": 90
   },
   "F7": {
    "pass": 32,
@@ -431,6 +431,42 @@
   "e-junction-turnoff-harishonim-rehovot",
   "e-junction-turnoff-karmiel-coast-no-fix",
   "e-junction-turnoff-modiin-a1-no-fix",
+  "e-stationstay-break-900s-dark-arriving",
+  "e-stationstay-break-900s-dark-leaving",
+  "e-stationstay-break-900s-dark-both",
+  "e-stationstay-home-900s-dark-arriving",
+  "e-stationstay-home-900s-dark-leaving",
+  "e-stationstay-break-900s-no-speed-arriving",
+  "e-stationstay-break-900s-no-speed-leaving",
+  "e-stationstay-break-900s-no-speed-both",
+  "e-stationstay-home-900s-no-speed-arriving",
+  "e-stationstay-home-900s-no-speed-leaving",
+  "e-stationstay-break-3600s-no-speed-leaving",
+  "e-stationstay-break-900s-no-speed-5km-and-4km",
+  "e-stationstay-break-170s-no-speed-both",
+  "e-stationstay-home-240s-no-speed-leaving",
+  "e-stationstay-break-120s-no-speed-leaving",
+  "e-stationstay-break-900s-clean",
+  "e-stationstay-jump-60m-in-the-zone",
+  "e-stationstay-jump-out-before-the-zone",
+  "e-stationstay-jump-out-past-the-zone",
+  "e-stationstay-jump-out-past-the-zone-every-30s",
+  "e-stationstay-jump-between-two-zones",
+  "e-stationstay-jump-gap-and-one-zone",
+  "e-stationstay-off-every-second-fix-95m-110m",
+  "e-stationstay-off-every-second-fix-60m-140m",
+  "e-stationstay-off-every-second-fix-8m-400m",
+  "e-stationstay-two-groups-900s-rejected-between",
+  "e-stationstay-walk-out-20m-before-wait-120s",
+  "e-stationstay-walk-out-20m-past-wait-120s",
+  "e-stationstay-hamifratz-walk",
+  "e-stationstay-hamifratz-run",
+  "e-stationstay-hops-7-stands-165s-120m",
+  "e-stationstay-hops-4-stands-600s-260m-no-speed",
+  "e-stationstay-zones-900s-and-900s-no-speed",
+  "e-stationstay-zones-165s-and-900s",
+  "e-stationstay-residual-zones-165s-and-165s",
+  "e-stationstay-residual-hops-4-stands-165s-260m",
   "e-grid-0000-w0-v1p4-in60-normal-stop-known",
   "e-grid-0067-w0-v1p4-in915-dark-off-every2",
   "e-grid-0134-w0-v3-in630-normal-home-none_after",
@@ -772,6 +808,16 @@
   "e-f5-turn_off_100m_from_the_old_line-under",
   "e-f5-turn_off_100m_from_the_old_line-over",
   "e-f5-turn_off_50mps-under",
-  "e-f5-turn_off_50mps-over"
+  "e-f5-turn_off_50mps-over",
+  "e-f5-station_stay_180s_no_speed_arrive-at",
+  "e-f5-station_stay_180s_no_speed_arrive-over",
+  "e-f5-station_stay_180s_no_speed_leave-at",
+  "e-f5-station_stay_180s_no_speed_leave-over",
+  "e-f5-station_stay_180s_no_speed_both-at",
+  "e-f5-station_stay_180s_no_speed_both-over",
+  "e-f5-station_stay_two_stations_100s_each-under",
+  "e-f5-station_stay_only_the_second_station-over",
+  "e-f5-station_stay_two_stations_200s_each-over",
+  "e-f5-station_stay_fixes_jump_out_of_the_zone-over"
  ]
 }

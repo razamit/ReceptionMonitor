@@ -3,7 +3,8 @@
 Status: written for W04 (plan section 4); W04 fix round 2026-12-22 (review
 `docs/reviews/W04-review.md`) changed F2, F6 and F7, and the second fix round (the
 review's re-check) changed F5, F6, F7 and NI-4, and the third (decision 24, ticket 0024)
-changed progress P, F5 and F6; see the three change lists at the end. The Android filter (W11), the iOS filter (W19)
+changed progress P, F5 and F6, and the fix round after its review changed F5 rule 2; see
+the change lists at the end. The Android filter (W11), the iOS filter (W19)
 and the Python reference model (`tools/privacy_ref/`) implement this text. Where the
 three disagree, this text decides; where this text is unclear, the reference model's
 output on the fixture set in `schema/fixtures/privacy/` decides until the text is fixed.
@@ -207,7 +208,8 @@ F5 step 3 still asks that the whole step, there and back, advances at 8 m/s or m
 stay of at most about 15 minutes can be hidden this way; the ride then goes from the first
 station to the last in one, with interpolated samples only in that part. With fixes on both
 platforms the same can happen where a station's platforms on the two lines are each more than
-100 m from the other line (HaMifratz only, by the 2026-12 geometry). A
+100 m from the other line (HaMifratz only, by the 2026-12 geometry); the stay in that
+station is then limited by F5 rule 2 as anywhere. A
 vehicle that drives between the two lines where they are more than 100 m apart, but within
 the corridor of both, can also look like a turn-off; it is then split as a turn-around,
 which publishes less, not more.
@@ -239,10 +241,21 @@ Take each pair of consecutive moving groups G, H of a run. At most one split per
    that fix is one of H's and not one of G's, the split tick is the tick before it: the
    turn had no fix (an underground terminus such as Navon) and the fix belongs to the way
    back.
-2. **Station stop**: otherwise, if `t(H first) - t(G last) > f5_station_stop_split_s`
-   [180] s and every on fix from G's last to H's first (both included) is placed in the
-   same station (F6 zones), the split tick is the tick from G's last to H's first whose
-   `t_ms` is nearest to their mean; the earliest wins a tie.
+2. **Station stop**: otherwise, look at the on fixes from G's last to H's first (both
+   included). For a station S (F6 zones), let `s1` be the first and `s2` the last of them
+   that is placed in S. If `t(s2) - t(s1) > f5_station_stop_split_s` [180] s for some
+   station, the split tick is the tick from `s1` to `s2` (both included) whose `t_ms` is
+   nearest to the mean of `t(s1)` and `t(s2)`; the earliest wins a tie. When more than one
+   station qualifies, the one whose `s1` is earliest wins. Where G's last and H's first lie,
+   and what lies between `s1` and `s2` (fixes placed elsewhere, off fixes, ticks without a
+   fix), does not matter.
+
+   The comparison is strict and in whole milliseconds: 180,000 ms does not split, 180,001
+   does. Compare `2 * t_ms` with `t(s1) + t(s2)` for the nearest tick, so nothing is
+   rounded. Until the review of the third round the rule asked that every on fix from G's
+   last to H's first lie in one station. A train that comes in or leaves without a speed in
+   its fixes, or without a fix, has its moving fix outside the zone, and then a stay in the
+   zone had no limit at all (measured: 3,600 s of a home and of a platform published).
 
 The split tick is the last tick of the earlier split range; the next one starts at the
 tick after it. The first split range starts at the run's first on fix and the last ends
@@ -308,8 +321,11 @@ at its last on fix.
    filter cannot tell the vehicle from the next train. (2) A stay without a fix, when the next fix is so far
    on that the whole step still averages 8 m/s: the samples of that time are interpolated
    along the track, so they show no real place, only a train that was slower than the real
-   one (W04 re-check 2, N3). (3) A stay of up to 180 s inside the zone of a station on the
-   way: it looks like the train standing there.
+   one (W04 re-check 2, N3). (3) A stay of up to 180 s between two fast stretches inside
+   the zone of a station on the way: it looks like the train standing there. Several such
+   stands in one zone, or in neighbouring zones, each count alone: a car that stands four
+   times 165 s in the zone of Binyamina, 260 m apart, with three fast fixes between the
+   stands, gives one ride with 660 s of stands in it.
 
 A leg is dropped whole (`no_progress`) unless `|P(last moving fix) - P(first moving
 fix)| >= f5_min_progress_m` [2000] over its moving fixes, and dropped (`no_peak`) unless
@@ -701,7 +717,7 @@ From decision 24 and ticket 0024 (`docs/reviews/W04-review.md`, "Re-check 2", N1
    Airport to Navon and back lost both rides when that fix joined the way out.
 3. F5 rule 2: a stop inside one station zone splits the leg after 180 s, not 600 (N2: a
    home inside the zone of a station on the way was published for up to 10 min). Both
-   sides stay rides of their own.
+   sides stay rides of their own. The rule was widened after the review, see below.
 4. Progress P: the orientation belongs to a fix and is carried over a junction by the way
    the two lines run there. Before, a line kept the direction of the first stretch on it
    (N4, seeds 14488000 and 64808000; ticket 0028, seeds 9217000, 77787000 and 65001000).
@@ -709,3 +725,10 @@ From decision 24 and ticket 0024 (`docs/reviews/W04-review.md`, "Re-check 2", N1
 6. Section 5: invariant 7 and the server check C7.
 7. The second round said a stay without a fix is never published. That was wrong (N3); F5
    step 3 now says what is.
+
+## Changes after the review of the third W04 fix round (2026-12-23)
+
+From `docs/reviews/W04-round3-review.md`. `filter_version` stays 1.
+
+1. F5 rule 2, station stop: the time counts from the first to the last on fix placed in one
+   station, wherever the moving fixes before and after the stop lie (findings 1 and 2).

@@ -398,3 +398,4 @@ def build(c):
 from .edge_exact import EQ as EQ_VARIANTS  # noqa: E402  registers the exact cases
 from . import edge_round2  # noqa: E402,F401  registers the second fix round cases
 from . import edge_round3  # noqa: E402,F401  registers the third fix round cases
+from . import edge_round4  # noqa: E402,F401  registers the cases of the third round's review

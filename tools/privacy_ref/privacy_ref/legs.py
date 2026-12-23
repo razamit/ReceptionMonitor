@@ -118,16 +118,10 @@ def split_legs(run, groups, infos, bundle, p, hits):
             splits.append(best)
             hits.add("F5-reversal")
             continue
-        ta, tb = infos[g.fixes[-1]].t_ms, infos[h.fixes[0]].t_ms
-        if tb - ta > p["f5_station_stop_split_s"] * 1000:
-            stop_fixes = [k for k in run.fixes if g.fixes[-1] <= k <= h.fixes[0]]
-            st = {station_at(bundle, infos[k].pos) for k in stop_fixes}
-            if len(st) == 1 and None not in st:
-                mean2 = ta + tb  # compare 2*t with ta+tb to stay in integers
-                cands = range(g.fixes[-1], h.fixes[0] + 1)
-                best = min(cands, key=lambda k: (abs(2 * infos[k].t_ms - mean2), k))
-                splits.append(best)
-                hits.add("F5-stop")
+        stop = _station_stop(run, g, h, infos, bundle, p)
+        if stop is not None:
+            splits.append(stop)
+            hits.add("F5-stop")
     bounds = [run.fixes[0]] + [s + 1 for s in splits]
     ends = splits + [run.fixes[-1]]
     legs = []
@@ -136,6 +130,26 @@ def split_legs(run, groups, infos, bundle, p, hits):
             _check_progress(leg, run, infos, p, hits)
             legs.append(leg)
     return legs
+
+
+def _station_stop(run, g, h, infos, bundle, p):
+    """F5 rule 2: the split tick when the on fixes from g's last to h's first (both
+    included) that are placed in one station span more than f5_station_stop_split_s, else
+    None. Where g's last and h's first lie does not matter, nor what lies between: a train
+    without a speed in its fixes, or without a fix, has its moving fixes outside the zone.
+    The station met first wins when more than one qualifies."""
+    spans = {}  # station id: [first, last] on fix placed in it, in the order they are met
+    for k in run.fixes:
+        if g.fixes[-1] <= k <= h.fixes[0]:
+            st = station_at(bundle, infos[k].pos)
+            if st is not None:
+                spans.setdefault(st, [k, k])[1] = k
+    for s1, s2 in spans.values():
+        t1, t2 = infos[s1].t_ms, infos[s2].t_ms
+        if t2 - t1 > p["f5_station_stop_split_s"] * 1000:
+            # compare 2 * t with t1 + t2 to stay in integers; any tick, the earliest on a tie
+            return min(range(s1, s2 + 1), key=lambda k: (abs(2 * infos[k].t_ms - (t1 + t2)), k))
+    return None
 
 
 def train_stretches(run, groups, infos, bundle, p, first, last, hits):
