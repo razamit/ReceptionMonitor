@@ -9,7 +9,11 @@ and when the phone delivers the same coordinates twice.
 
 Every trace is a list of 5 s ticks, as the reviewer built them. ROWS: a car that turns, stands
 at a home beside the track in the zone of another station, label "stay", and drives on. No
-second of the stay may be published. The controls are the same drives without the second fix."""
+second of the stay may be published. The controls are the same drives without the second fix.
+
+Two rows are for the other mistake on a tie, the latest fix wins it (docs/reviews/W04-f7-tie-review.md,
+finding 1): the way back starts with fast fixes at the same place as G's last ones. The split
+belongs at G's last fix; a filter that takes the latest gives the way out two fixes of the way back."""
 
 from __future__ import annotations
 
@@ -78,6 +82,34 @@ def nahariya(second_fix=True, back="no_speed", home_s=1800):
     return build
 
 
+def fast_past_the_end(second_visit):
+    """North on the coast line past its end at Nahariya (m 0), two fast fixes past the end; then two
+    more, the first ones of the way back south to HaMifratz. Between the two pairs: two slow fixes
+    past the end, or (second_visit) no fix to the zone of Akko, a stay there, and no fix back."""
+    v, start = (30.0, 20000.0) if second_visit else (14.0, 12000.0)
+
+    def build(bundle):
+        akko = float(on_line(bundle, AKKO, COAST)["m"])
+        tk = Drive(bundle)
+        tk.stand(COAST, start, 30, 30.0)
+        tk.go(COAST, start, 28.0, v, 30.0)
+        tk.on(COAST, -42.0, 30.0, speed=v)
+        tk.on(COAST, -95.0, 10.0, speed=v)
+        if second_visit:
+            tk.go(COAST, 0.0, akko - 40.0, 20.0, -30.0, "dark")
+            tk.stand(COAST, akko, 1800, -60.0, "stay")
+            tk.go(COAST, akko, 0.0, 20.0, -30.0, "dark")
+        else:
+            tk.on(COAST, -60.0, -20.0, speed=3.0)
+            tk.on(COAST, -61.0, -20.0, speed=3.0)
+        tk.on(COAST, -50.0, 5.0, speed=12.0)
+        tk.on(COAST, -60.0, 5.0, speed=12.0)
+        tk.go(COAST, 0.0, 25500.0, 20.0, -30.0)
+        tk.stand(COAST, 25815.0, 60, -30.0)
+        return tk
+    return build
+
+
 def motzkin(second_fix=True):
     """North on the coast line into the zone of Kiryat Motzkin; the last fast fix comes twice. No
     fix for 20 s, a home in the zone of Kiryat Haim, and south to Haifa."""
@@ -121,7 +153,8 @@ def beit_shean(back, second_fix=True):
 ON_FROM_AKKO = [(AKKO, HAMIFRATZ)]
 ON_FROM_HAIM = [(KIRYAT_HAIM, "haifa-bat-galim")]
 ON_FROM_AFULA = [(AFULA, "migdal-haemek")]
-ROWS = [  # (name, build, ride pairs, stored)
+ON_FROM_NAHARIYA = [("nahariya", HAMIFRATZ)]
+ROWS = [  # (name, build, ride pairs, stored[, (first tick, last tick) of every leg])
     ("nahariya", nahariya(), ON_FROM_AKKO, True),
     ("nahariya-one-fix-past-the-end", nahariya(second_fix=False), ON_FROM_AKKO, True),
     ("nahariya-no-fix-on-the-way-back", nahariya(back="dark"), ON_FROM_AKKO, True),
@@ -131,6 +164,8 @@ ROWS = [  # (name, build, ride pairs, stored)
     ("beit-shean", beit_shean("no_speed"), ON_FROM_AFULA, True),
     ("beit-shean-no-fix-on-the-way-back", beit_shean("dark"), ON_FROM_AFULA, True),
     ("beit-shean-one-fix-past-the-end", beit_shean("no_speed", second_fix=False), ON_FROM_AFULA, True),
+    ("nahariya-way-back-starts-past-the-end", fast_past_the_end(False), ON_FROM_NAHARIYA, True, [(6, 178), (181, 437)]),
+    ("nahariya-second-visit-past-the-end", fast_past_the_end(True), ON_FROM_NAHARIYA, True, [(6, 140), (679, 935)]),
 ]
 
 
@@ -140,11 +175,12 @@ def stay_seconds(res, labels):
 
 def trace(row, bundle, geom):
     """(recording, labels, check) of a row."""
-    _, build, pairs, _ = row
+    _, build, pairs, _, *legs = row
     tk = build(bundle)
 
     def check(res):
-        return res["status"] == "ok" and stay_seconds(res, tk.labels) == 0 and \
+        got = [(x["first_tick"], x["last_tick"]) for x in res["legs"]]
+        return res["status"] == "ok" and stay_seconds(res, tk.labels) == 0 and legs in ([], [got]) and \
             [(x["from_station"], x["to_station"]) for x in res["rides"]] == pairs
     return tk.recording(geom), tk.labels, check
 
