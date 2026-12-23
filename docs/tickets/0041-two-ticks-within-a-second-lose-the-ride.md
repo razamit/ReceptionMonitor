@@ -1,6 +1,6 @@
 # 0041: two ticks within one second make the server refuse the whole ride
 
-Status: open. Owner: the Android recorder, before the next field APK. iOS: check the same loop.
+Status: open. Owner: the Android recorder, before the next field APK, and the iOS recorder.
 Source: docs/reviews/W0025-model-review.md (branch review-w0025-model), read in the code by the conductor.
 
 ## Symptom
@@ -10,6 +10,8 @@ refuses the whole ride, and a refusal is final.
 ## Evidence
 - `RecordingSession.loop` takes a tick, then picks the next slot as `max(slot + 1, ceil(elapsed / tick))`.
   When a stalled tick ends just before a slot boundary, that slot is due at once.
+- iOS has the same fault (`RecordingManager.tickLoop`): woken at 9.9 s it takes the tick of slot 1 with
+  the time 9.9 s, and slot 2 is due at 10.0 s.
 - With 3 percent of the ticks 150 to 950 ms after the one before, 76 of 94 generated rides were refused,
   all by C2 alone. One such pair in a ride is enough.
 
