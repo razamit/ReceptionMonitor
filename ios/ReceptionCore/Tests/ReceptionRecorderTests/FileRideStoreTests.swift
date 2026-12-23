@@ -24,7 +24,7 @@ import ReceptionModel
     func tick(_ index: Int) -> RawTick {
         RawTick(index: index, monoS: 100 + Double(index) * 5, wallTime: wall.addingTimeInterval(Double(index) * 5),
                 fix: LocationFix(reading: LocationReading(lat: 32.5, lon: 34.9, accuracyM: 9, speedMps: nil, timestamp: wall), ageS: 1),
-                radio: RadioSnapshot(rat: .nr, inService: true, dataState: .connected, transport: .wifi, rawTechnology: "CTRadioAccessTechnologyNRNSA"),
+                radio: RadioSnapshot(rat: .nr, dataState: .connected, transport: .wifi, rawTechnology: "CTRadioAccessTechnologyNRNSA"),
                 device: DeviceSnapshot(batteryPct: 70, charging: false, screenOn: nil))
     }
 
@@ -43,6 +43,52 @@ import ReceptionModel
         let perms = try FileManager.default.attributesOfItem(atPath: ticksPath)[.posixPermissions] as? Int
         #expect(perms == 0o600)
         await #expect(throws: RideStoreError.notRecording(m.id)) { try await store.append(tick(3), to: m.id) }
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    /// Ticket 0027: "not read" and "no service" stay different on disk.
+    @Test func notReadAndNoServiceStayDifferentInTheStore() async throws {
+        let m = meta()
+        let radios = [RadioSnapshot(reading: nil), RadioSnapshot(reading: nil, rawTechnology: "CTRadioAccessTechnology6G"),
+                      RadioSnapshot(rat: .none, dataState: .disconnected, transport: .none),
+                      RadioSnapshot(rat: .lte, dataState: .unknown, transport: .none, rawTechnology: "CTRadioAccessTechnologyLTE")]
+        try await store.create(m)
+        for (i, radio) in radios.enumerated() {
+            var t = tick(i)
+            t.radio = radio
+            try await store.append(t, to: m.id)
+        }
+        #expect(try await store.ticks(m.id).map(\.radio) == radios)
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    /// Ticks stored by a build from before ticket 0027 had the four values directly under
+    /// `radio`. They still decode. `NONE` there did not say whether the radio was read.
+    @Test func ticksOfAnOlderBuildDecode() async throws {
+        let m = meta()
+        try await store.create(m)
+        let old = [
+            #"{"dataState":"connected","inService":true,"rat":"NR","rawTechnology":"CTRadioAccessTechnologyNRNSA","transport":"wifi"}"#,
+            #"{"dataState":"unknown","inService":false,"rat":"NONE","transport":"none"}"#,
+            #"{"dataState":"disconnected","inService":false,"rat":"NONE","transport":"none"}"#,
+            #"{"dataState":"connected","inService":true,"rat":"NONE","rawTechnology":"CTRadioAccessTechnology6G","transport":"cellular"}"#,
+        ]
+        let lines = old.enumerated().map { i, radio in
+            #"{"device":{"batteryPct":70},"index":\#(i),"monoS":\#(100 + i * 5),"radio":\#(radio),"wallTime":1815577800}"# + "\n"
+        }
+        let file = root.appendingPathComponent(m.id.value).appendingPathComponent("ticks.jsonl")
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(lines.joined().utf8))
+        try handle.close()
+        let ticks = try await store.ticks(m.id)
+        #expect(ticks.map(\.index) == [0, 1, 2, 3])
+        #expect(ticks.map(\.radio) == [
+            RadioSnapshot(rat: .nr, dataState: .connected, transport: .wifi, rawTechnology: "CTRadioAccessTechnologyNRNSA"),
+            RadioSnapshot(reading: nil),
+            RadioSnapshot(reading: nil),
+            RadioSnapshot(reading: nil, rawTechnology: "CTRadioAccessTechnology6G"),
+        ])
         try? FileManager.default.removeItem(at: root)
     }
 

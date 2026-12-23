@@ -23,10 +23,7 @@ public enum SampleAssembler {
             lat: placement.lat,
             lon: placement.lon,
             locSource: placement.source,
-            rat: tick.radio.rat,
-            inService: tick.radio.inService,
-            dataState: tick.radio.dataState,
-            transport: tick.radio.transport
+            radio: tick.radio.reading
         )
         if placement.source == .gps, let fix = tick.fix {
             // F1 keeps fixes up to 50 m, so a gps placement always has an accuracy in range.

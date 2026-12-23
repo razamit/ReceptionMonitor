@@ -90,20 +90,48 @@ struct SeededGenerator: RandomNumberGenerator {
         ("CTRadioAccessTechnologyNR", .nr),
     ])
     func mapsEveryCoreTelephonyValue(value: String, rat: RadioAccess) {
-        let mapped = RadioMapping.rat(fromCoreTelephony: value)
-        #expect(mapped.rat == rat && mapped.isKnown)
+        #expect(RadioMapping.rat(fromCoreTelephony: value) == rat)
+        for path in Self.paths {
+            let s = RadioMapping.snapshot(dataService: .technology(value), cellularPath: path, defaultPath: .unknown)
+            #expect(s.reading == RadioReading(rat: rat, dataState: RadioMapping.dataState(cellularPath: path), transport: .none))
+            #expect(s.reading?.inService == true && s.rawTechnology == value)
+        }
     }
 
-    @Test func noTechnologyMeansNoService() {
-        let s = RadioMapping.snapshot(coreTelephony: nil, cellularPath: .unsatisfied, defaultPath: .unknown)
-        #expect(s == RadioSnapshot(rat: .none, inService: false, dataState: .disconnected, transport: .none))
+    static let paths: [RadioMapping.PathStatus] = [.satisfied, .unsatisfied, .requiresConnection, .unknown]
+
+    @Test(arguments: paths)
+    func noDataServiceIdentifierIsNotRead(path: RadioMapping.PathStatus) {
+        let s = RadioMapping.snapshot(dataService: .noIdentifier, cellularPath: path,
+                                      defaultPath: .init(status: .satisfied, usesWifi: true, usesCellular: false))
+        #expect(s == RadioSnapshot(reading: nil))
     }
 
-    @Test func unknownTechnologyKeepsServiceAndRawValue() {
-        let s = RadioMapping.snapshot(coreTelephony: "CTRadioAccessTechnology6G", cellularPath: .satisfied,
-                                      defaultPath: .init(status: .satisfied, usesWifi: false, usesCellular: true))
-        #expect(s.rat == .none && s.inService && s.rawTechnology == "CTRadioAccessTechnology6G")
-        #expect(s.transport == .cellular && s.dataState == .connected)
+    /// The only way to `in_service: false`: an identifier, no technology for it, and a
+    /// cellular path that is not satisfied.
+    @Test(arguments: [
+        (RadioMapping.PathStatus.unsatisfied, DataState.disconnected),
+        (.requiresConnection, .connecting), (.unknown, .unknown),
+    ])
+    func noTechnologyMeansNoService(path: RadioMapping.PathStatus, dataState: DataState) {
+        let s = RadioMapping.snapshot(dataService: .noTechnology, cellularPath: path,
+                                      defaultPath: .init(status: .satisfied, usesWifi: true, usesCellular: false))
+        #expect(s == RadioSnapshot(rat: .none, dataState: dataState, transport: .wifi))
+        #expect(s.reading?.inService == false)
+    }
+
+    @Test func noTechnologyWithASatisfiedCellularPathIsNotRead() {
+        let s = RadioMapping.snapshot(dataService: .noTechnology, cellularPath: .satisfied, defaultPath: .unknown)
+        #expect(s == RadioSnapshot(reading: nil))
+    }
+
+    @Test(arguments: paths)
+    func unknownTechnologyIsNotReadAndKeepsTheRawValue(path: RadioMapping.PathStatus) {
+        for value in ["CTRadioAccessTechnology6G", ""] {
+            let s = RadioMapping.snapshot(dataService: .technology(value), cellularPath: path,
+                                          defaultPath: .init(status: .satisfied, usesWifi: false, usesCellular: true))
+            #expect(s == RadioSnapshot(reading: nil, rawTechnology: value))
+        }
     }
 
     @Test func transportPrefersWifiAndNeedsASatisfiedPath() {

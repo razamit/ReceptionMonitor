@@ -17,8 +17,8 @@ import Testing
                            locSource: .gps, line: "L1", m: Double(i) * 12, accuracyM: 12, speedMps: 21.5)
         }
         let samples = filtered.map { f -> Sample in
-            var s = Sample(tOffsetS: f.tOffsetS, lat: f.lat, lon: f.lon, locSource: .gps, rat: .lte, inService: true,
-                           dataState: .connected, transport: .cellular)
+            var s = Sample(tOffsetS: f.tOffsetS, lat: f.lat, lon: f.lon, locSource: .gps,
+                           radio: RadioReading(rat: .lte, dataState: .connected, transport: .cellular))
             s.accuracyM = 12
             s.speedMps = 21.5
             s.latencyMs = 84.25

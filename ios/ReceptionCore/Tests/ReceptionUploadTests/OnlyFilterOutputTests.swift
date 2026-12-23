@@ -142,13 +142,47 @@ import Testing
             // Control: a kept tick's radio value does reach the wire.
             var touched = base
             if let k = kept.min() {
-                touched[k].radio.rat = touched[k].radio.rat == .nr ? .lte : .nr
+                let rat: RadioAccess = touched[k].radio.reading?.rat == .nr ? .lte : .nr
+                touched[k].radio.reading?.rat = rat
                 #expect(try bytes(base) != bytes(touched), "\(c.id) control")
             }
             #expect(packaged.count == result.rides.count)
             checked += 1
         }
         #expect(checked == 30)
+    }
+
+    /// Ticket 0027: a kept tick whose radio was not read goes out at its own place and time
+    /// without the radio group, and a tick without service goes out as `NONE`, `false`.
+    @Test func anUnreadRadioIsSentWithoutTheGroupAndNoServiceIsSentAsRead() async throws {
+        let c = try #require(Self.cases.first { $0.expectedRides == 1 })
+        let filter = try #require(Self.filters[c.geometry])
+        var ticks = TestSupport.rawTicks(c.recording)
+        let kept = filter.run(RecordingAdapter.recording(from: ticks, geomVersion: filter.geometry.geomVersion))
+            .rides[0].samples.map(\.tick)
+        try #require(kept.count > 6)
+        ticks[kept[1]].radio = RadioSnapshot(reading: nil)
+        ticks[kept[2]].radio = RadioSnapshot(reading: nil, rawTechnology: "CTRadioAccessTechnology6G")
+        ticks[kept[4]].radio = RadioSnapshot(rat: .none, dataState: .disconnected, transport: .none)
+
+        let (result, chunks, transport, _) = try await Self.sendThroughApp(c, ticks: ticks)
+        let samples = chunks.sorted { $0.seq < $1.seq }.flatMap(\.samples)
+        #expect(samples.map(\.tOffsetS) == result.rides[0].samples.map(\.tOffsetS))
+        for (i, s) in samples.enumerated() {
+            if i == 1 || i == 2 {
+                #expect(s.rat == nil && s.inService == nil && s.dataState == nil && s.transport == nil)
+                #expect(s.batteryPct == ticks[kept[i]].device.batteryPct)
+            } else if i == 4 {
+                #expect(s.rat == RadioAccess.none && s.inService == false && s.dataState == .disconnected)
+                #expect(s.transport == Transport.none)
+            } else {
+                #expect(s.inService == true && s.dataState == .connected && s.transport == .cellular)
+            }
+        }
+        // The raw technology string stays on the phone.
+        for body in try transport.jsonBodies() {
+            #expect(!String(decoding: body, as: UTF8.self).contains("CTRadioAccess"))
+        }
     }
 
     /// Without a filter (no readable geometry) nothing is queued.

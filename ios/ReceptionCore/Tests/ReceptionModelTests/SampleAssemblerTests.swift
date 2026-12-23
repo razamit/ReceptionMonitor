@@ -10,7 +10,7 @@ import Testing
 
     static func tick(fix: LocationFix?, probe: ProbeRecord? = nil, throughput: ThroughputRecord? = nil) -> RawTick {
         RawTick(index: 3, monoS: 1000, wallTime: wall, fix: fix,
-                radio: RadioSnapshot(rat: .lte, inService: true, dataState: .connected, transport: .wifi),
+                radio: RadioSnapshot(rat: .lte, dataState: .connected, transport: .wifi),
                 device: DeviceSnapshot(batteryPct: 54, charging: true, screenOn: nil),
                 probe: probe, throughput: throughput)
     }
@@ -32,6 +32,23 @@ import Testing
         let s = SampleAssembler.sample(from: tick, placement: Placement(lat: 31.9, lon: 34.9, source: .interpolated), offsetS: 20)
         #expect(ContractValidator.validate(s).isEmpty)
         #expect(s.accuracyM == nil && s.speedMps == nil && s.probeOk == false && s.probeErr == .timeout && s.latencyMs == nil)
+    }
+
+    @Test func aTickWithoutARadioReadingKeepsItsOtherValuesAndNoRadioKey() throws {
+        var tick = Self.tick(fix: Self.fix, probe: ProbeRecord(outcome: .passed(latencyMs: 84, connReused: true)))
+        tick.radio = RadioSnapshot(reading: nil, rawTechnology: "CTRadioAccessTechnology6G")
+        let s = SampleAssembler.sample(from: tick, placement: Placement(lat: 32.79410, lon: 35.00230, source: .gps), offsetS: 15)
+        #expect(ContractValidator.validate(s).isEmpty)
+        let text = String(decoding: try ContractCoding.encode(s), as: UTF8.self)
+        #expect(text == #"{"accuracy_m":12,"battery_pct":54,"charging":true,"conn_reused":true,"lat":32.7941,"latency_ms":84,"loc_source":"gps","lon":35.0023,"probe_ok":true,"speed_mps":21.4,"t_offset_s":15}"#)
+    }
+
+    @Test func aTickWithoutServiceIsARealReading() {
+        var tick = Self.tick(fix: nil)
+        tick.radio = RadioSnapshot(rat: .none, dataState: .disconnected, transport: .wifi)
+        let s = SampleAssembler.sample(from: tick, placement: Placement(lat: 32, lon: 35, source: .interpolated), offsetS: 0)
+        #expect(ContractValidator.validate(s).isEmpty)
+        #expect(s.rat == RadioAccess.none && s.inService == false && s.dataState == .disconnected && s.transport == .wifi)
     }
 
     @Test func outOfRangeValuesAreLeftOut() {

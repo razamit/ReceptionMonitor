@@ -91,7 +91,7 @@ enum TestSupport {
             }
             let k = i + salt
             return RawTick(index: i, monoS: tMs / 1000, wallTime: Date(timeIntervalSince1970: (wall + tMs) / 1000), fix: fix,
-                           radio: RadioSnapshot(rat: k % 7 == 0 ? .nr : .lte, inService: true, dataState: .connected,
+                           radio: RadioSnapshot(rat: k % 7 == 0 ? .nr : .lte, dataState: .connected,
                                                 transport: .cellular),
                            device: DeviceSnapshot(batteryPct: 90 - (k % 80), charging: k % 5 == 0, screenOn: k % 2 == 0),
                            probe: k % 3 == 0 ? ProbeRecord(outcome: .passed(latencyMs: Double(40 + k % 50), connReused: true),

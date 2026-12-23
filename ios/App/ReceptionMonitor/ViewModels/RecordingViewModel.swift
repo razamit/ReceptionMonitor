@@ -75,7 +75,8 @@ final class RecordingViewModel {
     }
 
     var radioText: String {
-        guard let radio = status.lastTick?.radio else { return "-" }
+        guard let tick = status.lastTick else { return "-" }
+        guard let radio = tick.radio.reading else { return "Not read" }
         return "\(radio.rat.rawValue), data \(radio.dataState.rawValue), via \(radio.transport.rawValue)"
     }
 }
