@@ -128,7 +128,24 @@ delete on, the ride file is never written; the next nightly run leaves no file a
 private object; after the next weekly run the ride is in `tombstones.json` only; a week
 later still.
 
-PENDING: the sweep is still running; the verdict above assumes it finds nothing.
+| Mode | Points | Result |
+|---|---|---|
+| `delete`: the delete is answered at store call k of the weekly run, the run goes on | 32 | ok |
+| `crash-nw`: delete at call k and the run is killed there; nightly, weekly rerun, next week | 32 | ok |
+| `crash-w`: the same, the weekly rerun comes before the nightly run | 32 | ok |
+| `withhold`: the run that moves a withdrawn ride's file to the private store is killed at call k, the ride is deleted, the version returns | 26 | ok, 7 rides return, never the deleted one |
+| `nightly`: a nightly run with deleted rides waiting is killed at call k, then rerun | 11 | ok, nothing left, no orphan, all staged |
+
+133 points, 0 broken rules (`crash_sweep.out.txt`). In 3 runs the delete arrived while the
+ride's own file was being written: it waited for the ride lock and the file was gone at
+the end of the same run. In 8 runs of `delete` the answer came while the aggregates were
+being written and `rides/index.json` was written once more with the ride, then corrected
+by the next pass of the same run. That is the window the report names, and it lasts
+seconds.
+
+The sweep bites: with the look at the ride taken out of the weekly job
+(`RM_SWEEP_FAULT=1`, the state before the fix) it reports 4 broken rules, the ride file
+written after the answer at calls 0 to 3 (`crash_sweep_fault.out.txt`).
 
 By reading, for the cases the sweep does not reach:
 
@@ -226,7 +243,7 @@ project, none of which exist. Items 5 to 9 are hygiene.
 | `held_week_by_elimination.py` | finding 1; exit 1 while a held ride's week can be pinned |
 | `config_fail_closed.py` | first review finding 3 and finding 2 here; exit code = fail open lines, plus 1 while `[]` leaves the files public |
 | `held_rides_runs.py` | ticket 0029: calendar and run scenarios; exit code = failures |
-| `crash_sweep.py` | deletion at and after a crash at every store call; exit code = broken rules |
+| `crash_sweep.py` | deletion at and after a crash at every store call; exit code = broken rules. `RM_SWEEP_FAULT=1` is its self check |
 | `pypi_hashes.py` | `requirements.txt` hashes against PyPI (needs the network) |
 | `log_rule_probe/` | the pytest flags of the CI job on failing tests (`probe_leak.py`, `probe_collect_error.py`); grep the output for the marker |
 | `*.out.txt` | output of the runs in this re-check |

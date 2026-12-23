@@ -1,0 +1,10 @@
+fault on: ride files are written without the look at the ride
+weekly run of the world: 31 store calls
+BROKEN   delete at call 0: the ride file was written after the delete was answered: ['rides/4331ed8d-049e-4121-8b4d-1fa5376b4adc.json']
+BROKEN   delete at call 1: the ride file was written after the delete was answered: ['rides/4331ed8d-049e-4121-8b4d-1fa5376b4adc.json']
+BROKEN   delete at call 2: the ride file was written after the delete was answered: ['rides/4331ed8d-049e-4121-8b4d-1fa5376b4adc.json']
+BROKEN   delete at call 3: the ride file was written after the delete was answered: ['rides/4331ed8d-049e-4121-8b4d-1fa5376b4adc.json']
+FAILED   delete
+note     in 0 runs the delete waited for the ride lock while the ride's own file was written
+note     in 8 runs rides/index.json was written with the ride after the delete was answered, and corrected by a later pass or run
+broken rules: 4

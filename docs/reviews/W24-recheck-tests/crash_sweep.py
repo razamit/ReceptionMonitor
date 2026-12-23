@@ -16,12 +16,18 @@ Modes, each over every put and delete call k of the run (both stores):
             version returns, weekly rerun, nightly.
   nightly   nightly run with deleted rides waiting: killed at call k, then rerun.
 
-Usage: crash_sweep.py [mode ...]   (default: all). Exit code: number of broken rules."""
+Usage: crash_sweep.py [mode ...]   (default: all). Exit code: number of broken rules.
+
+Self check: with RM_SWEEP_FAULT=1 the weekly job writes a ride file without the look at
+the ride (the state before the fix of finding 5). The sweep must then report broken rules;
+`RM_SWEEP_FAULT=1 crash_sweep.py delete` did, see crash_sweep_fault.out.txt."""
 
 from __future__ import annotations
 
+import os
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 from _recheck import DAY, Crash, Ops, World, bundle_and_config, names
@@ -70,7 +76,7 @@ def end_state(mode, k, w, rid, released, private=True):
 def weekly_modes(g, cfg, modes):
     n = count_calls(g, cfg, lambda w: w.weekly())
     print(f"weekly run of the world: {n} store calls")
-    transient = 0
+    transient = waited = 0
     for mode in modes:
         for k in range(n + 1):
             with tempfile.TemporaryDirectory() as tmp:
@@ -81,16 +87,26 @@ def weekly_modes(g, cfg, modes):
                     state = {}
 
                     def act():
+                        """The delete runs beside the job. At the put of the ride's own file the
+                        job holds the ride lock, so the delete waits and is answered after it."""
                         state["published"] = w.rp.db.one(
                             "select status = 'published' from app.rides where ride_id = %s", (rid,))
-                        w.delete(victim)
-                        ops.mark()
+                        t = threading.Thread(target=w.delete, args=(victim,))
+                        t.start()
+                        t.join(1.0)
+                        if t.is_alive():
+                            ops.pending = t
+                            state["waited"] = k
+                        else:
+                            ops.mark()
 
                     ops = Ops(w.rp, at=k, act=act, crash=mode != "delete")
                     try:
                         w.weekly()
                     except Crash:
                         pass
+                    ops.settle()
+                    waited += "waited" in state
                     if "published" not in state:  # k is past the last call: delete after the run
                         act()
                     late = [key for key, data in ops.late_puts if rid in key]
@@ -126,6 +142,7 @@ def weekly_modes(g, cfg, modes):
                 finally:
                     w.rp.close()
         print(f"ok       {mode}: {n + 1} points" if not [b for b in broken if b[0].startswith(mode)] else f"FAILED   {mode}")
+    print(f"note     in {waited} runs the delete waited for the ride lock while the ride's own file was written")
     print(f"note     in {transient} runs rides/index.json was written with the ride after the delete was answered, "
           "and corrected by a later pass or run")
 
@@ -243,6 +260,15 @@ def nightly_mode(g, cfg):
 
 def main(argv):
     modes = argv or ["delete", "crash-nw", "crash-w", "withhold", "nightly"]
+    if os.environ.get("RM_SWEEP_FAULT"):
+        from export import weekly
+
+        def put_without_a_look(db, public, rid, key, data):
+            public.put(key, data)
+            return True
+
+        weekly._put_ride_file = put_without_a_look
+        print("fault on: ride files are written without the look at the ride")
     g, cfg = bundle_and_config()
     weekly = [m for m in modes if m in ("delete", "crash-nw", "crash-w")]
     if weekly:

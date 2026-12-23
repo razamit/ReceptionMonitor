@@ -5,7 +5,9 @@ with low thresholds (min_batch_rides 6, small_pair_rides 3). For every variant o
 three config values that the release reads, app.weekly_release() and
 app.refresh_public_stats() are called. Fail closed means: an error, or nothing released.
 "FAIL OPEN" is printed when rides are released although a threshold is not a whole number
-of at least 1, or when every ride goes out as a week ride with the small pair rule off.
+of at least 1. The two functions are called one by one here, each in its own savepoint.
+The weekly job calls them in one transaction, so there an error of the second (the
+geometry version rows) also undoes the release.
 
 Part B (real jobs): after a release the owner withdraws every filter version
 (publish_filter_versions = []). Does the weekly job take the ride files down?

@@ -25,11 +25,12 @@ class Crash(BaseException):
 class Ops:
     """Counts every put and delete of both stores. At call number `at` it runs `act`
     (before the call's effect) and, with crash=True, kills the run there. It keeps every
-    public put that came after `mark()`."""
+    public put that came after `mark()`, the moment the delete was answered."""
 
     def __init__(self, rp, at=None, act=None, crash=False):
         self.rp, self.at, self.act, self.crash = rp, at, act, crash
         self.n, self.marked, self.late_puts = 0, False, []
+        self.pending = None  # a thread whose delete waits for the ride lock of the running call
         self.real = {}
         for name, store in (("public", rp.public), ("private", rp.private)):
             for op in ("put", "delete"):
@@ -39,6 +40,7 @@ class Ops:
     def _wrap(self, name, op):
         def call(key, *data):
             k, self.n = self.n, self.n + 1
+            self.settle()
             if k == self.at:
                 if self.act:
                     self.act()
@@ -51,6 +53,13 @@ class Ops:
 
     def mark(self):
         self.marked = True
+
+    def settle(self):
+        """The delete that waited is answered once the call it waited for has committed."""
+        if self.pending is not None:
+            self.pending.join()
+            self.pending = None
+            self.mark()
 
     def undo(self):
         for (name, op), f in self.real.items():
