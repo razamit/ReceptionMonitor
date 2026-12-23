@@ -4,6 +4,13 @@
 # (name:he, name:en, name:ar) and position from OSM. `underground: true` is set by hand
 # (plan section 6, F7).
 #
+# The flag switches rule F7 of the privacy filter on; it is not a description of the
+# building. Two stations were checked on 2026-12-23 (docs/reports/W02.md, findings 7 and 8):
+# - raanana-south IS underground (platforms 14 m down in the 1.8 km sharon tunnel) and is
+#   left without the flag on purpose. With it F7 published a taxi's real way beside the
+#   track to a car park near the station, and it repaired no honest ride that stops there.
+# - rishon-harishonim is not underground: its tracks are on bridges (OSM layer 1).
+#
 # lines: in priority order. Each line is a sequence of stops (station ids). The pipeline
 # routes it along the track graph. Where a line runs over track that an earlier line
 # already owns, that part is cut off, so every stretch of track belongs to exactly one

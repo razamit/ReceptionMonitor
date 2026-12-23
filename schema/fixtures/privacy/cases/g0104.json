@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"g0104","geometry":"2026-12-20.2","kind":"generated","parts":["journey:underground","pre:platform_wait","descend_underground","post:stop_mid","fault:out_of_order"],"rules_hit":["F1+","F1-","F11+","F2+","F2-tunnel","F3+","F4+","F4-","F5+","F6-","F7+","F7-reach","F8-interp","F9-"],"seed":104000},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1770127679353,"ticks":[
+"case":{"case_id":"g0104","geometry":"2026-12-20.3","kind":"generated","parts":["journey:underground","pre:platform_wait","descend_underground","post:stop_mid","fault:out_of_order"],"rules_hit":["F1+","F1-","F11+","F2+","F2-tunnel","F3+","F4+","F4-","F5+","F6-","F7+","F7-reach","F8-interp","F9-"],"seed":104000},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1770127679353,"ticks":[
 [614,31.78810357135022,35.2027634559146,9.6,-647,0.0,false],
 [5291,31.788131911542443,35.20276924449399,14.5,4249,0.0,false],
 [10499,31.788231830377562,35.20278965325148,14.3,9089,0.0,false],

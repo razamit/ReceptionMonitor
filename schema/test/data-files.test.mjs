@@ -8,9 +8,16 @@ const params = readJson(join(SCHEMA_DIR, 'params.json'));
 const ops = readJson(join(SCHEMA_DIR, 'operators.json'));
 const s = loadSchemas();
 
-test('params: filter values are numbers or booleans', () => {
-  for (const [k, v] of Object.entries(params.filter)) {
+test('params: filter values are numbers or booleans, and f6_same_place pairs of station IDs', () => {
+  const { f6_same_place: pairs, ...filter } = params.filter;
+  for (const [k, v] of Object.entries(filter)) {
     assert.ok(typeof v === 'number' || typeof v === 'boolean', k);
+  }
+  assert.ok(Array.isArray(pairs));
+  for (const pair of pairs) {
+    assert.equal(pair.length, 2);
+    for (const id of pair) assert.match(id, /^[a-z0-9-]+$/);
+    assert.notEqual(pair[0], pair[1]);
   }
 });
 

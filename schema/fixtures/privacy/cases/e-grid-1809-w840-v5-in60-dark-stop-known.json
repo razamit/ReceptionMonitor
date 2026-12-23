@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"e-grid-1809-w840-v5-in60-dark-stop-known","geometry":"2026-12-20.2","kind":"edge","rule":"F7","side":"real"},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1797919200000,"ticks":[
+"case":{"case_id":"e-grid-1809-w840-v5-in60-dark-stop-known","geometry":"2026-12-20.3","kind":"edge","rule":"F7","side":"real"},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1797919200000,"ticks":[
 [0,32.05416513010817,34.784635151438216,8.0,0,0.0,false],
 [5000,32.05416513010817,34.784635151438216,8.0,5000,0.0,false],
 [10000,32.05416513010817,34.784635151438216,8.0,10000,0.0,false],

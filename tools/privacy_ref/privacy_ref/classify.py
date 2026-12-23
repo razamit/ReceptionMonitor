@@ -6,6 +6,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+from .geo import point_distance, sign
+
 
 class FilterError(Exception):
     """Any failure: the result is error and nothing is uploaded (F11)."""
@@ -27,8 +29,7 @@ class TickInfo:
 class Run:
     fixes: list = field(default_factory=list)  # tick indices of on fixes
     P: dict = field(default_factory=dict)  # tick index -> progress
-    orient: dict = field(default_factory=dict)  # line id -> +1 or -1
-    last_sign: int = 1
+    orient: dict = field(default_factory=dict)  # tick index -> +1 or -1: is rising m forward there
     steps: dict = field(default_factory=dict)  # tick index -> step from previous on fix
     groups: list = field(default_factory=list)  # F4 moving groups (set by the model)
 
@@ -158,22 +159,40 @@ def make_runs(infos, bundle, p, hits):
             runs.append(cur)
             cur.fixes.append(info.index)
             cur.P[info.index] = 0.0
+            cur.orient[info.index] = 1
         else:
-            _advance(cur, info.index, step)
+            _advance(cur, info.index, step, (info.t_ms - last.t_ms) / 1000.0, bundle, p)
         off_since = 0
     return runs
 
 
-def _advance(run, idx, step):
-    """Progress P with one orientation per line (SPEC.md, Progress P)."""
+def _advance(run, idx, step, seconds, bundle, p):
+    """Progress P (SPEC.md): the orientation of the last fix, carried over every
+    junction of the step by the way the two lines run there."""
     prev = run.fixes[-1]
-    P = run.P[prev]
-    for line, m1, m2 in step[1]:
-        d = 1 if m2 > m1 else -1
-        if line not in run.orient:
-            run.orient[line] = d * run.last_sign
-        P += run.orient[line] * d * abs(m2 - m1)
-        run.last_sign = run.orient[line] * d
+    P, o = run.P[prev], run.orient[prev]
+    before = None
+    for visit in step[2]:
+        if before is not None:
+            o *= crossing_sign(bundle, before, visit, seconds, p)
+        P += o * (visit[2] - visit[1])
+        before = visit
     run.fixes.append(idx)
     run.P[idx] = P
+    run.orient[idx] = o
     run.steps[idx] = step
+
+
+def crossing_sign(bundle, a, b, seconds, p):
+    """What the orientation is multiplied by on the way from visit a over the junction to
+    visit b: the junction's sign, or its opposite when the train turned off there over a
+    track the bundle does not have (SPEC.md, "Turn-off without a track")."""
+    s = bundle.junction_sign(a[0], a[2], b[0], b[1])
+    if sign(a[1] - a[2]) * sign(b[2] - b[1]) != s:
+        return s  # the lines do not run side by side there: the train went on over it
+    start, end = bundle.latlon((a[0], a[1])), bundle.latlon((b[0], b[2]))
+    if (bundle.by_id[b[0]].distance(*start)[0] > p["f2_corridor_m"]
+            and bundle.by_id[a[0]].distance(*end)[0] > p["f2_corridor_m"]
+            and point_distance(start, end) <= p["f7_max_fit_speed_mps"] * seconds):
+        return -s
+    return s

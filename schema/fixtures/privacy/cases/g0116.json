@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"g0116","geometry":"2026-12-20.2","kind":"generated","parts":["journey:underground","pre:road_beside","descend_underground","dead_reckoning_in_tunnel","post:walk_home","climb_underground","fault:poor_accuracy","fault:outliers","fault:tick_gaps"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F2-band","F2-tunnel","F3+","F4+","F4-slow","F5+","F6+","F7+","F7-moving","F8-interp","F9+"],"seed":116000},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1776047634066,"ticks":[
+"case":{"case_id":"g0116","geometry":"2026-12-20.3","kind":"generated","parts":["journey:underground","pre:road_beside","descend_underground","dead_reckoning_in_tunnel","post:walk_home","climb_underground","fault:poor_accuracy","fault:outliers","fault:tick_gaps"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F2-band","F2-tunnel","F3+","F4+","F4-slow","F5+","F6+","F7+","F7-moving","F8-interp","F9+"],"seed":116000},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1776047634066,"ticks":[
 [324,31.786167802077568,35.205341217541964,9.5,-10,14.88,false],
 [5145,31.786238173025474,35.20452633537472,12.5,3815,16.23,false],
 [10637,31.786383538365758,35.20372677106387,4.1,10024,16.06,false],
@@ -542,12 +542,12 @@
 [74,9,31.79111,35.19697,"extrapolated","a1",53237.43,null,null],
 [75,15,31.79199,35.19587,"extrapolated","a1",53095.42,null,null],
 [76,20,31.79285,35.19472,"extrapolated","a1",52950.36,null,null],
-[77,25,31.79365,35.19335,"extrapolated","a1",52791.71,null,null],
-[78,29,31.79441,35.19182,"extrapolated","a1",52624.22,null,null],
-[79,34,31.79537,35.19018,"extrapolated","a1",52436.36,null,null],
-[80,39,31.79653,35.18862,"extrapolated","a1",52239.66,null,null],
-[81,45,31.79803,35.18719,"extrapolated","a1",52024.54,null,null],
-[82,49,31.7992,35.1863,"extrapolated","a1",51870.29,null,null],
+[77,25,31.79363,35.1934,"extrapolated","a1",52797.49,null,null],
+[78,29,31.7943,35.19202,"extrapolated","a1",52647.57,null,null],
+[79,34,31.79507,35.19063,"extrapolated","a1",52490.72,null,null],
+[80,39,31.79594,35.18937,"extrapolated","a1",52336.94,null,null],
+[81,45,31.79694,35.18819,"extrapolated","a1",52178.88,null,null],
+[82,49,31.798,35.18722,"extrapolated","a1",52029.4,null,null],
 [83,55,31.7992,35.1863,"gps","a1",51870.29,6.0,30.4],
 [84,60,31.80036,35.18541,"gps","a1",51716.15,17.3,30.85],
 [85,64,31.80153,35.18452,"gps","a1",51562.01,16.0,30.78],

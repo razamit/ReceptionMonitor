@@ -31,7 +31,7 @@ def filter_recording(rec, bundle, params, hits=None, debug=None):
     """Run the filter. params is the whole params.json object. hits, when given, is a
     set that collects which rule outcomes were met (for the coverage check). debug,
     when given, is a list that receives one dict per ride with the F6 cut and the F7
-    stretches (for NI-4); neither changes the result."""
+    stretches (for NI-4) and the F7 profiles (for f7_profile); neither changes the result."""
     hits = set() if hits is None else hits
     try:
         result = _filter(rec, bundle, params["filter"], params["recording"]["max_recording_s"], hits,
@@ -48,6 +48,7 @@ def filter_recording(rec, bundle, params, hits=None, debug=None):
 
 def _filter(rec, bundle, p, max_recording_s, hits, debug):
     validate(rec, bundle, p, max_recording_s)
+    bundle = bundle.same_place(p["f6_same_place"])
     infos = classify(rec, bundle, p, hits)
     runs = make_runs(infos, bundle, p, hits)
     legs = []
@@ -148,4 +149,4 @@ def _cut_span(leg, infos, bundle, p):
         lo = min(lo, leg.ext_start["stretch"][0])
     if leg.ext_end:
         hi = max(hi, leg.ext_end["stretch"][1])
-    return {"lo": lo, "hi": hi}
+    return {"lo": lo, "hi": hi, "f7": [e["profile"] for e in (leg.ext_start, leg.ext_end) if e]}

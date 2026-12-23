@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"g0220","geometry":"2026-12-20.2","kind":"generated","parts":["journey:underground","pre:none_prefix","descend_underground","post:stop_mid","fault:poor_accuracy","fault:tick_gaps"],"rules_hit":["F1+","F1-","F11+","F2+","F4-","F5-","F9-"],"seed":220000},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1792237933653,"ticks":[
+"case":{"case_id":"g0220","geometry":"2026-12-20.3","kind":"generated","parts":["journey:underground","pre:none_prefix","descend_underground","post:stop_mid","fault:poor_accuracy","fault:tick_gaps"],"rules_hit":["F1+","F1-","F11+","F2+","F4-","F5-","F9-"],"seed":220000},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1792237933653,"ticks":[
 [335],
 [5142],
 [10632],

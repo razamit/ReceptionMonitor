@@ -13,7 +13,9 @@ cd tools/privacy_ref
 - `manifest.json`: filter, params and geometry versions, the case list, and the rule
   coverage of the generated cases (traces that hit each rule's pass and fail outcome).
 - `cases/gNNNN.json`: seeded random traces on the phone bundle of the geometry version
-  in the manifest (`schema/geometry/<geom_version>/phone_bundle.json`).
+  in the manifest (`schema/geometry/<geom_version>/phone_bundle.json`). The last 20, from
+  `g0300`, are journeys to or from Jerusalem Navon with no fix for the last (or first) 16 to
+  17 km, most of them with a long F7 run (part `long_run:arrive` or `long_run:leave`).
 - `cases/e-<rule>-<name>-<under|over>.json`: exact threshold cases, one just under and
   one just over each threshold, on a synthetic track.
 - `cases/e-<rule>-<name>-at.json`: cases exactly on a threshold, on the equator bundles
@@ -22,6 +24,33 @@ cd tools/privacy_ref
 - `cases/e-real-<name>.json`: hand-made rides on the real phone bundle (`case.geometry`
   is the geometry version, `case.side` is `real`): a rider who leaves the train near an
   underground station, walks above a tunnel, or has iOS speeds missing.
+- `cases/e-trackstop-<name>.json`: hand-made rides on the real phone bundle with a stop or
+  a crawl on open track (F5 step 3, track stop), which must stay whole; the controls that
+  must still be cut (600 s, a crawl over a junction, a home inside a station zone); and
+  the generated traces of ticket 0024.
+- `cases/e-stationstay-<name>.json`: a stay off the train in the zone of a station on the way
+  (F5 rule 2): the moving fix before or after it lies outside the zone, fixes that jump, a
+  walk between two platforms, a car that stands several times. `residual-*` and
+  `break-120s-*` hold the stay in the ride on purpose.
+- `cases/e-mutant-<name>.json`: rides that a filter with one small mistake gets wrong while it
+  passes every other case (`tools/privacy_ref/gen/edge_mutants.py` says which mistake each one
+  shows). Three of them, `e-mutant-airport-*`, differ only in `f7_start` and `f7_end`.
+- `cases/e-f7run-*.json`: F7 runs of 16 to 17 km to and from Jerusalem Navon at 16, 19, 25 and
+  40 m/s, with Stop on arrival and Start at departure (`fit`), and two runs shorter than the
+  braking distance (ticket 0036). `cases/e-zone-end-*.json`: two rides past Rosh HaAyin North
+  that a filter cuts in two when it rounds zone ends or reads geometry 2026-12-20.2
+  (`tools/privacy_ref/gen/edge_f7_run.py`).
+- `cases/e-turntie-*.json`: a turn-around whose last two fast fixes lie at one place, then 1,800 s
+  at a home in another station's zone, none of it published (F5 rule 1); `*-one-fix-past-the-end`
+  and `*-no-repeated-fix` are the controls. `cases/e-line-end-*.json`: a tick placed past a
+  line's end, before the junction (SPEC.md, "Position to coordinates"). Both from
+  `tools/privacy_ref/gen/edge_turn_tie.py` and `edge_line_end.py`.
+- `cases/e-junction-*.json`: rides over junctions where two lines run side by side (ticket
+  0028): clean rides on whole routes and the three seeds that failed NI-4.
+- `cases/e-trackwalk-<NNN>-<station>-<kind>-v<speed>-<seconds>s-<metres>m.json`: a train to
+  a station, then a walk beside the track, with a car or the next train after it in most
+  kinds. Every 23rd trace of the walk grid (`gen/edge_track_walk.py`, which lists the
+  kinds). No walk sample outside a station zone may be published.
 - `geometry/synthetic.N.json`, `geometry/synthetic.eqN.json`: the synthetic bundles the
   edge cases name in `case.geometry`. Same format as the phone bundle.
 

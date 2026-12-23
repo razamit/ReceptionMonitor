@@ -27,7 +27,7 @@ import random
 from privacy_ref.geo import Bundle
 from privacy_ref.legs import station_at
 from privacy_ref.model import filter_recording
-from privacy_ref.paths import bundle_path
+from privacy_ref.paths import WORKERS, bundle_path
 from privacy_ref.properties import check_invariants, ni4
 
 from .edge_real import AIRPORT, MC, NAVON, PM, _pm_route, _stop
@@ -207,7 +207,7 @@ def _one(j):
     return j, check(rec, labels, journey, res, bundle, params, debug), rides
 
 
-def check_all(geom, params, workers=None):
+def check_all(geom, params, workers=WORKERS):
     """Run every point; returns (failures [(name, problems)], {grid: {ride pairs: count}})."""
     pts = points()
     fails, pairs = [], {}

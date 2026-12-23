@@ -1,5 +1,5 @@
 {
-"case":{"case_id":"g0061","geometry":"2026-12-20.2","kind":"generated","parts":["journey:route","pre:start_mid","post:parallel_highway","fault:stale","fault:tick_gaps","corrupt:geom_version"],"rules_hit":["F11-"],"seed":61000},
+"case":{"case_id":"g0061","geometry":"2026-12-20.3","kind":"generated","parts":["journey:route","pre:start_mid","post:parallel_highway","fault:stale","fault:tick_gaps","corrupt:geom_version"],"rules_hit":["F11-"],"seed":61000},
 "recording":{"filter_version":1,"geom_version":"1999-01-01.1","wall_ms_at_t0":1784887462358,"ticks":[
 [188,32.00817342478943,34.76145007690377,10.4,-836,0.59,false],
 [5634,32.0082704053774,34.76151805319449,10.7,5279,2.99,false],

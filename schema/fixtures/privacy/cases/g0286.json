@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"g0286","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:road_beside","dead_reckoning_in_tunnel","post:car_after","fault:stale","corrupt:bad_tick"],"rules_hit":["F11-"],"seed":286000},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1782780553060,"ticks":[
+"case":{"case_id":"g0286","geometry":"2026-12-20.3","kind":"generated","parts":["journey:line","pre:road_beside","dead_reckoning_in_tunnel","post:car_after","fault:stale","corrupt:bad_tick"],"rules_hit":["F11-"],"seed":286000},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1782780553060,"ticks":[
 [682,31.435944278458503,34.557087685875885,6.2,640,17.21,false],
 [5217,31.435187299161445,34.55681672095846,15.6,4115,16.74,false],
 [10635,31.43441318829375,34.556530059171735,10.9,9497,17.52,false],

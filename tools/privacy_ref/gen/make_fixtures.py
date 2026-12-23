@@ -8,9 +8,11 @@ a result; the exact boundaries are the edge cases. Every generated case is check
 against the invariants and the generator's ground truth (no sample from a tick labelled
 walk, home or indoors), every case with a ride against NI-1 to NI-4, and the set must
 hit every rule F1 to F11 on both outcomes in at least 10 traces. Every 20th case (from
-case 3) is the "left the train near an underground station" part. The 5,940 traces of
-gen/edge_grid.py and the 888 of gen/edge_grid_more.py run every time; every 67th and
-every 20th are stored as edge cases. --check
+case 3) is the "left the train near an underground station" part, every 10th (from case
+5) has a stop on open track. After the --count cases come LONG_RUNS more, journeys to or from
+Navon with a long F7 run (gen/long_run.py). The 5,940 traces of gen/edge_grid.py, the 888 of
+gen/edge_grid_more.py and the walks along the track of gen/edge_track_walk.py run every
+time; every 67th, 20th and 23rd are stored as edge cases. --check
 regenerates in memory and compares with the files on disk."""
 
 from __future__ import annotations
@@ -25,16 +27,19 @@ from privacy_ref import edge_cases
 from privacy_ref.geo import Bundle
 from privacy_ref.model import filter_recording
 from privacy_ref.paths import SCHEMA, bundle_path, latest_geom_version, load_params
-from privacy_ref.properties import check_invariants, ground_truth, ni1, ni2, ni3, ni4
+from privacy_ref.properties import check_invariants, f7_failures, ground_truth, ni1, ni2, ni3, ni4
 
-from . import edge_grid, edge_grid_more, edge_real, edge_recheck
+from . import edge_f7_run, edge_grid, edge_grid_more, edge_junction, edge_line_end, edge_mutants, edge_real
+from . import edge_recheck, edge_station_stay, edge_track_stop, edge_track_walk, edge_turn_tie
 from .codec import encode_case
 from .scenarios import World, build_trace
 
 OUT = SCHEMA / "fixtures" / "privacy"
+LONG_RUNS = 20
 MARGINS = {"f1_max_accuracy_m": 0.05, "f1_max_fix_age_s": 0.002, "f2_corridor_m": 0.05,
            "f2_tunnel_portal_m": 0.05, "f3_max_on_gap_s": 0.002, "f4_max_fix_gap_s": 0.002,
            "f4_min_speed_mps": 0.002, "f4_min_advance_m": 0.05, "f5_station_stop_split_s": 0.002,
+           "f5_track_stop_max_s": 0.002, "f5_track_stop_d_m": 0.05, "f5_track_stop_max_d_m": 0.05,
            "f5_min_progress_m": 0.05, "f5_min_peak_speed_mps": 0.002, "f6_max_overshoot_m": 0.05,
            "f7_max_track_m": 0.05, "f7_max_open_m": 0.05, "f7_max_extension_s": 0.002,
            "f7_max_fit_speed_mps": 0.002, "f8_line_switch_m": 0.05, "f10_min_length_m": 0.05}
@@ -81,12 +86,17 @@ def corrupt(rec, rng, kind):
 def generated(world, bundle, params, count, log):
     loose, strict = shifted(params, 1), shifted(params, -1)
     cases, coverage, redrawn = [], {r: [0, 0] for r in COVERAGE}, 0
-    for i in range(count):
+    for i in range(count + LONG_RUNS):
+        far = i >= count  # added after the others, so that those stay as they were
         for attempt in range(10):
             seed = 1000 * i + attempt
             truth = {}
-            rec, parts = build_trace(world, seed, long=(i % 100 == 7), truth=truth, special=(i % 20 == 3))
-            if i % 25 == 11:
+            if far:
+                rec, parts = build_trace(world, seed, truth=truth, long_run=True)
+            else:
+                rec, parts = build_trace(world, seed, long=(i % 100 == 7), truth=truth, special=(i % 20 == 3),
+                                         signal=(i % 10 == 5))
+            if not far and i % 25 == 11:
                 kind = CORRUPTIONS[(i // 25) % len(CORRUPTIONS)]
                 corrupt(rec, random.Random(seed), kind)
                 parts.append(f"corrupt:{kind}")
@@ -101,7 +111,7 @@ def generated(world, bundle, params, count, log):
             raise SystemExit(f"case {i}: no trace clear of the margins after 10 draws")
         if res["status"] != "ok" and not any(x.startswith("corrupt:") for x in parts):
             raise SystemExit(f"case {i} seed {seed}: model error {res.get('error')} on a clean trace")
-        bad = check_invariants(rec, bundle, params, res) + ground_truth(res, truth)
+        bad = check_invariants(rec, bundle, params, res) + ground_truth(res, truth) + f7_failures(debug)
         if bad:
             raise SystemExit(f"case {i} seed {seed}: invariants {bad[:5]}")
         if res["rides"]:
@@ -135,12 +145,14 @@ def edge(params, bundle, geom):
         assert check(res), c["id"]
         out.append({"case_id": f"e-{c['id']}", "kind": "edge", "rule": c["rule"], "side": "real",
                     "geometry": geom, "recording": rec, "expected": res})
-    for c in edge_recheck.CASES:
-        rec, labels, check = edge_recheck.build(c, bundle, geom)
+    for c in (edge_recheck.CASES + edge_track_stop.CASES + edge_junction.CASES + edge_station_stay.CASES
+              + edge_mutants.CASES + edge_f7_run.CASES + edge_turn_tie.CASES + edge_line_end.CASES):
+        rec, labels, check = c["build"](bundle, geom)
         debug = []
         res = filter_recording(rec, bundle, params, None, debug)
         assert check(res), c["id"]
-        bad = check_invariants(rec, bundle, params, res) + (ni4(rec, bundle, params, res, debug) if res["rides"] else [])
+        bad = check_invariants(rec, bundle, params, res) + (ni4(rec, bundle, params, res, debug) if res["rides"] else []) \
+            + f7_failures(debug)
         if bad:
             raise SystemExit(f"edge case {c['id']}: {bad[:5]}")
         out.append({"case_id": f"e-{c['id']}", "kind": "edge", "rule": c["rule"], "side": "real",
@@ -168,6 +180,18 @@ def edge(params, bundle, geom):
         if bad:
             raise SystemExit(f"edge case {edge_grid_more.name(g, i, pt)}: {bad[:5]}")
         out.append({"case_id": f"e-{edge_grid_more.name(g, i, pt)}", "kind": "edge", "rule": "F6", "side": "real",
+                    "geometry": geom, "recording": rec, "expected": res})
+    fails, _ = edge_track_walk.check_all(geom, params)
+    if fails:
+        raise SystemExit(f"walks: {len(fails)} of {len(edge_track_walk.points())} traces fail, first {fails[:3]}")
+    for i, pt in edge_track_walk.fixture_points():
+        rec, labels, journey = edge_track_walk.build(pt, bundle, geom)
+        debug = []
+        res = filter_recording(rec, bundle, params, None, debug)
+        bad = edge_track_walk.check(rec, labels, journey, res, bundle, params, debug)
+        if bad:
+            raise SystemExit(f"edge case {edge_track_walk.name(i, pt)}: {bad[:5]}")
+        out.append({"case_id": f"e-{edge_track_walk.name(i, pt)}", "kind": "edge", "rule": "F5", "side": "real",
                     "geometry": geom, "recording": rec, "expected": res})
     for c in edge_cases.CASES:
         rec, b, check = edge_cases.build(c)

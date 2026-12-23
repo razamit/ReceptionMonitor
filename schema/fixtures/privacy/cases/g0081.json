@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"g0081","geometry":"2026-12-20.2","kind":"generated","parts":["journey:underground","pre:car_in_corridor","descend_underground","post:car_after","climb_underground","fault:outliers"],"rules_hit":["F1+","F1-","F11+","F2+","F2-","F2-tunnel","F3+","F3-off","F4+","F4-","F4-slow","F5+","F5-","F5-cut","F5-reversal","F6-","F7+","F7-moving","F7-reach","F8-interp","F9-"],"seed":81000},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1796899411226,"ticks":[
+"case":{"case_id":"g0081","geometry":"2026-12-20.3","kind":"generated","parts":["journey:underground","pre:car_in_corridor","descend_underground","post:car_after","climb_underground","fault:outliers"],"rules_hit":["F1+","F1-","F11+","F2+","F2-","F2-tunnel","F3+","F3-off","F4+","F4-","F4-slow","F5+","F5-reversal","F5-stop","F6-","F7+","F7-moving","F7-reach","F8-interp","F9-"],"seed":81000},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1796899411226,"ticks":[
 [481,31.786900958083283,35.20549096711721,14.8,-417,14.57,false],
 [5503,31.787014407526684,35.20475809452409,5.1,5272,14.58,false],
 [10677,31.787090189637823,35.2040175282519,9.1,10611,14.15,false],
@@ -402,6 +402,6 @@
 [1990671,32.0198126332564,34.817454589686484,8.8,1989306,27.36,false],
 [1995644,32.02065944650993,34.816402504449925,6.6,1994250,28.11,false]
 ]},
-"expected":{"legs":[{"f7_start":{"mode":"profile","station":"jerusalem-navon"},"first_tick":44,"last_tick":189,"outcome":"one_station"},{"first_tick":193,"last_tick":296,"outcome":"one_station"},{"first_tick":356,"last_tick":382,"outcome":"one_station"},{"first_tick":383,"last_tick":385,"outcome":"no_progress"},{"first_tick":388,"last_tick":399,"outcome":"no_progress"}],"status":"ok","rides":[
+"expected":{"legs":[{"f7_start":{"mode":"profile","station":"jerusalem-navon"},"first_tick":44,"last_tick":189,"outcome":"one_station"},{"first_tick":193,"last_tick":296,"outcome":"one_station"},{"first_tick":356,"last_tick":382,"outcome":"one_station"},{"first_tick":383,"last_tick":399,"outcome":"one_station"}],"status":"ok","rides":[
 
 ]}}
