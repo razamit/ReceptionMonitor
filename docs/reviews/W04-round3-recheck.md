@@ -3,10 +3,11 @@
 Re-checker: a fresh reader (Fable 5.2, high effort). Diff: `97a1f78..f9c498d` on branch
 `review-w04-round3c`. Scripts: `docs/reviews/W04-round3-recheck-tests/`.
 
-**Status: R1 done (questions 1 and 2). R2 (questions 3 to 5 and the verdict) is not done.**
-The context guard stopped the run after R1. Findings 1 to 5 below are final for R1; the
-verdict waits for R2. As it stands after R1: no blocker in rule 2 itself, one should-fix
-that should land before the ports are written (finding 1).
+**Status: R1 done (questions 1 and 2). R2: questions 3 and 4 done. Questions 5 and 6 and the
+overall verdict are not done.** The context guard stopped the first run after R1 and the second
+after question 4. As it stands: no blocker found; three should-fix that should land before the
+ports are written (findings 1, 6 and 7). Finding 1 is decided by the conductor (fix before the
+ports). F7 step 6 is left out of R2 on the conductor's word (fixed on `fix4-w04-f7-profile`).
 
 ## Verdict
 
@@ -113,6 +114,129 @@ points). All are 60 m or more to the side of the zone's own line. A stay there c
 only what the tunnel hides is published (120 s above Raanana South: 0 gps samples, 600 s:
 no ride).
 
+## Findings (R2)
+
+### 6. Should-fix, ports, text. SPEC.md never says which time a fix has, and a port that takes the fix time in F5 rule 2 passes every stored case
+
+A tick has `t_ms` and its fix has `fix_t_ms`, up to 5 s older (F1). F3 says "`t_ms`
+difference". F4 ("the time between them"), F5 rule 2 (`t(s2) - t(s1)`), F5 step 3 ("the
+seconds between the two fixes", `t(b) - t(a)`), the turn-off rule and F8 do not say. The model
+uses the tick's `t_ms` everywhere (`TickInfo.t_ms`); `fix_t_ms` is read by F1 only.
+
+`q3_port_readings.py`, the model patched in the process and replayed over the stored cases by
+the platforms' pass rule:
+
+| Reading | Cases replayed | A port would fail |
+|---|---|---|
+| the model as it is | 781 | 0 |
+| every time between fixes from `fix_t_ms` | the first 8 of 310 with an aged fix | 3 (`g0000`, `g0003`, `g0007`), so it is caught |
+| only F5 rule 2 takes `t(s1)`, `t(s2)` from `fix_t_ms` | all 310 with an aged fix | **0** |
+
+The other 471 cases have no fix with `fix_t_ms` different from `t_ms`, so they cannot tell.
+Weight: a stay of up to 185 s where the model allows 180 s, and a split where the model has
+none; the port and the model then differ on real recordings and no test says so. Fix: one
+sentence in SPEC.md section 1 ("the time of a fix, in every rule but F1, is the `t_ms` of its
+tick") and one stored pair, a station stay of exactly 180 s and of 180 s and 1 ms by `t_ms`
+whose last fix is 3 s old.
+
+### 7. Should-fix, ports, text, and a change of geometry 2026-12-20.3. A tick can be placed past a line's end; no rule covers it, and since .3 it is in no station
+
+Four junction ends of the bundle lie past their line's end, because `junctions.json` rounds to
+whole metres: coast 120612.0 (line 120611.9), ayalon 54222.0 (54221.9), lod 9443.0 (9442.8),
+rehovot 20312.0 (20311.6). A step over such a junction walks the line up to the junction's m
+(the junction is a node 0.1 to 0.4 m past the line's end node). An on fix is never there (it
+is clamped to the line), but a tick that F8 places along the step, or an F7 tick, can be.
+
+- **SPEC.md has no rule for it.** "Position to coordinates" asks for the segment with
+  `m_k <= m <= m_(k+1)`; none exists. The model clamps (`Line.point_at`). `no_clamp` (a port
+  that fails there, so F11 and the recording is lost) and `junction_clamp` (a port that moves
+  the junction end to the line's end at load) both pass every one of the 65 stored cases with
+  a fix within 2 km of such an end. So no stored case places a tick there.
+- **Geometry .3 changed its station.** Up to .2 the zones of Tel Aviv University (coast),
+  Ashkelon (ayalon) and Lod (lod) ended at the junction's whole metre and held the position.
+  In .3 they end at the line's length, the carried zone starts beyond the junction, and the
+  0.1 to 0.2 m between is in no station (`q4_line_ends.py` prints `station None` for these
+  three junction ends).
+- **Trace** (`q4_gap.py`): a train south on the coast line through Tel Aviv University, a fix
+  in the zone, one tick without a fix, then 35 s without a tick and a fix at ayalon 700.
+
+| Geometry | The tick without a fix is placed at | Ride | Samples |
+|---|---|---|---|
+| .2, and .3 with the tick 3 m before the line's end | coast 120611.95 / 120609.28, in Tel Aviv University | Savidor to Bat Yam Yoseftal | 73 |
+| .3 | coast 120611.95, **no station** | **Tel Aviv University** to Bat Yam Yoseftal | **90** |
+
+  On .3 the tick is the last one near the station, F6 keeps it (0.05 m past the zone) and the
+  300 m rule no longer moves the start to Savidor. Its published point is the end of the coast
+  line, 104 m from the platform.
+- **Weight.** No privacy harm that I can build: only a tick without a fix can lie there, the
+  samples it adds are the train's own, and on fixes, rule A and the track stop never see such
+  a position. It needs a step of more than 300 m in one tick right after it to change a ride,
+  so it is rare. The server takes the ride (the point is at a zone end, not more than 10 m
+  inside). But Android and iOS are written from SPEC.md, and here three careful ports give
+  three results (the model's ride, another start station, or `error`).
+- **Smallest fix:** two sentences in SPEC.md ("a junction's m can lie up to 0.4 m past the
+  line's end; the stretch is walked to that m; such a position is in a zone only when
+  `zone_m` holds it, and its point is the line's end") and the two rows of `q4_gap.py` as a
+  stored case. Cleaner, with the next geometry version: write junction chainage with the same
+  end rule as the zones (W02 lists it as "left alone"), then no position lies past a line.
+
+## Question 3: do SPEC.md, the model and the port list say the same thing?
+
+For what this diff changed, yes, but for findings 6 and 7. Checked sentence by sentence:
+
+- **F5 rule 2 and port item 4 against `_station_stop`.** One direction only (a moving group
+  never has direction 0: it needs 60 m of P). On fixes of the run from G's last to H's first,
+  both included, placed by F8a in the merged station list. First and last per station, the
+  comparison `>` in whole ms, the station with the earliest `s1` (the model walks a dict in
+  the order of first sight, the same thing). Split tick among all ticks from `s1` to `s2`,
+  `|2 t - (t1 + t2)|`, earliest on a tie. `s1` and `s2` always tie with each other, so `s2`
+  (H's first fix when it is the last in the station) is never the split tick and H stays whole
+  in the later range. Port item 4's sentence "the tick only bounds F7's outward chain; the legs
+  end at G's last and start at H's first" is true of the code. R1 ran an own rule written from
+  this text against the model: 0 of 7,282 pairs differ.
+- **Two paths of equal length.** `q3_path_tie.py` and `q3_path_tie_binade.py`: 72,000 random
+  steps over both double joins, both ways, whole and fractional m, also with the sum just
+  below a power of two: the model takes the path the text names in all. The sentence "gives
+  both paths the same double" holds because every term at Ashkelon is a multiple of 2^-37 m;
+  it would stop holding for one step of more than 32 km.
+- **Track stop sum (M3), `d` (M4), three lines (M5), invariant 7.** Text, port items 2, 5, 7
+  and the code agree: `<=` 480,000 ms; the sum is set to 0 before the pair is judged, which
+  cannot matter because a pair with a fix in a zone is never a track stop; `info.d` is the
+  nearest track's; `k0` and `l1` are the visit's ends; `slow_stretch_s` ends a stretch at a
+  `gps` sample of 8 m/s or more after counting the step into it.
+- **Zones at a line end.** "Compare with `zone_m` as given, ends included" is `station_at`.
+  It rests on a fix past the end getting exactly the last vertex's m (R1: true at all ten
+  ends with the formula as written).
+- Port item 8: 14 `e-mutant-*` cases, 36 `e-stationstay-*`, 10 `e-f5-station_stay_*`: the
+  manifest has these 60 new ids and no other.
+
+Smaller, no change asked: `t(x)` is used in F5 without being defined (part of finding 6).
+`2 * t_ms` needs 64 bits: a monotonic clock in ms passes 2^31 after 24.8 days of uptime
+(not tested; a Kotlin port that holds `t_ms` in a Long is safe).
+
+## Question 4: geometry 2026-12-20.3
+
+- **The zone end rule on every line** (`q4_line_ends.py`, both ends of all 16 lines). 11 zones
+  reach a line's end and each ends at exactly the last vertex's m, which equals `length_m` on
+  all lines; 8 zones start at a line's start, at 0.0. 21 fixes 1 to 150 m past each end,
+  straight on and 30 m to each side: at Nahariya, Beer Sheva Center, Bet Shemesh,
+  HaRishonim, Beit Shean and Karmiel every on fix is placed at the end and is in the terminus
+  station; at Navon and Modiin Center no fix is on (tunnel). At junction ends the fixes go to
+  the adjoining line or to the end, in the same station where one reaches the end. Dimona's
+  line runs 63 m past its zone, so a fix past that end is in no station, as the 300 m margin
+  says. 0 exceptions.
+- **A position between the line's end and the junction:** yes, finding 7.
+- **The five generated cases** (`q4_stored_cases.py`): the claim holds. Of the 721 cases of
+  `97a1f78`, 155 are on bundles that did not change and are the same bytes; 559 differ only in
+  the version string; `g0024` and `g0204` have the same recording and another expected result
+  (rule A, named in the W04 report); `g0007`, `g0071`, `g0206`, `g0214`, `g0227` have another
+  recording. The old recording of each of the five, run on .3, gives its old expected result.
+  A `Path` over the whole south line stops at Beer Sheva Center on .3 and not on .2, where
+  its `m` 86728.0 lay past the line's 86727.8: the generator asks `lo <= m <= hi`. 60 new
+  ids, none gone.
+- **Where "now inside" publishes more:** finding 1 at Beit Shean (R1). Finding 7 is the one
+  place where "now outside" changes a ride.
+
 ## Question 1: is the blocker closed?
 
 For a pair of one direction, yes. What I ran:
@@ -148,18 +272,20 @@ than the round.
 
 No new kind. Finding 2 has the numbers and the wording that the report lacks.
 
-## What I did not check (R1)
+## What I did not check
 
-- Questions 3, 4 and 5: SPEC.md against the model and the port list, the zone end rule for
-  every line and the five changed generated cases, the new stored cases. Not started,
-  except: the bundles of .2 and .3 differ only in ten zone ends and in `m` of Beer Sheva
-  Center (86,728.0 to 86,727.8); five ends grew by 0.1 to 0.5 m to the line's length and
-  five shrank to it; at all ten ends `m_A + 1.0 * (m_B - m_A)` equals the zone end exactly
-  in doubles.
+- **Questions 5 and 6: not started.** The new stored cases (`e-mutant-*`, the `station_stay`
+  cases, `e-mutant-two-long-stays-split-in-the-first`) against their names; finding 4 with a
+  realistic noise model and its verdict. The overall verdict waits for them.
+- F7 step 6 (left out on the conductor's word) and the rest of F7 against its text.
+- SPEC.md sentences that this diff did not change, but for the time of a fix and position to
+  coordinates. The 35 mutants and A01 to A08 of the fix round were not repeated.
 - The fix idea of finding 1 against the stored cases and the model's tests.
 - Finding 1 at Bet Shemesh, Karmiel, Beer Sheva Center and Dimona; a turn at a junction.
-- The model's own tests, `make_fixtures --check`, the pgTAP file and the geometry tests:
-  not run by me in R1.
+- The model's pytest suite, `make_fixtures --check`, the pgTAP file, the server migration and
+  the geometry tests: not run by me. The base row of finding 6 replays all 781 stored cases
+  through the model with 0 failures, which is the stored half of `test_fixtures.py`.
+- An F7 tick placed past a line's end (read from the code, not built).
 - Real recordings. Every trace here is built.
 
 ## Commands (R1)
@@ -173,3 +299,14 @@ From the repo root, with the venv of the brief:
 - `<python> docs/reviews/W04-round3-recheck-tests/q1_fix_idea.py`: 2 s.
 - `<python> docs/reviews/W04-round3-recheck-tests/q1_holes.py`: 4 minutes, one process.
 - `flock /tmp/rm-heavy.lock <python> docs/reviews/W04-round3-recheck-tests/q2_honest.py 4`: 2.5 minutes.
+
+## Commands (R2)
+
+From `docs/reviews/W04-round3-recheck-tests/`, with the venv of the brief:
+
+- `flock /tmp/rm-heavy.lock <python> q3_port_readings.py base 4 all`: about 4 minutes.
+  `fix_time_rule2`, `fix_time_all`, `no_clamp`, `junction_clamp` with `1`: one process each,
+  the four together in one lock took under 10 minutes. `count_ages 2`: 1 s.
+- `<python> q3_path_tie.py 3000` (5 s), `<python> q3_path_tie_binade.py` (10 s).
+- `<python> q4_line_ends.py [geometry]` (5 s), `<python> q4_gap.py` (3 s),
+  `<python> q4_stored_cases.py` (11 s).
