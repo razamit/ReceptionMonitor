@@ -3,7 +3,7 @@
 -- ingest path has its own tests (06 to 11).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(33);
 
 insert into app.test_clock values (true, extract(epoch from timestamptz '2027-03-01 08:00+02')::bigint);
 
@@ -161,6 +161,32 @@ insert into seen select 'route_public', count(*)::text from api.route_stats_publ
 reset role;
 select is((select v from seen where what = 'seg_public')::int > 0, true, 'segment_stats_public writes months as YYYY-MM');
 select is((select v from seen where what = 'route_public')::int > 0, true, 'route_stats_public too');
+
+-- ---- staging: what the archive holds, and the samples are gone after it --------------------
+update app.rides set operator_name = 'Cellcom', lateral_p50_m = 5, lateral_p90_m = 12,
+  attestation_kind = 'play_integrity', finish_answer = '{"status": "accepted"}'
+where ride_id = pg_temp.rid(6);
+select is((select array_agg(k order by k) from jsonb_object_keys(app.ride_archive_json(pg_temp.rid(6))->'ride') k),
+  array['app_version', 'attestation_kind', 'budget_profile', 'consent_version', 'device_maker', 'device_model',
+        'duration_s', 'filter_version', 'geom_version', 'lateral_p50_m', 'lateral_p90_m', 'multi_sim',
+        'operator_mccmnc', 'operator_name', 'operator_source', 'os_version', 'platform', 'roaming',
+        'sample_count', 'schema_version', 'sim_mccmnc', 'started_hour', 'test_bytes_down', 'test_bytes_up'],
+  'the archive holds the uploaded header and no server column (allow list, note 15)');
+select is((select array_agg(a.attname::text order by a.attname) from pg_catalog.pg_attribute a
+           where a.attrelid = 'app.samples'::regclass and a.attnum > 0 and not a.attisdropped
+             and a.attname <> all (array['ride_id', 'idx', 'seq', 'pos', 'line_id', 'track_km', 'segment_id'])),
+  string_to_array('accuracy_m arfcn asn_group band bandwidth_khz battery_pct cell_id cell_info_age_ms charging '
+    'colo conn_reused connect_ms cqi data_state display_override down_bytes down_kbps down_ms in_service lat '
+    'latency_ms loc_source lon neighbour_count nr_ss_rsrp nr_ss_rsrq nr_ss_sinr pci probe_err probe_ok rat '
+    'rsrp rsrq rssi screen_on sinr speed_mps t_offset_s tac test_err timing_advance transport up_bytes '
+    'up_kbps up_ms', ' '),
+  'a new column of app.samples would reach the archive: decide it, then change this list');
+select is(app.stage_ride(pg_temp.rid(6), 'archive/' || repeat('a', 32) || '.json.gz', 'staged/' || repeat('b', 32) || '.json.gz'),
+  'staged', 'a processed ride is staged');
+select is(app.stage_ride(pg_temp.rid(7), 'archive/' || repeat('c', 32) || '.json.gz', null),
+  'archived', 'a quarantined ride is archived only');
+select is((select count(*)::int from app.samples where ride_id in (pg_temp.rid(6), pg_temp.rid(7))), 0,
+  'and the samples of both are gone from the database');
 
 select * from finish();
 rollback;

@@ -2,10 +2,11 @@
 
 import json
 import random
+import time
 
 import pytest
 from export import publicfiles as P
-from export.stores import LocalStore, new_key, pack, unpack
+from export.stores import OBJECT_KEY, LocalStore, new_key, pack, unpack
 from schemas import errors
 
 
@@ -98,7 +99,19 @@ def test_private_objects_carry_no_time_and_random_names():
     a, b = pack({"x": 1}), pack({"x": 1})
     assert a == b and unpack(a) == {"x": 1}
     assert a[4:8] == b"\0\0\0\0"  # gzip mtime
-    assert new_key("staged") != new_key("staged")
+
+
+def test_private_names_do_not_come_from_the_clock(monkeypatch):
+    """Plan section 13, item 13; review finding 19, P09. With every clock standing still a
+    name made from the time would repeat; a counter would leave most positions fixed."""
+    for name in ("time", "monotonic", "perf_counter"):
+        monkeypatch.setattr(time, name, lambda: 1_800_000_000.0)
+        monkeypatch.setattr(time, f"{name}_ns", lambda: 1_800_000_000_000_000_000)
+    keys = [new_key("staged") for _ in range(500)]
+    monkeypatch.undo()
+    assert len(set(keys)) == 500 and all(OBJECT_KEY.match(k) for k in keys)
+    names = [k.removeprefix("staged/").removesuffix(".json.gz") for k in keys]
+    assert all(len({n[i] for n in names}) == 16 for i in range(32))
 
 
 def test_local_store(tmp_path):

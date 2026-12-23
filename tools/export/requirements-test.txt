@@ -1,0 +1,4 @@
+# For the tests here and in tools/ingest_ref. Never installed by the two export workflows.
+psycopg[binary]==3.3.10
+jsonschema==4.26.0
+pytest==9.2.0

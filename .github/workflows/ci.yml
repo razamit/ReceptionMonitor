@@ -103,6 +103,35 @@ jobs:
         if: always()
         run: supabase stop --no-backup
 
+  # The rules of the release that pgTAP does not see (W24 review, finding 7): the jobs are
+  # replayed in lockstep with the reference model. pytest prints test names only: its
+  # tracebacks and its short summary quote assertion values, which can hold ride IDs. The
+  # rides are generated, but the log rule of the export jobs stays the same everywhere.
+  export:
+    name: Export jobs and reference model
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - run: pip install -q -r tools/export/requirements-test.txt
+      - name: Reference model
+        working-directory: tools/ingest_ref
+        run: python -m pytest -v --tb=no -rN tests
+      - name: Start the local stack (applies every migration)
+        run: supabase start -x studio,mailpit,logflare,vector,imgproxy,edge-runtime,supavisor,postgres-meta
+      - name: Export jobs against the model
+        working-directory: tools/export
+        run: python -m pytest -v --tb=no -rN tests
+      - name: Stop the local stack
+        if: always()
+        run: supabase stop --no-backup
+
   android-privacy:
     name: Android privacy filter, generated cases
     runs-on: ubuntu-latest
