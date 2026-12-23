@@ -304,9 +304,10 @@ From the repo root, with the venv of the brief:
 
 From `docs/reviews/W04-round3-recheck-tests/`, with the venv of the brief:
 
-- `flock /tmp/rm-heavy.lock <python> q3_port_readings.py base 4 all`: about 4 minutes.
-  `fix_time_rule2`, `fix_time_all`, `no_clamp`, `junction_clamp` with `1`: one process each,
-  the four together in one lock took under 10 minutes. `count_ages 2`: 1 s.
+- `flock /tmp/rm-heavy.lock <python> q3_port_readings.py base 4`: all 781 cases, 6 min 54 s
+  on the clock with the wait for the lock in it. `fix_time_rule2`, `fix_time_all`, `no_clamp`,
+  `junction_clamp` with `1`: one process each, the four side by side in one lock; not timed.
+  `count_ages 2`: 1 s.
 - `<python> q3_path_tie.py 3000` (5 s), `<python> q3_path_tie_binade.py` (10 s).
 - `<python> q4_line_ends.py [geometry]` (5 s), `<python> q4_gap.py` (3 s),
   `<python> q4_stored_cases.py` (11 s).
