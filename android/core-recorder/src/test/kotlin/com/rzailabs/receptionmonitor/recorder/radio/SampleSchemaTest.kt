@@ -128,6 +128,7 @@ class SampleSchemaTest {
                 ),
                 service = if (rnd.nextBoolean()) null else ServiceSnapshot(
                     rnd.nextBoolean(), Rat.entries.random(rnd).takeIf { rnd.nextBoolean() }, int(-5, 500_000), now,
+                    voiceOnly = rnd.nextBoolean(),
                 ),
                 data = if (rnd.nextBoolean()) null else DataConnectionSnapshot(
                     DataState.entries.random(rnd), Rat.entries.random(rnd).takeIf { rnd.nextBoolean() }, now,
@@ -136,7 +137,9 @@ class SampleSchemaTest {
             )
             val radio = RadioReadingBuilder.build(cells?.let { CellSet(it, now) }, listeners, Transport.entries.random(rnd), now)
             // "Not read" and "no service" stay apart: false only from the platform, and no NONE in service.
-            val reported = listeners.service?.inService
+            // A loss of voice only (Android 10) is overruled by connected mobile data.
+            val mobileData = listeners.data?.let { it.state == DataState.CONNECTED && it.rat != null && it.rat != Rat.NONE } == true
+            val reported = listeners.service?.let { it.inService || (it.voiceOnly && mobileData) }
             if (radio == null) {
                 assertTrue("case $i: a reported loss of service must go out", reported != false)
                 return@repeat

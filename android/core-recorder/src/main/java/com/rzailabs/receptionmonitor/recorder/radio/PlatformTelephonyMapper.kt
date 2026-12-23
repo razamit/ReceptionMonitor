@@ -69,7 +69,8 @@ object PlatformTelephonyMapper {
 
     /**
      * In service when the voice registration is in service or the packet data
-     * registration on the mobile network is registered (a data-only phone).
+     * registration on the mobile network is registered (a data-only phone). Android 10
+     * tells apps only the voice registration, so there the answer is marked voice only.
      */
     @Suppress("DEPRECATION") // isRegistered: its replacement is not on minSdk 29.
     fun service(state: ServiceState, nowMs: Long): ServiceSnapshot {
@@ -87,6 +88,7 @@ object PlatformTelephonyMapper {
             dataRat = ps?.takeIf { psRegistered }?.let { rat(it.accessNetworkTechnology) },
             primaryBandwidthKhz = state.cellBandwidths.firstOrNull()?.takeIf { it > 0 },
             receivedAtMs = nowMs,
+            voiceOnly = Build.VERSION.SDK_INT < Build.VERSION_CODES.R,
         )
     }
 

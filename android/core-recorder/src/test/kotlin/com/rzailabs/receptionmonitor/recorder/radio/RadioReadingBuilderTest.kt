@@ -399,6 +399,45 @@ class RadioReadingBuilderTest {
         assertEquals(255, build(many)!!.neighbourCount)
     }
 
+    /**
+     * Android 10: "out of service" is the voice registration only. Connected mobile data
+     * shows that there is service; nothing else does.
+     */
+    @Test
+    fun aVoiceOnlyLossIsServiceOnlyWithConnectedMobileData() {
+        val voiceLost = ServiceSnapshot(inService = false, voiceOnly = true, receivedAtMs = now)
+        val wholeLost = voiceLost.copy(voiceOnly = false)
+        val cellSets = listOf(null, emptyList(), listOf(Cells.lte(now)), listOf(Cells.neighbour(now)))
+        for (state in DataState.entries) {
+            for (rat in listOf(null) + Rat.entries) {
+                for (cells in cellSets) {
+                    for (transport in Transport.entries) {
+                        val case = "$state $rat $cells $transport"
+                        val data = DataConnectionSnapshot(state, rat, now)
+                        val r = build(cells, ListenerState(service = voiceLost, data = data), transport)!!
+                        // No rat: unknown, or IWLAN, which is data over Wi-Fi.
+                        val served = state == DataState.CONNECTED && rat != null && rat != Rat.NONE
+                        assertEquals(case, served, r.inService)
+                        assertEquals(case, if (served) rat else Rat.NONE, r.rat)
+                        assertEquals(case, state, r.dataState)
+                        assertEquals(case, transport, r.transport)
+                        val whole = build(cells, ListenerState(service = wholeLost, data = data), transport)!!
+                        assertFalse("$case, voice and data reported", whole.inService)
+                    }
+                }
+            }
+        }
+        // No data state at all: only the voice loss is known, and it stands.
+        for (cells in cellSets) assertFalse("$cells", build(cells, ListenerState(service = voiceLost))!!.inService)
+        // In service the reading is a full one, with the values of the cell.
+        val r = build(listOf(Cells.lte(now)), ListenerState(service = voiceLost, data = connectedLte))!!
+        assertEquals(Rat.LTE, r.rat)
+        assertEquals(211, r.pci)
+        // Voice in service: the flag changes nothing.
+        val voiceUp = inService.copy(voiceOnly = true)
+        assertEquals(build(null), build(null, ListenerState(service = voiceUp, data = connectedLte)))
+    }
+
     @Test
     fun vendorListingTwoPrimariesPrefersLteOrNr() {
         val gsm = CellSnapshot(CellRat.GSM, CellRole.PRIMARY, rssi = -80, timestampMs = now)

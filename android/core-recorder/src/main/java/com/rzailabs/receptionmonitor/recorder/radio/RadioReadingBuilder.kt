@@ -16,7 +16,10 @@ import com.rzailabs.receptionmonitor.recorder.radio.RadioBounds.within
  *
  * - Service: the service state listener. Out of service comes from there only. Without a
  *   service state, a serving cell or a connected data state proves service; with neither
- *   there is no reading.
+ *   there is no reading. On Android 10 the listener's "out of service" is about voice
+ *   only ([ServiceSnapshot.voiceOnly]): a connected data connection of a mobile network
+ *   type then counts as in service. A serving cell does not, since a phone limited to
+ *   emergency calls may list one. Data over Wi-Fi (IWLAN) has no mobile network type.
  * - In service with no known network type there is no reading either. So rat is NONE
  *   exactly when the reading is out of service.
  * - Out of service the reading has no cell values and no signal values: only the
@@ -55,7 +58,8 @@ object RadioReadingBuilder {
         val anyPrimary = usable?.let { pickPrimary(it.cells) }
         val provenService = anyPrimary != null || data?.state == DataState.CONNECTED
         if (service == null && !provenService) return null
-        val inService = service?.inService ?: true
+        val mobileData = data?.state == DataState.CONNECTED && data.rat != null && data.rat != Rat.NONE
+        val inService = service == null || service.inService || (service.voiceOnly && mobileData)
 
         // Out of service nothing measured is sent; the cell set may be from before a tunnel.
         val inUse = usable?.takeIf { inService }
