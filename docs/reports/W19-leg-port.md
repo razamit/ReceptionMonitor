@@ -6,7 +6,7 @@ follow (Android W11, iOS W19), third round" in `docs/reports/W04.md`, and ships 
 2026-12-20.3. Written from the spec, with the Python model for the open points below. The
 Kotlin port was not read. No fixture, model, SPEC.md or params.json changed.
 
-Status: S1 done. S2 (generated sets, mutants): see the end.
+Status: done. S1 is the port, S2 the generated sets, the mutants and F10.
 
 ## Items
 
@@ -56,11 +56,16 @@ Geometry .3: the bundle is copied to `Resources/phone_bundle.json`, and `Propert
    bundle's first line. The model takes them at the line the train comes from. The port follows
    the text. The two points lie at one place, so only a dot product of almost 0 could tell.
 
-## A difference from the model that is left
+## Differences from the model
 
-F10 on a leg with more than 3,600 samples whose ends are under 5 km apart: the port says
-`too_short`, the model `too_long`. SPEC.md lists `too_short` first. No ride comes out either
-way, only the note in `legs` differs, and no stored case has it. It is older than this port.
+- **F10, more than 3,600 samples and ends under 5 km apart: changed in S2.** The port said
+  `too_short`, the model says `too_long`. SPEC.md gives both outcomes and lists `too_short` first,
+  without saying which wins. `Output/RideWriter.swift` now asks for `too_long` first, as the model
+  does. No ride comes out either way, only the note in `legs` differs, and no stored case has it.
+  `RideLimitTests.tooManySamplesComeBeforeTooLittleTrack` holds it: 3,601 and 3,600 samples over
+  4,999 m and over 5,100 m give `too_long`, `too_short`, `too_long`, `kept`, the same four outcomes
+  the model gave on the same recordings.
+- **The latitude in the junction sign (open point 4): left as it is.** It is decided elsewhere.
 
 ## Tests
 
@@ -69,13 +74,13 @@ way, only the note in `legs` differs, and no stored case has it. It is older tha
   23 `e-f5`, 18 `e-trackstop`, 10 `e-f7run`, 8 `e-junction`, 7 `e-mutant`, 5 `e-turntie`,
   2 `e-zone-end`, 2 `e-f6`, 1 `e-recheck`.
 - **After it**: 826 of 826 on the first run.
-- **Whole Swift package**: 108 + 37 + 19 + 69 + 35 = 268 tests pass. In the privacy target:
+- **Whole Swift package, S1**: 108 + 37 + 19 + 69 + 35 = 268 tests pass. In the privacy target:
   invariants 1 to 8 and determinism on all 826 cases, NI-1 to NI-3 on the generated cases with a
   ride, NI-4 on 669 rides with 0 failures, the app path and the upload bytes.
-- The first full run had one failure outside the privacy target:
+- The first full run in S1 had one failure outside the privacy target:
   `OnlyFilterOutputTests.fixtureSetIsLoaded` counts the generated cases (300, 118 with a ride). The
   fixture files hold 320 and 140 (item 8), so the two numbers moved.
-- `TurnTieTests` (1), for item 3: see below.
+- `TurnTieTests` (1), for item 3: see "Items".
 - New unit tests, `GeometryRuleTests` (3): what `samePlace` does with ids the bundle lacks, with an
   underground member and with bundle order (today's one group shows none of these); the heading at
   a junction (open point 2); the junction sign in both directions.
@@ -83,12 +88,63 @@ way, only the note in `legs` differs, and no stored case has it. It is older tha
 The command, through `flock /tmp/rm-heavy.lock`:
 `docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v "$PWD":/src -w /src swift:6.4 swift test --package-path ios/ReceptionCore --jobs 4`
 
+## S2: generated sets
+
+The eight sets in `/tmp/rm-seeds/<base>/`, mounted read only, made with the model and `filter`
+params of this branch (compared by diff in S1). Each run checks the expected result, invariants 1
+to 8, determinism, NI-1 to NI-3 on the changed recordings and NI-4 on every ride. Run after the
+F10 change, with `PRIVACY_PROPERTY_DIR` and `--filter PropertyTests/generatedPropertyCases`.
+
+| Base | Cases | Changed recordings (NI-1 to 3) | Rides (all with NI-4) | Failures |
+|---|---|---|---|---|
+| 102300000 | 500 | 225 | 249 | 0 |
+| 113900000 | 500 | 198 | 219 | 0 |
+| 127400000 | 500 | 216 | 248 | 0 |
+| 135800000 | 500 | 213 | 242 | 0 |
+| 146200000 | 500 | 216 | 244 | 0 |
+| 158700000 | 500 | 216 | 245 | 0 |
+| 164900000 | 500 | 219 | 246 | 0 |
+| 179500000 | 500 | 207 | 232 | 0 |
+| **Sum** | 4000 | 1710 | 1925 | 0 |
+
+## S2: mutants
+
+`docs/reports/W19-tests/mutants.py` puts one port mistake at a time into a copy and runs the 826
+stored cases and the small unit tests. 20 mutants: 18 fail at least one stored case. The other two
+pass all 826 and fail a unit test. None survives.
+
+| Mutant | Stored cases that fail | Unit test that fails |
+|---|---|---|
+| i2-sum-not-reset-in-station | 2, such as `e-f5-track_stop_sum_starts_again_at_a_station-over` | none |
+| i2-train-steps-add-to-sum | 1, such as `e-mutant-fix-without-speed-before-a-long-stop` | none |
+| i2-no-ceiling-40m | 1, such as `e-f5-track_stop_40m-over` | none |
+| i2-off-fixes-not-seen | 2, such as `e-f5-track_stop_band_fix-over` | none |
+| i3-no-tick-before | 5, such as `e-f5-reversal_turn_without_fix-over` | none |
+| i3-no-floor-at-g-last | 8, such as `e-f5-track_stop_other_direction-over` | `theEarliestOfTheFarthestFixesWins` |
+| i3-latest-wins | none | `theEarliestOfTheFarthestFixesWins` |
+| i4-old-rule-all-in-one-station | 39, such as `e-f5-station_stay_180s_last_fix_3s_old-over` | none |
+| i4-180s-splits | 5, such as `e-f5-station_stay_180s_last_fix_3s_old-at` | none |
+| i4-last-station-wins | 1, such as `e-mutant-two-long-stays-split-in-the-first` | none |
+| i5-no-turn-off | 14, such as `e-f5-turn_off_100m_from_the_new_line-over` | none |
+| i5-step-without-0m-lines | 1, such as `e-trackstop-recheck2-seed-14488000` | none |
+| i5-sign-always-plus | 28, such as `e-junction-change-hamifratz` | `junctionSignFollowsTheTwoLines`, `theEarliestOfTheFarthestFixesWins` |
+| i5-heading-from-g | 1, such as `e-mutant-turn-off-before-the-airport` | none |
+| i6-no-merge | 8, such as `e-junction-change-hamifratz` | none |
+| i6-last-id | 11, such as `e-junction-change-hamifratz` | `samePlaceMergesAGroup` |
+| i11-position-clamped | 1, such as `e-line-end-tick-before-the-junction` | none |
+| f10-short-first | none | `tooManySamplesComeBeforeTooLittleTrack` |
+| i12-lesser-of-two | 80, such as `e-f6-f7_end_within_300m-under` | none |
+| i12-no-zero | 2, such as `e-f7run-shorter-than-braking-arrive` | none |
+
+`i2-sum-not-reset-in-station` leaves out the reset of the track stop sum, `i4-180s-splits` lets a
+stay of exactly 180 s split, `i12-no-zero` drops the 0 of a run shorter than the braking distance;
+the script holds the exact text of each.
+
+## Whole Swift package, at the end
+
+Not run yet: it runs on this branch after the merge of main (836 stored cases).
+
 ## Left
 
-S2, not started except for the one mutant above:
-
-- the eight generated sets in `/tmp/rm-seeds/<base>/`, one run each with
-  `-e PRIVACY_PROPERTY_DIR=/props -v /tmp/rm-seeds/<base>:/props:ro` and
-  `--filter PropertyTests/generatedPropertyCases`. They were made with the model and `filter` params
-  of this branch (compared by diff);
-- mutants for items 2 to 6, 11 and 12: 18 more are written in `/tmp/rm-ios-port/mutants.py`, not run.
+Nothing in this package. SPEC.md F10 does not say which outcome wins when both apply; one sentence
+there and a stored case would hold it for both platforms.

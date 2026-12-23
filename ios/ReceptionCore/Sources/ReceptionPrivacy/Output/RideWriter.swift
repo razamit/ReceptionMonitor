@@ -13,10 +13,11 @@ struct RideWriter: Sendable {
 
     func write(_ kept: ArraySlice<PlacedTick>, from: Int, to: Int, ticks: [Tick], wallMsAtT0: Double) throws -> Written {
         guard let first = kept.first, let last = kept.last else { throw FilterError.computation }
+        // F10. A leg over the upload limit is `too_long` whatever its length, as in the model.
+        if kept.count > params.f10MaxTicks { return .dropped(.tooLong) }
         if kept.count < params.f10MinTicks { return .dropped(.tooShort) }
         guard let span = geometry.graph.step(from: first.pos, to: last.pos) else { throw FilterError.computation }
         if span.length < params.f10MinLengthM { return .dropped(.tooShort) }
-        if kept.count > params.f10MaxTicks { return .dropped(.tooLong) }
 
         let t0 = ticks[first.tick].tMs
         let samples = kept.map { p -> FilteredSample in
