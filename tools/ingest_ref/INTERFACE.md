@@ -307,7 +307,8 @@ round"):
 
 - C3 leaves out every station whose zone holds a sample of the ride more than
   `c1_max_track_distance_m` inside: F6 keeps no tick in the start or end station. A ride
-  that starts on a platform, or before the zone and then through it, fails C3.
+  that starts on a platform, or before the zone and then through it, fails C3. Since ticket
+  0025 this holds on every kept line, and the 300 m have 6 m of slack, at chunk 0 too (item 15).
 - Chunk 0 backs its declared count: the header's `sample_count` may be at most
   `max_chunks` times the samples of chunk 0, or `max_samples_per_chunk`, whichever is
   larger; else 422 `limits`. A phone that fills chunk 0 first or splits evenly always
@@ -339,10 +340,13 @@ round"):
     unknown` is service: no `no_data` event, its seconds go to `data_unknown_s` and not to
     `no_data_s`, and `connected_share` leaves them out of its total. A `no_data` run looks
     past it; a dropout ends at it. Out of service, `data_state` changes nothing.
-15. `C7` (tickets 0025 and 0032, `docs/plans/2026-12-23-server-recheck.md`): the longest slow
-    stretch, SPEC.md section 5, a hard check of `finish_ride` after C3. So far it is only a
-    name in the contract: neither the model nor the SQL answers it. The model does from stage
-    S3 of that plan on, the SQL from S6 on.
+15. The re-check at finish (tickets 0025 and 0032, `docs/plans/2026-12-23-server-recheck.md`, section 1).
+    After C2, `checks.recheck` asks rule A0, then the station pair with rules A, E and H, then B, C,
+    D and F: each failure is `C3`. Rule G, the longest slow stretch, is `C7`. The rules are in
+    `recheck_track.py`, `recheck_legs.py` and `recheck_ends.py`. The stations of a pair are those
+    of the filter: the ids of `f6_same_place` are one station, under the first id. **The SQL does
+    not do this before stage S6 of that plan**, so until then `run_model_cases.py` reports
+    differences, for example on the mutation `long_stop` (`C3` here, quarantined with `C4` there).
 
 `ingest_ref/summaries.py` is the reference for what `process_ride` and staging compute
 from the samples of a ride: `events`, `class_rows`, `all_rows`, `ride_values`,

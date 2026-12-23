@@ -19,7 +19,7 @@ from privacy_ref.ends import near_stations as stations_before  # noqa: E402
 from privacy_ref.geo import pieces_tunnel_length, point_distance  # noqa: E402
 from privacy_ref.legs import zone_distance  # noqa: E402
 
-from .recheck_track import RideTrack, Row, stretches  # noqa: E402
+from .recheck_track import RideTrack, Row, Step, stretches  # noqa: E402
 
 HOLD_MPS = 60.0  # A5: the fastest mean speed field of a run that `hold` covers
 
@@ -108,8 +108,10 @@ def _path_failures(ride, ends, run, station, start, target):
     away = [[ride.length(p, target) for p in ride.kept[i]] for i in run.samples]
     if any(min(outer) > max(inner) + slack for inner, outer in zip(away, away[1:])):
         found.append("A4")
-    row = Row(ride.limits, hold_s(length - slack))
-    if not all([row.add(ride.step(min(i, j), max(i, j))) for i, j in zip(run.samples, run.samples[1:])]):
+    # a step counts by how much nearer the station it comes, so the whole run is one stretch
+    row, times = Row(ride.limits, hold_s(length - slack)), [ride.t[i] for i in run.samples]
+    if not all([row.add(Step(abs(t2 - t1), max(inner) - min(outer), "path", 1))
+                for t1, t2, inner, outer in zip(times, times[1:], away, away[1:])]):
         found.append("A5")
     return found
 

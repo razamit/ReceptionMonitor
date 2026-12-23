@@ -97,7 +97,11 @@ is chosen among the stations that pass, not nearest first.
 4. The distance to U never grows from F outward by more than `2e` from one sample to the next.
 5. The steps of the run, from F outward, are not slow for certain as a row, with `hold` more seconds: the limit is
    `8 * (sum(D) - 1 - hold)`. With d the path length of rule 2 less `2e`,
-   `hold = (sqrt(d / 60) - sqrt(60))^2` for d < 3,600, else 0.
+   `hold = (sqrt(d / 60) - sqrt(60))^2` for d < 3,600, else 0. *(S3)* The metres of a step are how much nearer U it comes,
+   the greatest over the kept lines, below 0 when it goes back, and the whole run is one stretch.
+- *(S3) Why progress and not length.* By length, each turn is a new stretch with 2e of slack. A run that went 5 m to and
+  fro every second for 550 s passed A to G. The profile only goes forward, so for an output both are the same. Rule 4 now
+  refuses alone only where `hold` is above 0; on a longer run rule 5 refuses the same step.
 - *Why no output fails 1 to 4.* A run is kept only when F7 set U or an extension tick lies in U, and both need the 300
   m rule. Conditions 2 and 3 are F7 step 2. Positions along the profile never go back. F7 takes the shortest path that
   leaves F in its heading; the server takes the shortest path. They are the same path on the real network: 313
@@ -113,15 +117,24 @@ is chosen among the stations that pass, not nearest first.
   or rule E. It stays for a later geometry and is tested on its function.
 
 ### B. F7 chain
-F's row is F and the gps samples inward of it, as long as each step is at most `f4_max_fix_gap_s` [15].
-1. F's row has at least `f4_min_fixes` [3] samples, or its innermost one is at most 15 s from the ride's sample at the
-   other end.
-2. F has `speed_mps >= 8`, or no speed and a step from the gps sample inward of it that is not slow for certain. When F
-   is the only gps sample and has no speed, this part is silent.
-- *Why no output fails.* G is in a moving group of at least 3 fixes with gaps of at most 15 s, and F7 step 1 asks the
-  same gap of every chain fix up to F. When fewer than 3 of them are in the ride, F6 cut the next one, so it lies at or
+*(S3: rewritten.)* From F inward, one gps sample after the other, until a visible moving group is reached: three
+(`f4_min_fixes`) samples in a row with `speed_mps >= 8` and a summed `L` of at least 60 m less `2e` for each stretch. On
+the way each sample
+1. has a speed of 8 or more, or no speed; a slower one fails;
+2. is at most `f4_max_fix_gap_s` [15] s from the next gps sample inward;
+3. and no row of the steps whose outer sample has no speed is slow for certain. A sample with a speed ends the row.
+
+When the gps samples end before a group is reached, the innermost one must be at most 15 s from the ride's sample at the
+other end.
+- *Why no output fails.* These are the chain fixes of F7 step 1 down to G, and G lies in a moving group of at least 3
+  fixes with gaps of at most 15 s. When G or a part of its group is not in the ride, F6 cut the next fix, so it lies at or
   before the last tick in the start station, and the first kept tick comes after it.
-- *What it stops*: a taxi beside the line without a fix, then one or two fixes before Tunnel 3 and a run to Navon.
+- *What it stops*: a taxi beside the line without a fix, then a few fixes before Tunnel 3 and a run to Navon.
+- *What was wrong before S3.* The rule asked for 3 samples in F's row, of any kind, and of a missing speed only that F's
+  own step is not slow for certain. Four rides passed the whole finish: 130 s on the platform of the airport without
+  speeds and then on to Navon, the same with a sample every second (one step of 1 s is never slow for certain), a stop of
+  300 s in front of Tunnel 3 followed by a single fast fix, and three fixes without speeds after 1,000 s without one. The
+  filter makes no run in any of them.
 
 ### C. Train steps and track stops
 Since the third round a leg may hold a **track stop** (up to 480 s slow on open track). Inside a moving group the filter
@@ -187,7 +200,9 @@ sample keeps more than one line, the step is slow, and the sample outside the zo
   here, option 5 is a config value or a small change in one function. The choice stays with the owner.
 
 ### H. C3 as it stands
-- The 300 m limit gets `2e`, since exactly 300 m is allowed on the phone.
+- The 300 m limit gets `2e`, since exactly 300 m is allowed on the phone. *(S3)* So does the C3 of chunk 0, and both take
+  the nearest of the kept lines. A station is ruled out by a sample 10 m (`c1_max_track_distance_m`) inside its zone, as
+  today, on every kept line.
 - `app.in_station_zone` (no sample inside the end stations) stays, on merged stations. `from_station` and
   `to_station` then hold the merged id, as on the phone; S5 checks that `app.ride_route` (W24) still finds the route.
 - The F7 span check (1,200 + 1 s) stays.
@@ -343,10 +358,11 @@ they fail when it is switched off:
 | A0 | * a run next to an interpolated sample | C3 |
 | A1 | * F7 run to Hadera West (review F1) | C3 |
 | A2 | * F 21 km before Navon; F with 3.5 km of open track before the airport | C3 |
-| A4 | * a run that turns back 100 m | C3 |
-| A5 | * a walk of 490 s marked as a run; * a run that jumps ahead and then stands 400 s | C3 |
+| A4 | a run that turns back 100 m (A5 too); * a run of 1 km that turns back 60 m *(S3)* | C3 |
+| A5 | * a walk of 490 s marked as a run; * a run that jumps ahead and then stands 400 s; * a run that goes 5 m to and fro every second *(S3)* | C3 |
 | B | * 600 s before F at a mean of 25 m/s (review F2) | C3 |
-| B | * one gps sample, and * two, after 1,000 s without a fix (plan check 1) | C3 |
+| B | * one gps sample, * two, and * three without speeds *(S3)*, after 1,000 s without a fix (plan check 1) | C3 |
+| B | *(S3)* * 130 s on the platform of the airport without speeds, then to Navon; * the same with a sample every second; * a stop of 300 s and one fast fix before the run | C3 |
 | C | * 600 s at 1 m/s between two stations, then the train (review F4); * 490 s slow; * two of 300 s | C3 |
 | C | * a bike at 5 m/s into a zone; a taxi, 600 s without a fix | C3 |
 | C | * an e-bike at 6.9 m/s without speeds; * 200 s of it with 50 m/s after it (plan check 6) | C3 |

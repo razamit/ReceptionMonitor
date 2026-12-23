@@ -47,11 +47,14 @@ TAMPERED = {
     "A1 a run to Hadera West": (["A1"], "coast", [go(71300, 80600), run(80600, 81100)]),
     "A2 F 21 km before Navon": (["A2"], "a1", [go(START, 32900), run(32900)]),
     "A2 3.5 km of open track before the airport": (["A2"], "a1", [run(10500, 7250), go(7100, 500)]),
-    "A4 a run that turns back 100 m": (["A4"], "a1", [go(START, 36400), run(36400, 45000), run(44750)]),
+    "A4 a run that turns back 100 m": (["A4", "A5"], "a1", [go(START, 36400), run(36400, 45000), run(44750)]),
+    "A4 a run of 1 km that turns back 60 m": (["A4"], "a1", [go(START, 53033), run(53033, 53333), run(53120)]),
     "A5 a walk of 490 s marked as a run": (["A5"], "a1", [go(START, 52700), run(52700, mps=1.4)]),
     "A5 the same with a sample every second": (["A5"], "a1", [go(START, 52700), run(52700, mps=1.4, dt=1)]),
     "A5 a run that jumps ahead and stands 400 s": (["A5"], "a1", [
         go(START, 36400), run(36400, 53000, 50), stand(53000, 400, source=EXTRA), run(53000)]),
+    "A5 a run that goes 5 m to and fro every second for 550 s": (["A5"], "a1", [
+        go(START, F), [(36600 + k % 2 * 5, None, EXTRA, 1) for k in range(550)], run(36620)]),
     "B 600 s at 25 m/s without a fix before F": (["B"], "a1", [
         go(START, 21400), go(21400, F, 25, source=INTER), [(F, 20, GPS, 5)], run(36600)]),
     **{f"B {name} after 1,000 s without a fix": (["B"], "a1", [
@@ -208,9 +211,10 @@ def test_a3_the_path_meets_no_other_zone(lim):
 
 
 def test_a4_a_run_does_not_go_back(lim, ends):
-    def ride(back):
-        return with_run(lim, 30000, *to(30000, 36000), (1, -back), *to(36000 - back, 39500))
-    assert refusals(ride(6), ends) == [] and refusals(ride(6.1), ends) == ["A4"]
+    def ride(f, back):
+        return with_run(lim, f, (5, 150), (1, -back), *to(f + 150 - back, 39500))
+    assert refusals(ride(39000, 6), ends) == [] and refusals(ride(39000, 6.1), ends) == ["A4"]
+    assert refusals(ride(30000, 6), ends) == [] and refusals(ride(30000, 6.1), ends) == ["A4", "A5"]  # no hold there
 
 
 def test_a5_a_run_keeps_8_mps_but_for_the_hold(lim, ends):
