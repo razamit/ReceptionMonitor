@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"g0150","geometry":"2026-12-20.2","kind":"generated","parts":["journey:underground","pre:home_walk","descend_underground","post:idle_off","climb_underground","fault:stale","fault:poor_accuracy","fault:tick_gaps"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F2-band","F3+","F4+","F4-","F4-slow","F5+","F6+","F7+","F7-moving","F8-interp","F9+"],"seed":150000},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1777154094919,"ticks":[
+"case":{"case_id":"g0150","geometry":"2026-12-20.3","kind":"generated","parts":["journey:underground","pre:home_walk","descend_underground","post:idle_off","climb_underground","fault:stale","fault:poor_accuracy","fault:tick_gaps"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F2-band","F3+","F4+","F4-","F4-slow","F5+","F6+","F7+","F7-moving","F8-interp","F9+"],"seed":150000},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1777154094919,"ticks":[
 [674,32.018088580689415,34.88319947558675,5.3,262,0.0,false],
 [5468,32.01802867810899,34.88315638688482,16.0,4799,0.25,false],
 [10208,32.01802793448041,34.88315585198315,4.6,9710,0.67,false],
@@ -1012,10 +1012,10 @@
 [599,1104,31.8029,35.18348,"gps","a1",51380.73,15.8,36.49],
 [600,1109,31.80153,35.18452,"gps","a1",51561.86,17.1,36.18],
 [601,1114,31.80016,35.18557,"gps","a1",51742.98,13.4,36.09],
-[602,1119,31.79949,35.18608,"extrapolated","a1",51831.84,null,null],
-[603,1124,31.79773,35.18741,"extrapolated","a1",52063.9,null,null],
-[604,1130,31.79629,35.18893,"extrapolated","a1",52279.7,null,null],
-[605,1134,31.79518,35.19046,"extrapolated","a1",52469.48,null,null],
+[602,1119,31.79887,35.18655,"extrapolated","a1",51913.88,null,null],
+[603,1124,31.79744,35.18767,"extrapolated","a1",52105.25,null,null],
+[604,1130,31.7962,35.18904,"extrapolated","a1",52294.39,null,null],
+[605,1134,31.79517,35.19047,"extrapolated","a1",52471.44,null,null],
 [606,1139,31.79429,35.19205,"extrapolated","a1",52650.19,null,null],
 [607,1144,31.79355,35.19356,"extrapolated","a1",52814.94,null,null],
 [608,1149,31.79269,35.19495,"extrapolated","a1",52977.91,null,null],

@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"g0057","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:car_in_corridor","crawl_into_station","post:walk_home","climb_underground","fault:stale","fault:outliers"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F2-tunnel","F3+","F4+","F4-","F4-slow","F5+","F6+","F7+","F7-moving","F8-interp","F9+"],"seed":57000},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1787721080680,"ticks":[
+"case":{"case_id":"g0057","geometry":"2026-12-20.3","kind":"generated","parts":["journey:line","pre:car_in_corridor","crawl_into_station","post:walk_home","climb_underground","fault:stale","fault:outliers"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F2-tunnel","F3+","F4+","F4-","F4-slow","F5+","F6+","F7+","F7-moving","F8-interp","F9+"],"seed":57000},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1787721080680,"ticks":[
 [325,32.054168020002834,34.785448999777614,9.9,287,1.38,false],
 [5657,32.05416774960525,34.785372850765626,17.6,5302,1.51,false],
 [10322,32.05416747920767,34.78529670175364,14.9,9395,2.34,false],
@@ -977,9 +977,9 @@
 [331,1555,31.80198,35.18418,"gps","a1",51502.44,7.8,35.93],
 [332,1560,31.80061,35.18522,"gps","a1",51683.8,9.8,35.65],
 [333,1565,31.79924,35.18627,"gps","a1",51865.15,14.9,36.74],
-[334,1569,31.79837,35.18693,"extrapolated","a1",51979.83,null,null],
-[335,1575,31.7968,35.18835,"extrapolated","a1",52200.75,null,null],
-[336,1580,31.79557,35.18986,"extrapolated","a1",52398.76,null,null],
+[334,1569,31.79793,35.18727,"extrapolated","a1",52038.71,null,null],
+[335,1575,31.79662,35.18853,"extrapolated","a1",52226.5,null,null],
+[336,1580,31.79553,35.18992,"extrapolated","a1",52405.51,null,null],
 [337,1585,31.79458,35.1915,"extrapolated","a1",52589.37,null,null],
 [338,1590,31.79377,35.19311,"extrapolated","a1",52766.08,null,null],
 [339,1594,31.79304,35.19445,"extrapolated","a1",52916.75,null,null],

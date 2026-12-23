@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"g0296","geometry":"2026-12-20.2","kind":"generated","parts":["journey:underground","pre:none_prefix","return_trip","post:walk_home"],"rules_hit":["F1+","F1-","F10-","F11+","F2+","F2-","F2-band","F3+","F4+","F4-slow","F5+","F5-","F5-reversal","F6+","F7-moving","F7-reach","F8-interp","F9-"],"seed":296000},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1797754618163,"ticks":[
+"case":{"case_id":"g0296","geometry":"2026-12-20.3","kind":"generated","parts":["journey:underground","pre:none_prefix","return_trip","post:walk_home"],"rules_hit":["F1+","F1-","F10-","F11+","F2+","F2-","F2-band","F3+","F4+","F4-slow","F5+","F5-reversal","F6+","F7-moving","F8-interp","F9-"],"seed":296000},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1797754618163,"ticks":[
 [297],
 [5369],
 [10148],
@@ -515,6 +515,6 @@
 [2555430,32.05422145252191,34.80049659559077,7.3,2554557,0.0,false],
 [2560555,32.054220436155894,34.80021036793088,16.0,2560322,0.22,false]
 ]},
-"expected":{"legs":[{"first_tick":49,"last_tick":115,"outcome":"too_short"},{"first_tick":272,"last_tick":333,"outcome":"too_short"},{"first_tick":334,"last_tick":335,"outcome":"no_progress"},{"first_tick":336,"last_tick":338,"outcome":"no_progress"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":49,"last_tick":115,"outcome":"too_short"},{"first_tick":272,"last_tick":338,"outcome":"too_short"}],"status":"ok","rides":[
 
 ]}}

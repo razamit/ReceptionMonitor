@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"e-real-tel-aviv-ayalon-tunnel-walk-above","geometry":"2026-12-20.2","kind":"edge","rule":"F2","side":"real"},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1797919200000,"ticks":[
+"case":{"case_id":"e-real-tel-aviv-ayalon-tunnel-walk-above","geometry":"2026-12-20.3","kind":"edge","rule":"F2","side":"real"},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1797919200000,"ticks":[
 [0,31.87724026817368,34.72442673383816,8.0,0,1.4,false],
 [5000,31.877294384600127,34.72446482143841,8.0,5000,1.4,false],
 [10000,31.877348501026578,34.724502909038655,8.0,10000,1.4,false],

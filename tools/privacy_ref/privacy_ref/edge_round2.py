@@ -3,8 +3,9 @@ SPEC.md "Changes in the second W04 fix round").
 
 - The five mutants the re-check found alive: F7's tail check on the last chain fix
   only, the arrival heading from the group that starts at G, the departure heading from
-  the group that ends at G, the zone rule on F only (not the path), and the derived
-  speed over 5 s instead of the real gap.
+  the group that ends at G (no leg can start there any more, see _turn_departure), the
+  zone rule on F only (not the path), and the derived speed over 5 s instead of the
+  real gap.
 - The round's own rules: the train step at 8 m/s and the station step of 15 s (F5 step
   3), two stations at the clipped meeting point, F6 touches by a real fix only, the F7
   chain gap of 15 s and an off fix in it, the near station rule at 3,000 m open and at
@@ -80,15 +81,17 @@ _register("F7", "over", "synthetic.eq10", "arrival_heading_at_turn", _turn_arriv
 
 def _turn_departure(tk):
     """1,494 m towards W (too little progress for a leg), a tick without a fix, the same
-    position again, then back to A. The split falls on the first of the two equal fixes,
-    so the second leg's G ends the forward group and starts the reversed one; its
-    departure heading comes from the reversed group, so F7 fits W."""
+    position again, then back to A. Both groups hold the second of the two equal fixes. F5
+    rule 1 splits there, not at the first, so the second leg starts at the next fix. That
+    leg has a usable fix before it and no F7 at its start. Until the re-check of the third
+    round the split fell on the first one and F7 fitted W into the one tick without a fix;
+    the ride and its samples were the same."""
     _to(tk, 18500, 19994, 150, 30.0)
     tk.none(1)
     tk.on("s", 19994, 8.0, speed=30.0)
     go(tk, [19994 - 150 * k for k in range(1, 129)], 30.0)
     tk.dwell("s", 1000, 12, lateral=10)
-    return None, lambda r: _f7(r, 1, "f7_start") == {"station": "W", "mode": "fit"}
+    return None, lambda r: rides(r) == [("W", "A")] and r["legs"][1]["first_tick"] == 13 and _f7(r, 1, "f7_start") is None
 
 
 _register("F7", "over", "synthetic.eq10", "departure_heading_at_turn", _turn_departure)
@@ -126,10 +129,11 @@ _register("F7", "under", "synthetic.eq1", "derived_speed_real_gap", lambda tk: _
 def _train_step(tk, step_m):
     """A slow fix (1 m/s reported) between two groups, step_m after the last moving
     fix and step_m before the next: at 40 m in 5 s both steps are 8 m/s, train steps,
-    so one stretch; at 20 m the stretch is cut there."""
+    so one stretch; at 20 m the stretch is cut there. The slow fix is 60 m from the
+    track, too far for a track stop (third fix round)."""
     _from_a(tk)
     _to(tk, 1000, 20000, 100, 20.0)
-    tk.on("s", 20000 + step_m, 8.0, speed=1.0)
+    tk.on("s", 20000 + step_m, 60.0, speed=1.0)
     _to(tk, 20000 + 2 * step_m, 40000, 100, 20.0)
     tk.dwell("s", 40000, 12, lateral=5)
     return None, lambda r: rides(r) == ([("A", "C")] if step_m >= 40 else [("A", "F"), ("B", "C")])
@@ -315,18 +319,23 @@ _register("F7", "over", "synthetic.eq6", "near_station_chain_fix", _near_chain)
 
 
 def _outer(tk, departure):
-    """One stuck fix (10 m back, speed 30 reported) splits a run of fixes at 30 m/s into
+    """One stuck fix (10 m back, speed 30 reported, 60 m from the track so that it is no
+    track stop) splits a run of fixes at 30 m/s into
     two train stretches between B and C, with no group break by time or speed. F7 is
     tried only on the outer end of the split range: the arrival on the second stretch,
     the departure on the first. The chain of the inner stretch would run through the
     other one (it must stay clear of the km 25 tunnel, where the chain has a gap)."""
     if departure:
         tk.none(200)
-        go(tk, [47250 - 150 * k for k in range(95)] + [33160] + [33010 - 150 * k for k in range(214)], 30.0)
+        go(tk, [47250 - 150 * k for k in range(95)], 30.0)
+        tk.on("s", 33160, 60.0, speed=30.0)
+        go(tk, [33010 - 150 * k for k in range(214)], 30.0)
         tk.dwell("s", 1000, 12, lateral=10)
         return None, lambda r: rides(r) == [("U", "C"), ("B", "A")]
     _from_a(tk)
-    go(tk, ms_range(1000, 32950, 150) + [32940] + ms_range(33090, 47040, 150), 30.0)
+    go(tk, ms_range(1000, 32950, 150), 30.0)
+    tk.on("s", 32940, 60.0, speed=30.0)
+    go(tk, ms_range(33090, 47040, 150), 30.0)
     tk.none(200)
     return None, lambda r: rides(r) == [("A", "B"), ("C", "U")]
 

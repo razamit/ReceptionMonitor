@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"g0022","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:none_prefix","return_trip","post:idle_off","fault:mock","fault:tick_gaps"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F3+","F4+","F4-slow","F5+","F5-reversal","F6+","F7-moving","F9+"],"seed":22000},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1788643794072,"ticks":[
+"case":{"case_id":"g0022","geometry":"2026-12-20.3","kind":"generated","parts":["journey:line","pre:none_prefix","return_trip","post:idle_off","fault:mock","fault:tick_gaps"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F3+","F4+","F4-slow","F5+","F5-reversal","F6+","F7-moving","F9+"],"seed":22000},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1788643794072,"ticks":[
 [420],
 [5385],
 [10338],
@@ -690,7 +690,7 @@
 [3495120,32.66912858005016,35.119667100201674,11.1,3494415,0.28,false]
 ]},
 "expected":{"legs":[{"first_tick":93,"last_tick":205,"outcome":"kept"},{"first_tick":384,"last_tick":496,"outcome":"kept"}],"status":"ok","rides":[
-{"duration_s":504,"from_station":"yokneam","lateral_p50_m":11.4,"lateral_p90_m":22.3,"sample_count":102,"started_hour":"2026-09-06T00:00:00+03:00","to_station":"hamifratz-central-emek","samples":[
+{"duration_s":504,"from_station":"yokneam","lateral_p50_m":11.4,"lateral_p90_m":22.3,"sample_count":102,"started_hour":"2026-09-06T00:00:00+03:00","to_station":"hamifratz-central","samples":[
 [98,0,32.68254,35.12081,"gps","emek",15607.0,15.3,23.99],
 [99,4,32.68301,35.11956,"gps","emek",15478.0,5.6,27.44],
 [100,9,32.68354,35.11816,"gps","emek",15334.37,9.2,29.66],
@@ -794,7 +794,7 @@
 [198,499,32.78823,35.0369,"gps","emek",835.53,8.6,26.57],
 [199,504,32.78926,35.03647,"gps","emek",714.37,13.2,23.0]
 ]},
-{"duration_s":505,"from_station":"hamifratz-central-emek","lateral_p50_m":14.2,"lateral_p90_m":22.9,"sample_count":102,"started_hour":"2026-09-06T01:00:00+03:00","to_station":"yokneam","samples":[
+{"duration_s":505,"from_station":"hamifratz-central","lateral_p50_m":14.2,"lateral_p90_m":22.9,"sample_count":102,"started_hour":"2026-09-06T01:00:00+03:00","to_station":"yokneam","samples":[
 [389,0,32.78958,35.03628,"gps","emek",674.0,17.7,23.29],
 [390,5,32.78853,35.03677,"gps","emek",800.0,17.3,26.73],
 [391,10,32.78731,35.03718,"gps","emek",941.0,9.9,29.79],

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import random
 
+from .long_run import long_run_ways, long_run as build_long_run
 from .motion import Path, line_paths, near_parallel_spots, route_paths
 from .near_underground import near_underground, near_underground_paths
 from .timeline import Timeline
@@ -24,6 +25,7 @@ class World:
         self.underground = [st for st in bundle.stations if st.underground]
         self.parallel = near_parallel_spots(bundle)
         self.near_ug = near_underground_paths(self)
+        self.long_runs = long_run_ways(self)
 
 
 def _journey(w, rng, parts):
@@ -66,15 +68,19 @@ def _journey(w, rng, parts):
     return path, stops[i][0], stops[j][0]
 
 
-def build_trace(w, seed, long=False, truth=None, special=False):
+def build_trace(w, seed, long=False, truth=None, special=False, signal=False, long_run=False):
     """One seeded recording and its parts. truth, when given, is a dict that receives
     the ground truth: a label per tick and the stations of the drawn journey.
-    special draws the "left the train near an underground station" scenario."""
+    special draws the "left the train near an underground station" scenario; signal
+    adds a stop on open track to the train (decision 24); long_run draws a journey to or from
+    Navon with a long F7 run (ticket 0036)."""
     rng = random.Random(seed)
     parts = []
     tl = Timeline(w.bundle, rng)
     if special and w.near_ug:
         return _finish(w, tl, rng, parts, *near_underground(w, tl, rng, parts), truth=truth)
+    if long_run and w.long_runs:
+        return _finish(w, tl, rng, parts, *build_long_run(w, tl, rng, parts), truth=truth)
     path, s_a, s_b = _journey(w, rng, parts)
     ride = path.sub(s_a, s_b)
     ug = {st.id for st in w.underground}
@@ -133,6 +139,12 @@ def build_trace(w, seed, long=False, truth=None, special=False):
                 "transfer_out": rng.randint(300, 900)}[mid]
         stop_at[k] = (stop_at[k][0], wait)
         parts.append(f"mid:{mid}")
+    if signal and mid != "transfer_out":
+        where = _open_track(w.bundle, ride, rng)
+        if where is not None:
+            lo, hi = rng.choice([(15, 90), (90, 400), (500, 700)])
+            stop_at.append((where, rng.randint(lo, hi)))
+            parts.append("signal_stop")
     crawl = rng.uniform(800, 2000) if rng.random() < 0.15 else 0.0
     if crawl:
         parts.append("crawl_into_station")
@@ -199,15 +211,21 @@ def build_trace(w, seed, long=False, truth=None, special=False):
     if long:
         parts.append("long_recording_3600_ticks")
         tl.dwell(end_line, end_m, side * rng.uniform(400, 3000), max(0, 18200 - len(tl.sec)), wobble=10)
-    faults = {}
-    for name, p, hi in (("stale", 0.2, 4), ("duplicate", 0.2, 4), ("out_of_order", 0.15, 3),
-                        ("mock", 0.1, 6), ("poor_accuracy", 0.2, 12), ("outliers", 0.35, 3),
-                        ("tick_gaps", 0.3, 5)):
-        if rng.random() < p:
-            faults[name] = rng.randint(1, hi)
-            parts.append(f"fault:{name}")
-    speed_faults(rng, parts, faults)
-    return _finish(w, tl, rng, parts, faults, zone_stations(w.bundle, ride), truth=truth)
+    return _finish(w, tl, rng, parts, draw_faults(rng, parts), zone_stations(w.bundle, ride), truth=truth)
+
+
+def _open_track(bundle, path, rng, clear_m=600.0):
+    """A random place on the path at least clear_m from every station zone and tunnel
+    (a train braking at 0.5 m/s2 drops below 8 m/s within 64 m of its stop)."""
+    spots = []
+    for k in range(int(path.length // 100)):
+        line, m = path.pos(100.0 * k)
+        clear = not path.tunnel_at(100.0 * k, clear_m) and not any(
+            on["line"] == line and on["zone_m"][0] - clear_m <= m <= on["zone_m"][1] + clear_m
+            for st in bundle.stations for on in st.on)
+        if clear and 1000 < 100.0 * k < path.length - 1000:
+            spots.append(100.0 * k)
+    return rng.choice(spots) if spots else None
 
 
 def zone_stations(bundle, path):
@@ -219,6 +237,18 @@ def zone_stations(bundle, path):
             if any(on["line"] == line and on["zone_m"][0] <= hi and on["zone_m"][1] >= lo for on in st.on):
                 out.add(st.id)
     return out
+
+
+def draw_faults(rng, parts):
+    faults = {}
+    for name, p, hi in (("stale", 0.2, 4), ("duplicate", 0.2, 4), ("out_of_order", 0.15, 3),
+                        ("mock", 0.1, 6), ("poor_accuracy", 0.2, 12), ("outliers", 0.35, 3),
+                        ("tick_gaps", 0.3, 5)):
+        if rng.random() < p:
+            faults[name] = rng.randint(1, hi)
+            parts.append(f"fault:{name}")
+    speed_faults(rng, parts, faults)
+    return faults
 
 
 def speed_faults(rng, parts, faults):

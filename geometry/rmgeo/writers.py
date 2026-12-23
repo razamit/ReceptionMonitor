@@ -29,6 +29,19 @@ def _km(m: float) -> float:
     return round(m / 1000, 3)
 
 
+def chainage_km(ref: LineRef, m: float) -> float:
+    """Kilometres of a chainage as the station records state it: whole metres, and at the
+    end of the line exactly the line's length as the bundle states it (0.1 m).
+
+    Rounding a zone's end to 1 m left it up to 0.5 m short of the line, and a fix past
+    the end of a line is placed at the line's length, so it was in no station (finding 7
+    of the third W04 review). No value lies past the line either."""
+    end = round(ref.length_m, 1)
+    if m >= end - 0.05:
+        return round(end / 1000, 4)
+    return min(_km(m), round(end / 1000, 4))
+
+
 def simplify_indices(ref: LineRef, tolerance: float = PHONE_TOLERANCE_M) -> list[int]:
     """Indices of the vertices Douglas-Peucker keeps. The kept vertices are original
     vertices, so their chainage is exact."""
@@ -66,13 +79,14 @@ def station_records(s1, s2) -> list[dict]:
             "lines": [],
         })
         tunnels = s2.tunnels[rec["line_id"]]
+        ref = s2.refs[rec["line_id"]]
         item["lines"].append({
             "line_id": rec["line_id"],
-            "km": _km(rec["km"]),
+            "km": chainage_km(ref, rec["km"]),
             "offset_m": round(rec["offset_m"], 1),
-            "platform_km": [_km(v) for v in rec["platform_m"]],
+            "platform_km": [chainage_km(ref, v) for v in rec["platform_m"]],
             "platform_source": rec["platform_source"],
-            "zone_km": [_km(v) for v in rec["zone_m"]],
+            "zone_km": [chainage_km(ref, v) for v in rec["zone_m"]],
             "zone_clipped": rec["zone_clipped"],
             "osm_tunnel_at_station": any(a <= rec["km"] <= b for a, b in tunnels),
             # Set when the zone was carried over a junction from this line (or widened).

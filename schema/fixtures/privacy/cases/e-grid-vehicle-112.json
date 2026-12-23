@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"e-grid-vehicle-112","geometry":"2026-12-20.2","kind":"edge","rule":"F6","side":"real"},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1797919200000,"ticks":[
+"case":{"case_id":"e-grid-vehicle-112","geometry":"2026-12-20.3","kind":"edge","rule":"F6","side":"real"},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1797919200000,"ticks":[
 [0,32.05416513010817,34.784635151438216,8.0,0,0.0,false],
 [5000,32.05416513010817,34.784635151438216,8.0,5000,0.0,false],
 [10000,32.05416513010817,34.784635151438216,8.0,10000,0.0,false],
@@ -331,7 +331,7 @@
 [1635000,31.89725185670913,34.96969409064904,8.0,1635000,1.4,false],
 [1640000,31.897314891551908,34.96968921268194,8.0,1640000,1.4,false]
 ]},
-"expected":{"legs":[{"first_tick":15,"last_tick":245,"outcome":"kept"}],"status":"ok","rides":[
+"expected":{"legs":[{"first_tick":15,"last_tick":195,"outcome":"kept"},{"first_tick":238,"last_tick":245,"outcome":"no_progress"}],"status":"ok","rides":[
 {"duration_s":840,"from_station":"tel-aviv-hahagana","lateral_p50_m":6.0,"lateral_p90_m":6.0,"sample_count":169,"started_hour":"2026-12-22T08:00:00+02:00","to_station":"paatei-modiin","samples":[
 [20,0,32.04917,34.78532,"gps","a1",577.6,8.0,25.8],
 [21,5,32.04808,34.78601,"gps","a1",715.6,8.0,28.8],

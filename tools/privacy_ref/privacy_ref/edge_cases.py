@@ -6,9 +6,10 @@ assert the checks; the fixture writer stores the full results."""
 from __future__ import annotations
 
 from .geo import Bundle
-from .synth import EqTicks, Ticks, equator_bundle, straight_bundle
+from .synth import EqTicks, Ticks, equator_bundle, junction_bundle, straight_bundle
 
 VARIANTS = {"synthetic.1": 50000.0, "synthetic.2": 39000.0, "synthetic.3": 47000.0}
+JUNCTION = "synthetic.4"  # an underground station past a junction (edge_round5)
 _BUNDLES = {}
 
 
@@ -19,11 +20,13 @@ def bundle_json(name):
     if name in EQ_VARIANTS:
         tunnel_from, c_m, *extra = EQ_VARIANTS[name]
         return equator_bundle(name, tunnel_from, c_m, extra=extra[0] if extra else ())
+    if name == JUNCTION:
+        return junction_bundle(name)
     return straight_bundle(name, VARIANTS[name], c_m=C_AT.get(name, 40000.0))
 
 
 def bundle_names():
-    return list(VARIANTS) + list(EQ_VARIANTS)
+    return list(VARIANTS) + [JUNCTION] + list(EQ_VARIANTS)
 
 
 def bundle(name):
@@ -224,7 +227,7 @@ pair("F4", "advance_60m", "synthetic.1", 60.01, 59.99, _advance)
 def _stop(tk, extra_ms):
     tk.dwell("s", 1000, 12, lateral=10)
     go(tk, ms_range(1000, 30000, 125), speed=25.0)
-    tk.dwell("s", 30000, 119, lateral=6)
+    tk.dwell("s", 30000, 35, lateral=6)
     tk.on("s", 30000, 8.0, speed=25.0, gap_ms=5000 + extra_ms)
     go(tk, ms_range(30125, 40000, 125), speed=25.0)
     tk.dwell("s", 40000, 12, lateral=5)
@@ -232,7 +235,7 @@ def _stop(tk, extra_ms):
     return None, lambda r: rides(r) == want
 
 
-pair("F5", "station_stop_600s", "synthetic.1", 0, 1, _stop)
+pair("F5", "station_stop_180s", "synthetic.1", 0, 1, _stop)
 
 
 def _progress(tk, end_m):
@@ -397,3 +400,6 @@ def build(c):
 
 from .edge_exact import EQ as EQ_VARIANTS  # noqa: E402  registers the exact cases
 from . import edge_round2  # noqa: E402,F401  registers the second fix round cases
+from . import edge_round3  # noqa: E402,F401  registers the third fix round cases
+from . import edge_round4  # noqa: E402,F401  registers the cases of the third round's review
+from . import edge_round5  # noqa: E402,F401  registers the cases of the F7 profile and tie review
