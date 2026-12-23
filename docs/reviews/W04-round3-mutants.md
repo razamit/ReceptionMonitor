@@ -4,13 +4,16 @@ Reviewer: Fable 5.2, high effort. Continues `docs/reviews/W04-round3-review.md` 
 attacks). Scope: `git diff 2d49a0d..1089d3f` without the generated fixtures. The code under
 review was not changed. The honest-ride measurement is another reviewer's part and is not here.
 
-Status: **M1 (spec against model against port lists against params) and M2 (mutants) done.**
-Findings are numbered M1 to M11. No blocker; M1, M2, M10 and M11 are should-fix.
+Status: **M1 (spec against model against port lists against params) and M2 (mutants, with the
+killing traces of M2b) done.** Findings are numbered M1 to M13. No blocker; M1, M2, M11, M12 and
+M13 are should-fix. M10 was wrong as first written and is now a note. The list for the fix
+round is at the end.
 
 Scripts, all in `docs/reviews/W04-round3-tests/`, run from the repo root with the model's venv
 python: `replay_fixtures.py` (all stored fixtures, judged as a platform port is judged),
 `mutants.py` with `mutant_list.py` (the mutation run, in throwaway clones under `/tmp/r3b`),
-`c7_crawl.py` (finding M1).
+`c7_crawl.py` (finding M1), `kill_traces.py` (M2b: the traces that kill the survivors, each
+proven against its mutant in a throwaway clone).
 
 ## What I ran
 
@@ -132,7 +135,7 @@ whole milliseconds except the turn-off speed (`50 * seconds` as a float).
 | turn-off: side test, an end exactly at the junction never holds | sign 0 | none (C08 survives) | C08 |
 | junction sign: dot product 0 is +1 | `>= 0` | `synthetic.1` (author's mutant) | - |
 | rule 1 tie: earliest fix | `(P * dir, -k)` | yes (R10 caught by 3 or more) | R10 |
-| rule 2 tie: earliest tick | `(|2t - (ta + tb)|, k)` | none (R05 survives, no effect on the output) | R05 |
+| rule 2 tie: earliest tick | `(|2t - (ta + tb)|, k)` | none (R05 survives; it changes only the F7 note in `legs`, trace `K-R05-airport-tie`) | R05 |
 
 The turn-off limits have no exact case because the real distance formula is not exact off the
 equator bundles; a port with `>=` for `>` there passes every fixture and differs only for a
@@ -142,7 +145,9 @@ position at exactly 100 m.
 
 Spec, model and port list agree (tick index minus 1, any tick). The legs do not depend on
 where exactly the split falls between G's last fix and H's fix, as long as no on fix changes
-side; only F7's chain could see a difference. Mutants R07, R08, R09.
+side; only F7's chain could see a difference. Mutants R07, R08, R09. R09 (the on fix before H's
+fix) leaves every on fix on its side and is equal in effect. R08 (G's last fix) is not: finding
+M12.
 
 ### M9. Note. Same place: two clauses no fixture can test on this bundle
 
@@ -151,14 +156,20 @@ each other and neither underground. So "its place in bundle order is that of the
 earliest station" and "underground when a member is" cannot change a result today. No zones
 of two different stations meet on one line after the merge. Mutants G08, G09, M01.
 
-### M10. Should-fix, fixtures. The sign of the harishonim / rehovot junction is pinned by no fixture
+### M10. Note (was should-fix; the first reading was wrong). G03 changes no junction sign
 
-Mutant G03 (the vector runs from m to m + 50, so a line that ends at the junction gives no
-vector and the sign is +1) flips this one junction, one of the four with sign -1. All 721
-fixtures pass; only the Python test `test_lines_meet_along_each_other` catches it. G04, which
-flips emek, karmiel and sharon against coast as well, is caught by fixtures. A port with a
-wrong sign at harishonim 2769 / rehovot 5201 passes everything it is given. One stored ride
-over that junction closes it.
+As first written this finding said that mutant G03 (the vector runs from m to m + 50) flips the
+sign of harishonim 2769 / rehovot 5201 and that no fixture sees it. Checked by computing all 23
+signs under the mutant: **none changes.** The harishonim line ends at 2769.2 and the junction is
+at 2769.0, so the vector is 0.2 m long and still points the right way. The Python test
+`test_lines_meet_along_each_other` fails under G03 for another reason: at coast 120612 the line
+ends at 120611.9, the vector is zero and the cosine it asks for is 0. G03 and G02 are equal in
+effect on this bundle (trace `K-harishonim-sign`: the same ride under both).
+
+What is left of it: the sign of that junction hangs on 0.2 m of line under a port that takes the
+vector forward only, and whether a stored fixture pins the harishonim sign by itself is answered
+in M2b ("The harishonim sign alone"). `K-harishonim-sign` is a ride over that junction the way
+trains go, Kfar Chabad to Rishon HaRishonim.
 
 ### M11. Should-fix, fixtures. Nothing pins which fixes F5 rule 2 asks to be in the station
 
@@ -168,7 +179,37 @@ Mutant R04 leaves G's last and H's first fix out of the station test of rule 2. 
 outside the zone). So today a port that is wrong here is not seen, and the fix of that blocker
 has no test to turn red first. R02 (the fixes may lie in several stations) survives too. The
 fix round for part 1's finding 1 should add stored cases with G's last or H's first fix
-outside the zone, and one with a stop over 180 s whose fixes lie in two stations.
+outside the zone, and one with a stop over 180 s whose fixes lie in two stations. Traces:
+`K-R04-last-fix-outside-zone` (the blocker's own trace: the model publishes Hof HaCarmel to
+Netanya with 240 s on the Binyamina platform in it, R04 splits), `K-R04-airport-no-fix`,
+`K-R02-two-stations` (no fix for 190 s from the Netanya zone to the Netanya Sapir zone: the
+model keeps Binyamina to Herzliya whole, R02 splits it and loses the part between).
+
+### M12. Should-fix, fixtures. A port that splits a reversal at G's last fix loses both Navon rides on a phone without speeds
+
+M2a called R08 equal in effect. It is not. Trace `K-R08-navon-no-speed`: airport to Navon and
+back, and on the way in the last fixes before the tunnel carry no speed (iOS gives -1). Those
+fixes are on fixes after G's last moving fix. The model splits at the tick before H's fix, so
+they belong to the way in, F7 runs from the last of them, and both rides are published (214 and
+215 samples). R08 splits at G's last fix: the fixes fall into the way back, F7 fails at the
+arrival (a usable fix follows F) and at the departure (they are minutes before H's fix), and
+**no ride is left**. One of the three tick phases tried shows it (the first fix of the way back must lie
+deeper than the last fix of the way in). All 721 fixtures pass under R08, because every stored
+Navon case has speeds on all fixes. One stored case with fixes without speed before the tunnel
+closes it.
+
+### M13. Should-fix, fixtures. The orientation F7 takes its heading from is pinned by one case, and not against G's
+
+M2a called E01 (heading from the orientation of G, the last moving fix, not of F) equal on this
+bundle. It is not. A chain from G to F can cross a turn-off within F7's reach of the airport: the
+lod line at km 0.98 and a1 at km 7.94 are 517 m apart in a straight line, both more than 100 m
+from the other line, so a train over a curve there passes the turn-off rule in one 15 s step.
+Trace `K-E01-turn-off-before-airport`: Ramla, Lod, the curve, then fixes without speed on a1 and
+no fix after. The model publishes Ramla to the airport (109 samples); E01 heads away from the
+airport, F7 fails and the ride ends at Kfar Chabad (74 samples). It needs a curve the bundle
+lacks and fixes without speed, so it is rare, but the stored case that catches E03
+(`e-junction-turnoff-modiin-a1-no-fix`) is the only one where the orientation matters to F7, and
+it does not tell F from G.
 
 ## Checked and consistent (no finding)
 
@@ -196,8 +237,9 @@ port author could take. Each ran in a throwaway clone under `/tmp/r3b` (deleted)
 nets: the 721 stored fixtures by the platform rules, and the Python tests without
 `test_fixtures.py`. The replay ends at the third failing fixture.
 
-**Result: 32 caught by the fixtures (all of them by the Python tests too), 1 caught by the
-Python tests only (G03, finding M10), 23 survive both.** The deep net (`mutants.py run --deep`,
+**Result: 31 caught by the fixtures (all of them by the Python tests too), 1 caught by the
+Python tests only (G03, finding M10), 24 survive both.** (The first commit of this section said
+32 and 23; the lists were right, the sums were not. Recounted from the 56 result files.) The deep net (`mutants.py run --deep`,
 the generator with its grids) was not run on the survivors.
 
 Caught by the fixtures, with how many catch it:
@@ -209,23 +251,25 @@ Caught by the fixtures, with how many catch it:
   (`track_stop_sum_starts_again_after_a_cut-over`), E03 (`e-junction-turnoff-modiin-a1-no-fix`);
 - by two: L08, L10, S01, S02, G06;
 - by three or more: L02, L16, L17, R03, R07, R10, C01, C05, C10, G04, G08, M01.
-Fourteen rules hang on one stored case each. That is enough for the ports, but each of those
+That is 14 + 5 + 12 = 31. Fourteen rules hang on one stored case each. That is enough for the ports, but each of those
 files must not be dropped or regenerated away.
 
-Survivors, 23:
+Survivors, 24 (verdicts as corrected by the traces of M2b, below):
 
 | Mutant | What a port would do | Verdict |
 |---|---|---|
-| R04 | rule 2: G's last and H's first fix not in the station test | matters, finding M11 |
-| R02 | rule 2: fixes in several stations count as one stop | matters a little, finding M11 |
-| G10 | the other of two equal shortest paths | matters, finding M2 |
-| L11 | track stop: d to the F8a line, not the nearest track | matters: stricter beside a second line, the two ports could differ; no case has a track stop fix held by line memory (M4) |
-| S05 | sum starts again only when a or b is in a zone | matters a little: cuts an honest ride with a stop before and after a station when the train is under 8 m/s before the zone (M3) |
-| S07 | a pair of train steps that meets the track stop conditions adds to the sum | matters a little: cuts earlier near 480 s (M3) |
-| C06, C07 | turn-off on a step over three lines: none, or by the fixes' places | not pinned; no stored step over three lines meets the turn-off conditions (M5) |
-| E01 | F7 heading from the orientation of G, not F | equal on this bundle unless the chain after G crosses a turn-off; all junctions near underground stations have sign +1 |
-| C02, C03, C04, C08 | turn-off: equal cases of 100 m, 50 m/s and an end at the junction | equal in effect except at the exact value (M7) |
-| R05, R06, R08, R09 | where the split tick falls between the two groups | equal in effect on the output; only an F7 chain could see it (M8) |
+| R04 | rule 2: G's last and H's first fix not in the station test | matters, finding M11; killed by `K-R04-*` |
+| R02 | rule 2: fixes in several stations count as one stop | matters: splits an honest ride with no fix between two station zones (M11); killed by `K-R02-two-stations` |
+| G10 | the other of two equal shortest paths | matters, finding M2; killed by `K-G10-path-tie` (one sample 0.00022 degrees off) |
+| L11 | track stop: d to the F8a line, not the nearest track | matters: stricter beside a second line, the two ports could differ; no case has a track stop fix held by line memory (M4); killed by `K-L11-stop-beside-second-line` (the port loses Ofakim to Beer Sheva North) |
+| S05 | sum starts again only when a or b is in a zone | matters a little: cuts an honest ride with a stop before and after a station when the fixes inside the zone are slow or carry no speed (M3); killed by `K-S05-slow-fix-in-zone` |
+| S07 | a pair of train steps that meets the track stop conditions adds to the sum | matters: every fix without speed on open track eats into the 480 s (M3); killed by `K-S07-train-step-pair` (no ride left) |
+| C06, C07 | turn-off on a step over three lines: none, or by the fixes' places | C06 differs and is killed by `K-C06-turn-off-over-three-lines` (a curve the bundle lacks and no fix over two junctions: rare; the port splits). C07 gave the model's signs on every step over three lines I scanned (more than 3,900: both ends every 150 m up to 3 km from the two junctions, middle line up to 12 km, at 25 m/s) and on the trace: no killing trace found (M5) |
+| E01 | F7 heading from the orientation of G, not F | **not equal**: finding M13, killed by `K-E01-turn-off-before-airport` |
+| C02, C03, C04, C08 | turn-off: equal cases of 100 m, 50 m/s and an end at the junction | C02, C03, C04: equal in effect except at the exact value (M7); no exact case built (it needs a new equator bundle with a junction). C08: equal in effect on this bundle, an end at the junction is at most 35.0 m from the other line (all 23 entries), so the 100 m test fails anyway |
+| R05, R06 | where the split tick of rule 2 falls | differ, harmless: at an underground through station (the airport) the F7 note moves from one leg to the other in `legs`; rides and samples are the same, because rule 2 has both groups' end fixes inside the zone. Killed by `K-R05-airport-tie`, `K-R06-airport-late-fix` |
+| R08 | rule 1: split at G's last fix | **not equal, matters**: finding M12, killed by `K-R08-navon-no-speed` |
+| R09 | rule 1: split at the on fix before H's fix | equal in effect: no on fix changes side (same result on the 15 Navon traces tried and on `K-R08-navon-no-speed`) |
 | G02, G07 | junction sign without kx and ky; distance scaled at the first point | equal in effect on this bundle (M6) |
 | G09 | same place: underground from the first member only | equal in effect on this bundle (M9) |
 | L05, S08, C09, E02 | group choice for a; order of start again and judge; first orientation -1; F8 along visits | equal in effect, as reasoned in M1 |
@@ -234,3 +278,81 @@ What the shared fixtures miss, in one list: the harishonim / rehovot sign (M10),
 rule 2 tests and that they lie in one station (M11), the path tie (M2), the track stop distance
 when F8a holds a line (L11), the start again at a slow fix in a zone (S05), the sum on a train
 step pair (S07), the turn-off over three lines (C06, C07) and its equal cases.
+
+## M2b. Killing traces
+
+`docs/reviews/W04-round3-tests/kill_traces.py`, 13 recordings on the real phone bundle built
+with the trace kit `rt.py`. `kill_traces.py prove` builds them, runs the unchanged model in a
+throwaway clone (all 13 pass), applies each named mutant in that clone and compares as a port
+is compared. Result of the last run: **15 kills and 19 "equal" checks, all as stated** (30 s).
+`kill_traces.py build OUT.json` writes every recording with the model's result, for the fix
+round to turn into fixtures.
+
+| Trace | Kills | Model | Mutant port |
+|---|---|---|---|
+| `K-R02-two-stations` | R02 | Binyamina to Herzliya, 343 samples | two rides, Netanya to Netanya Sapir lost |
+| `K-R04-last-fix-outside-zone` | R04 | Hof HaCarmel to Netanya with 240 s of platform in it (part 1's blocker) | two rides, the stay cut out |
+| `K-R04-airport-no-fix` | R04 | two rides, F7 noted on both legs | same rides, no F7 note |
+| `K-R05-airport-tie` | R05, R06 | two rides, F7 note at the arrival | same rides, F7 note at the departure |
+| `K-R06-airport-late-fix` | R06 | as above | as above |
+| `K-R08-navon-no-speed` | R08 | airport to Navon and Navon to airport | **no ride** |
+| `K-S05-slow-fix-in-zone` | S05 | Hof HaCarmel to Caesarea, 326 samples | Hof HaCarmel to Atlit only |
+| `K-S07-train-step-pair` | S07 | Hof HaCarmel to Caesarea, 334 samples | **no ride** |
+| `K-L11-stop-beside-second-line` | L11 | Netivot to Beer Sheva North, 265 samples | Netivot to Ofakim only |
+| `K-G10-path-tie` | G10 | 260 samples | one interpolated sample 0.00022 degrees off |
+| `K-E01-turn-off-before-airport` | E01, E03 | Ramla to the airport, 109 samples | Ramla to Kfar Chabad, 74 samples |
+| `K-C06-turn-off-over-three-lines` | C06 | Mazkeret Batya to Rishon HaRishonim, 154 samples | Mazkeret Batya to Ramla only |
+| `K-harishonim-sign` | G04 | Kfar Chabad to Rishon HaRishonim, 139 samples | Kfar Chabad to Beer Yaakov only |
+
+No surviving mutant publishes a sample the model does not: every one that differs cuts, drops
+or moves. The one trace where the model itself publishes too much is `K-R04-last-fix-outside-zone`,
+which is part 1's blocker, not a port error.
+
+Equal on its trace, as stated in the script: R04, R05, R06 on each other's rule 2 traces; R09 and
+R07 on the Navon trace; S04 and S08 on the S05 trace; C07 and C08 on the C06 trace; G03 and G02
+on the harishonim ride.
+
+Not killed, and why:
+- **C07**: no step over three lines found on which the fixes' places give another sign than the
+  model's (more than 3,900 steps scanned, see the survivors table).
+- **G03**: changes no sign on this bundle (M10).
+- **C02, C03, C04**: differ only at exactly 100 m or 50 m/s. An exact case needs a new equator
+  bundle with a junction and two arms; not built, it is not cheap.
+- **C08**: cannot differ while both points of a junction are within 100 m of the other line
+  (largest: 35.0 m).
+- **L05, S08, C09, E02, G02, G07, G09**: equal in effect as reasoned in M2a; not traced again,
+  except S08 and G02 above.
+
+### The harishonim sign alone
+
+Since G03 does not flip it, I flipped the sign of harishonim 2769 / rehovot 5201 alone (the
+unchanged model with `junction_sign` patched in memory, nothing written) and replayed all 721
+stored fixtures under the shared lock: **one fails, the generated case `g0067`.** So the sign is
+pinned today, but by one random trace that a new seed base would replace. `K-harishonim-sign`
+makes it a named edge case (fix round item 8).
+
+## For the fix round
+
+Must do (before the ports, with the fix of part 1's blocker):
+1. Rule 2, which fixes are tested (M11): store `K-R04-last-fix-outside-zone` with whatever
+   result the blocker's fix gives it, and `K-R02-two-stations`.
+2. Rule 1 with fixes without speed before an underground terminus (M12): store
+   `K-R08-navon-no-speed`. A wrong port loses both rides.
+
+Should do (each is one stored case from `kill_traces.py`):
+3. Track stop sum: `K-S07-train-step-pair` and `K-S05-slow-fix-in-zone` (M3). Both readings are
+   ones the spec text allows; say in SPEC.md what the port list says.
+4. Track stop distance: `K-L11-stop-beside-second-line`, and the sentence of M4 in SPEC.md.
+5. Path tie: the tie rule in SPEC.md and `K-G10-path-tie` (M2).
+6. F7 heading: `K-E01-turn-off-before-airport` (M13).
+7. Turn-off over three lines: `K-C06-turn-off-over-three-lines` and the wording of M5.
+8. A ride over harishonim / rehovot the way trains go: `K-harishonim-sign` (M10).
+9. `K-R05-airport-tie`, `K-R06-airport-late-fix`, `K-R04-airport-no-fix`: cheap, they pin the split
+   tick of rule 2 through the F7 note. Only the summary screen sees the difference.
+10. M1 (C7 against the filter) as written there.
+
+Leave:
+- Exact cases for the turn-off limits (C02, C03, C04) and C08: no effect off the exact value.
+- G02, G07, G09, C09, E02, L05, S08, R09, C07, G03: equal in effect on this bundle. G09 and the
+  bundle order clause of "same place" (M9) come back if a future geometry puts an underground
+  station into a same place group.
