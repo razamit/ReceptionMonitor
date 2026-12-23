@@ -3,11 +3,12 @@
 Re-checker: a fresh reader (Fable 5.2, high effort). Diff: `97a1f78..f9c498d` on branch
 `review-w04-round3c`. Scripts: `docs/reviews/W04-round3-recheck-tests/`.
 
-**Status: R1 done (questions 1 and 2). R2: questions 3 and 4 done. Questions 5 and 6 and the
-overall verdict are not done.** The context guard stopped the first run after R1 and the second
-after question 4. As it stands: no blocker found; three should-fix that should land before the
-ports are written (findings 1, 6 and 7). Finding 1 is decided by the conductor (fix before the
-ports). F7 step 6 is left out of R2 on the conductor's word (fixed on `fix4-w04-f7-profile`).
+**Status: R1 done (questions 1 and 2). R2: questions 3, 4 and 6 done. Question 5 and the
+overall verdict are not done.** The context guard stopped the first run after R1, the second
+after question 4 and the third after question 6. As it stands: no blocker found; three
+should-fix that should land before the ports are written (findings 1, 6 and 7). Finding 1 is
+decided by the conductor (fix before the ports). Finding 4 stays a note (question 6). F7 step
+6 is left out of R2 on the conductor's word (fixed on `fix4-w04-f7-profile`).
 
 ## Verdict
 
@@ -100,8 +101,12 @@ Seed 3717: 900 s at a place 30 m outside the Mazkeret Batya zone, the fixes chan
 between it and a place 370 m away at every tick: 895 s published. Every step "advances at
 8 m/s", so it is a train step and the 480 s of the track stop is never asked. Rule A closes
 the same thing inside a zone (rows of the round); outside a zone it stays. F5 step 3 is not
-in this diff. Real GPS error does not jump like that for 15 minutes; 45 m to and fro is
-enough though.
+in this diff.
+
+Question 6 measured it with GPS error as phones have it and it **stays a note**: a random
+walk with a pull back publishes no second of such a stay at any sigma (0 of 5,100 traces, and
+about 10^-35 by the step count at sigma 30 m), and two places that the phone changes between
+publish the stay only when it changes at every single tick, 8 minutes long. See "Question 6".
 
 ### 5. Note, geometry. Four small places inside a zone are placed in no station
 
@@ -179,6 +184,126 @@ is clamped to the line), but a tick that F8 places along the step, or an F7 tick
   `zone_m` holds it, and its point is the line's end") and the two rows of `q4_gap.py` as a
   stored case. Cleaner, with the next geometry version: write junction chainage with the same
   end rule as the zones (W02 lists it as "left alone"), then no position lies past a line.
+
+## Question 6: a stay beside open track longer than 480 s, with GPS error
+
+**Answer: not reachable with the error model of the brief. It is all or nothing, and the
+"all" needs fixes that change place by 40 m or more along the track at every tick of the
+stay.** Finding 4 stays a note. Scripts: `q6_kit.py`, `q6_noise.py`, `q6_rule.py`.
+
+**The mechanism, read from `train_stretches` and `_train_step`.** The stay lies between G's
+last moving fix and H's first. It stays in the ride in two ways only: every step between
+consecutive on fixes is a train step (`abs(P(y) - P(x)) / seconds >= 8`, so 40 m per 5 s
+tick, either way along the track), with no time limit; or the pair is a track stop, at most
+480 s in sum. One step under 40 m sends the whole pair to the track stop. So no error makes
+a part of a long stay come out, and the error of the positions cannot make a stay count as
+shorter: the 480 s are counted on tick times from G's last moving fix to H's first.
+
+**What I ran.** A vehicle runs along the track at 15 to 30 m/s, stops at a home 30 to 90 m
+from open track (either side, 12 sites on the coast, south and Negev west lines, 1.2 km or
+more from the next zone, both directions), stands 485, 600, 900 or 1,800 s and runs on in
+the same direction; both halves hold two stations, so a part of the stay that came out with
+either half would be seen. 5 s ticks. The error of a fix is drawn along and across the track.
+Reported accuracy: sigma times a log-normal factor (sd 0.2), so F1 rejects what claims more
+than 50 m. Speed field at rest: 0 to 1 m/s. The way in and out is either a vehicle that
+brakes at 2.5 m/s2 and pulls away at 2 m/s2 ("real") or the built best case for a leak
+("best": the last fast fix 60 m before the home, the first one 60 m after).
+
+1. **The error alone, no model** (`q6_noise.py steps`, 2,000,000 steps per row). A random
+   walk with a pull back to the true place, `x' = r x + sqrt(1 - r^2) sigma e`,
+   `r = exp(-5 s / tau)`; tau 0 is white noise, the best case for a leak.
+
+| sigma | tau | steps of 40 m or more | after such a step | longest chain seen | a stay of 485 s (96 steps in a row) |
+|---|---|---|---|---|---|
+| 5 m | 0, 20, 120 s | 0 | | 0 | |
+| 10 m | 0 | 0.47 % | 7 % | 4 | 10^-110 |
+| 20 m | 0 | 15.7 % | 30 % | 11 | 10^-51 |
+| 20 m | 20 s | 0.27 % | 0.4 % | 2 | |
+| 30 m | 0 | 34.6 % | 44 % | 15 (75 s) | 3 x 10^-35 |
+| 30 m | 20 s | 4.5 % | 5 % | 4 | 10^-125 |
+| 30 m | 120 s | 0.0003 % | | 1 | |
+| 45 m, past the brief | 0 | 53 % | 58 % | 29 | 10^-23 |
+| 60 m, past the brief | 0 | 64 % | 66 % | 37 (185 s) | 10^-17 |
+
+   The last column is `p1 * p2^95` from the two columns before it. A sigma that would give
+   1 % (480 m of white noise) is outside the 100 m corridor and outside F1.
+
+2. **Through the model** (`q6_noise.py ou_real ou_best other`, 150 traces per row). Sigma 5,
+   10, 20, 30 m with tau 0, 20, 120 s, real way in (1,800 traces) and best way in (1,800);
+   one fix in ten with a further error of 3 sigma (450); sigma 45 and 60 m white (300); the
+   speed field taken from the change of position, which makes moving fixes inside the stay
+   (600), or missing (150). **5,100 traces: no tick of a stay in any ride.** In every row
+   of `ou_best` and `other` each trace has an F5 cut or its run ends at the home (two fixes
+   in a row off the corridor); `ou_real` ran before that column was added.
+
+3. **Two places, as finding 4** (`q6_noise.py mp1 mp2`, best way in, stays of 600 and 900 s,
+   100 traces per row). The phone is at the home or `far` metres along the track and changes
+   place with probability q at every tick, with a small random walk on top.
+
+| q | far 45 m | 60 m | 80 m | 150 m | 370 m |
+|---|---|---|---|---|---|
+| 1 (every tick), sigma 3 m on top | 47 | 100 | 99 | 100 | 100 |
+| 1, sigma 10 m on top | 0 | 53 | 72 | 72 | 72 |
+| 0.98, sigma 3 m | 3 | 9 | 5 | 6 | 8 |
+| 0.98, sigma 10 m | 0 | 3 | 4 | 5 | 5 |
+| 0.9, either sigma | 0 | 0 | 0 | 0 | 0 |
+| 0.5, either sigma | 0 | 0 | 0 | 0 | 0 |
+
+   Stays published whole, of 100. This is `q^(n - 1)` for n fixes: 0.98^119 is 9 % for 600 s
+   and 0.98^179 is 2.7 % for 900 s; 0.9^119 is 4 in a million. In every row a stay came out whole
+   or not at all; in two traces 20 and 30 s of it were not gps samples (fixes in the band
+   past 100 m) but ticks placed between its fixes.
+
+4. **The same with a vehicle that brakes and pulls away** (`q6_noise.py mp_real`, q 1): 0 of
+   450 when the stay has an even number of fixes and so ends at the home, because the first
+   fix of the vehicle pulling away is less than 40 m from the home. Three traces with an odd
+   number by hand: two publish the whole stay of 605 s. The run with odd and even counts was
+   still waiting for the machine lock when this was written; its numbers go here.
+
+5. **Is a stay counted as shorter than it was** (`q6_noise.py limit`, 150 traces per row). A
+   home 30 to 34 m from the track with a true error of 4 m and a reported accuracy near
+   20 m, which the track stop accepts: stays of 300, 450, 470 and 475 s come out in 48, 29,
+   23 and 29 of 150, whole, and stays of 480, 485, 500 and 520 s in **0 of 600** (the best
+   way in adds 5 s, so 475 s is a pair of exactly 480 s). The limit is sharp. With the speed
+   field taken from the positions (sigma 30 m, white), where groups form inside the stay and
+   the time inside a group is not counted: 0 of 750 for 470 to 520 s. With a reported
+   accuracy near the true error and homes 30 to 90 m away, stays of 300 and 450 s: 0 of
+   1,200, so the track stop is stricter in practice than decision 30's "24 to 40 m".
+
+**How the answer depends on the error model.**
+
+- Any error that is drawn afresh or drifts (white, random walk, heavy tail, any sigma that
+  passes F1 and F2): no. The number is the step count of the table, not the 0 of 5,100.
+- An error that changes between two fixed places: only when it changes at every tick. At 98
+  ticks of 100 it is 3 to 9 %, at 9 of 10 it is nothing. I know of no phone that does this
+  for 8 minutes; a fused provider that gives a satellite fix and a Wi-Fi fix in turn at every
+  5 s tick would be one, and I could not rule it out without real recordings.
+- The two places must lie 40 m apart along the track plus about three times the error on
+  top. The way in and out must fit too: a real vehicle passes only when the stay ends at the
+  far place.
+- With such an error the model has no limit at all, and the track stop's "24 to 40 m from
+  the track" does not hold either: stays of 300 and 450 s at homes 30 to 90 m away come out
+  whole (`q6_rule.py attack`, 25 of 25 in each of six rows). Decision 30's sentence on what
+  can leak does not cover this case; that is all the weight of the note.
+
+**A closing rule, tried in a copy** (`q6_rule.py`, not needed for the verdict). `sign`: a
+step advances only in the direction of the group before it, so a step back at 8 m/s is not
+a train step (the stand at a station stays). One word in SPEC.md F5 step 3 and one factor
+in `_train_step`.
+
+- Against the leak (`attack`, two places 60, 150, 370 m apart, every tick, best way in,
+  25 traces per row): the model publishes 300, 450, 600 and 900 s whole in 25 of 25; `sign`
+  publishes 0 s in all 300 traces. A second variant, `budget` (a pair with a step back is
+  not cut, its time is taken from the 480 s), publishes up to 450 s and nothing longer.
+- Honest rides (`honest`, 900 trains at 20 to 40 m/s past four or more stations, error on
+  every fix with sigma 5, 15, 30 m and tau 0, 20, 120 s; no event, a stop at a signal of 30
+  to 400 s, or a slow stretch at 3 to 12 m/s for 120 to 300 s; fixes with a speed, 20 %
+  without a speed, 10 % lost): 835 traces give a ride, 195,176 samples. **0 traces differ
+  from the model under `sign`**, 0 under `budget`. A pair with a step back came up in 14
+  traces, all at sigma 30 m white, and the rides did not change.
+- A second honest run with other seeds, the stored cases replayed with `sign` and the
+  traces of finding 1 under `sign` were still waiting for the machine lock when this was
+  written.
 
 ## Question 3: do SPEC.md, the model and the port list say the same thing?
 
@@ -274,9 +399,12 @@ No new kind. Finding 2 has the numbers and the wording that the report lacks.
 
 ## What I did not check
 
-- **Questions 5 and 6: not started.** The new stored cases (`e-mutant-*`, the `station_stay`
-  cases, `e-mutant-two-long-stays-split-in-the-first`) against their names; finding 4 with a
-  realistic noise model and its verdict. The overall verdict waits for them.
+- **Question 5: started, not judged.** `q5_cases.py` replays the 60 new stored cases under
+  20 wrong filters, one per named mistake; the runs were under way when the context guard
+  fired and their output is not read. The overall verdict waits for it.
+- Question 6: real recordings (every trace is built, the error models are mine); a phone
+  that gives two places in turn; ticks other than 5 s; a stay between two stretches that turn
+  around (that is finding 1). The `sign` rule against the stored cases and the model's tests.
 - F7 step 6 (left out on the conductor's word) and the rest of F7 against its text.
 - SPEC.md sentences that this diff did not change, but for the time of a fix and position to
   coordinates. The 35 mutants and A01 to A08 of the fix round were not repeated.
@@ -311,3 +439,13 @@ From `docs/reviews/W04-round3-recheck-tests/`, with the venv of the brief:
 - `<python> q3_path_tie.py 3000` (5 s), `<python> q3_path_tie_binade.py` (10 s).
 - `<python> q4_line_ends.py [geometry]` (5 s), `<python> q4_gap.py` (3 s),
   `<python> q4_stored_cases.py` (11 s).
+
+## Commands (question 6)
+
+From `docs/reviews/W04-round3-recheck-tests/`, every one under `flock /tmp/rm-heavy.lock`:
+
+- `<python> q6_noise.py steps`: 23 s, one process.
+- `<python> q6_noise.py <part> 4 150` for `ou_real`, `ou_best`, `other`, `mp_real`, `limit`,
+  and with `4 100` for `mp1`, `mp2`: each under a minute of work with 4 processes; with two
+  other helpers on the lock each took 3 to 7 minutes on the clock.
+- `<python> q6_rule.py attack 4 25`, `<python> q6_rule.py honest 4 50`: about a minute each.
