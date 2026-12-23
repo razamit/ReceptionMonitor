@@ -208,6 +208,70 @@ import ReceptionModel
     }
 }
 
+/// Ticket 0041: two ticks in one whole second get the same `t_offset_s`, and the server
+/// then refuses the ride.
+@Suite struct TickGapTests {
+    /// The stored times from the start, in whole milliseconds as the filter reads them.
+    private func times(_ rig: Rig, _ id: RecordingID) async throws -> [Int] {
+        try await rig.store.ticks(id).map { Int(($0.monoS * 1000).rounded()) - 10_000_000 }
+    }
+
+    @Test func aWake200MsBeforeASlotSkipsThatSlotAndCountsItAsMissed() async throws {
+        let rig = Rig()
+        let id = try await rig.startAndTakeFirstTick()
+        await rig.clock.step(by: 9.8)  // the tick of slot 1, 4.8 s late
+        await rig.clock.step(by: 0.2)  // slot 2
+        await rig.clock.step(by: 5)    // slot 3
+        let summary = try #require(await rig.manager.stop())
+        #expect(try await times(rig, id) == [0, 9_800, 15_000])
+        #expect(try await rig.store.ticks(id).map(\.index) == [0, 1, 3])
+        #expect(summary.tickCount == 3 && summary.missedTicks == 1)
+    }
+
+    @Test func aWakeExactlyOneSecondBeforeASlotKeepsThatSlot() async throws {
+        let rig = Rig()
+        let id = try await rig.startAndTakeFirstTick()
+        await rig.clock.step(by: 9)
+        await rig.clock.step(by: 1)
+        let summary = try #require(await rig.manager.stop())
+        #expect(try await times(rig, id) == [0, 9_000, 10_000])
+        #expect(summary.tickCount == 3 && summary.missedTicks == 0)
+    }
+
+    /// The radio read of tick 0 ends at 9.8 s. Tick 0 keeps its time of 0 s, slot 1 is taken
+    /// at once at 9.8 s, and slot 2 is too close to it.
+    @Test func aLateRadioReadSkipsTheSlotTooCloseToTheTickAfterIt() async throws {
+        let gate = GatedRadioReader()
+        let rig = Rig(radio: gate)
+        let calls = rig.clock.sleepCallCount
+        let id = try await rig.manager.start(Rig.startInfo)
+        await gate.waitUntilBlocked()
+        rig.clock.advance(by: 9.8)
+        gate.release()
+        await rig.clock.waitForSleepCalls(calls + 3)  // slots 0 and 1 done, asleep for slot 2
+        await rig.clock.step(by: 0.2)
+        await rig.clock.step(by: 5)
+        let summary = try #require(await rig.manager.stop())
+        #expect(try await times(rig, id) == [0, 9_800, 15_000])
+        #expect(summary.tickCount == 3 && summary.missedTicks == 1)
+    }
+
+    /// With a limit of 20 s (4 slots): slot 3 is skipped, and the slot at the limit ends the
+    /// recording with every slot either stored or missed.
+    @Test func aSkippedLastSlotKeepsTheCountAtTheLimit() async throws {
+        var params = RecordingParams()
+        params.maxRecordingS = 20
+        let rig = Rig(params: params)
+        let id = try await rig.startAndTakeFirstTick()
+        await rig.clock.step(by: 14.8)  // slot 2; slot 1 is missed
+        await rig.clock.step(by: 0.2)   // slot 3, skipped
+        rig.clock.advance(by: 5)
+        let summary = try #require(await rig.manager.waitUntilFinished())
+        #expect(summary.reason == .maxDuration && summary.tickCount == 2 && summary.missedTicks == 2)
+        #expect(try await times(rig, id) == [0, 14_800])
+    }
+}
+
 /// Ticket 0027: the recorder stores a tick whose radio was not read as such.
 @Suite struct UnreadRadioTests {
     @Test func aTickWithoutARadioReadingIsStoredAndShown() async throws {
