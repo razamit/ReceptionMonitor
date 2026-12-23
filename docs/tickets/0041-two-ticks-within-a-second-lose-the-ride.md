@@ -1,6 +1,6 @@
 # 0041: two ticks within one second make the server refuse the whole ride
 
-Status: open. Owner: the Android recorder, before the next field APK, and the iOS recorder.
+Status: fixed on branches, not merged yet: Android f6558da (t0041-android), iOS e99b532 (port-legs-ios).
 Source: docs/reviews/W0025-model-review.md (branch review-w0025-model), read in the code by the conductor.
 
 ## Symptom
@@ -19,8 +19,10 @@ refuses the whole ride, and a refusal is final.
 A rider loses a whole ride because the phone froze for a few seconds. It should be rare: it needs a
 tick that is almost 5 s late.
 
-## Scope to decide
-- The recorder takes no tick less than 1,000 ms after the last one: skip to the next slot. The privacy
-  spec and the server stay as they are.
-- A test with a stall that ends 200 ms before a slot boundary.
-- Recordings made before the fix: should the uploader drop the second tick of such a pair?
+## Decided (2026-12-24, conductor)
+- The recorder takes no tick less than 1,000 ms after the last stored one: that slot is skipped, on iOS
+  counted as missed. The privacy spec, the filter, the uploader and the server stay as they are.
+- Tests on both: a stall that ends 200 ms before a slot, one that ends exactly 1,000 ms before it, a late
+  radio sample (Android).
+- Recordings made before the fix are not handled. Only the owner's own field test has any, and nothing
+  was uploaded from it. Report: docs/reports/T0041.md (with the Android branch).
