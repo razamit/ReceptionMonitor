@@ -8,6 +8,17 @@ from .geo import along, pieces_tunnel_length
 from .legs import station_at, zone_distance
 
 
+def profile_s(tau, dist, v, a, D):
+    """F7 step 6: metres from F along the path at tau seconds from F: cruise at v, then from
+    v / a seconds before D brake at a to a stop. On a run shorter than the braking distance
+    v^2 / (2a) the train stands at F first (the 0.0). Until ticket 0036 this was the lesser of
+    the two formulas, which is always the second one."""
+    left = D - tau
+    if left > v / a:
+        return v * tau
+    return max(0.0, dist - (a / 2) * left ** 2)
+
+
 def f7(leg, infos, bundle, p, end, taken_until, n_ticks, hits):
     """Try F7 at one end of a kept leg. Returns a dict with the station, mode and the
     extension ticks {tick: position}, or None. When it applies, the leg's range grows
@@ -82,12 +93,13 @@ def f7(leg, infos, bundle, p, end, taken_until, n_ticks, hits):
     if mode is None:
         hits.add("F7-time")
         return None
-    ext = {}
+    ext, points = {}, []
     for k in stretch:
         tau = abs(infos[k].t_ms - infos[F].t_ms) / 1000.0
         if tau <= D:
-            s = min(v * tau, dist - (a / 2) * (D - tau) ** 2)
-            ext[k] = along(pieces, min(max(s, 0.0), dist), pos)
+            s = profile_s(tau, dist, v, a, D)
+            ext[k] = along(pieces, s, pos)
+            points.append((tau, s))
     if not ext:
         hits.add("F7-time")
         return None
@@ -98,7 +110,8 @@ def f7(leg, infos, bundle, p, end, taken_until, n_ticks, hits):
         leg.first = F
     leg.fixes = sorted(set(leg.fixes) | set(chain))
     span = (min(stretch), max(stretch))
-    return {"station": station.id, "mode": mode, "ticks": ext, "stretch": span}
+    return {"station": station.id, "mode": mode, "ticks": ext, "stretch": span,
+            "profile": {"v": v, "a": a, "D": D, "dist": dist, "points": points}}
 
 
 def _in_reach(bundle, length, pieces, p):

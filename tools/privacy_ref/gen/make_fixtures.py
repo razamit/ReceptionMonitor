@@ -26,9 +26,9 @@ from privacy_ref import edge_cases
 from privacy_ref.geo import Bundle
 from privacy_ref.model import filter_recording
 from privacy_ref.paths import SCHEMA, bundle_path, latest_geom_version, load_params
-from privacy_ref.properties import check_invariants, ground_truth, ni1, ni2, ni3, ni4
+from privacy_ref.properties import check_invariants, f7_failures, ground_truth, ni1, ni2, ni3, ni4
 
-from . import edge_grid, edge_grid_more, edge_junction, edge_mutants, edge_real, edge_recheck
+from . import edge_f7_run, edge_grid, edge_grid_more, edge_junction, edge_mutants, edge_real, edge_recheck
 from . import edge_station_stay, edge_track_stop, edge_track_walk
 from .codec import encode_case
 from .scenarios import World, build_trace
@@ -105,7 +105,7 @@ def generated(world, bundle, params, count, log):
             raise SystemExit(f"case {i}: no trace clear of the margins after 10 draws")
         if res["status"] != "ok" and not any(x.startswith("corrupt:") for x in parts):
             raise SystemExit(f"case {i} seed {seed}: model error {res.get('error')} on a clean trace")
-        bad = check_invariants(rec, bundle, params, res) + ground_truth(res, truth)
+        bad = check_invariants(rec, bundle, params, res) + ground_truth(res, truth) + f7_failures(debug)
         if bad:
             raise SystemExit(f"case {i} seed {seed}: invariants {bad[:5]}")
         if res["rides"]:
@@ -140,12 +140,13 @@ def edge(params, bundle, geom):
         out.append({"case_id": f"e-{c['id']}", "kind": "edge", "rule": c["rule"], "side": "real",
                     "geometry": geom, "recording": rec, "expected": res})
     for c in (edge_recheck.CASES + edge_track_stop.CASES + edge_junction.CASES + edge_station_stay.CASES
-              + edge_mutants.CASES):
+              + edge_mutants.CASES + edge_f7_run.CASES):
         rec, labels, check = c["build"](bundle, geom)
         debug = []
         res = filter_recording(rec, bundle, params, None, debug)
         assert check(res), c["id"]
-        bad = check_invariants(rec, bundle, params, res) + (ni4(rec, bundle, params, res, debug) if res["rides"] else [])
+        bad = check_invariants(rec, bundle, params, res) + (ni4(rec, bundle, params, res, debug) if res["rides"] else []) \
+            + f7_failures(debug)
         if bad:
             raise SystemExit(f"edge case {c['id']}: {bad[:5]}")
         out.append({"case_id": f"e-{c['id']}", "kind": "edge", "rule": c["rule"], "side": "real",
