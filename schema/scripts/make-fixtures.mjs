@@ -160,7 +160,7 @@ export function buildFixtures() {
       ['missing-rat', omit(S(), 'rat'), 'dependentRequired', ''],
       ...partialRadioGroups(),
       ...detailsWithoutGroup(),
-      ['null-radio-group', { ...B.sampleNoRadio(), rat: null, in_service: null, data_state: null, transport: null }, 'enum', '/rat'],
+      ['null-radio-group', { ...B.sampleNoRadio(), rat: null, in_service: null, data_state: null, transport: null }, 'enum', '/data_state'],
     ],
     chunk: [
       ['seq0-without-ride', omit(chunk0(), 'ride'), 'required', ''],
