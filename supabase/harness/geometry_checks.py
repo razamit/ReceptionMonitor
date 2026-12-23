@@ -122,11 +122,16 @@ def check_relations(db, rep, g):
 
 # ---- paths ------------------------------------------------------------------------------
 def path_differences(g, pairs, answers):
-    """(bad, largest difference in metres, largest difference of the open length, its bound
-    kept) of the database's answers against the model's shortest paths."""
-    bad, worst, worst_open = [], 0.0, 0.0
+    """(bad, largest difference in metres, largest difference of the open length, number of
+    ties) of the database's answers against the model's shortest paths. A tie: the last 4 m of
+    ayalon and the first of negev-west join the same two points, so there are two shortest
+    paths, and the database may take the other one."""
+    bad, worst, worst_open, ties = [], 0.0, 0.0, 0
     for (a, b), (length, pieces, open_m) in zip(pairs, answers):
         want_len, want, _ = g.step(a, b)
+        if length is not None and [p[0] for p in pieces] != [p[0] for p in want] \
+                and _joins(g, a, b, pieces) and abs(sum(abs(p[2] - p[1]) for p in pieces) - want_len) < 1e-6:
+            ties, want = ties + 1, pieces
         if length is None or [p[0] for p in pieces] != [p[0] for p in want]:
             bad.append((a, b, length, pieces, want_len, want))
             continue
@@ -137,7 +142,13 @@ def path_differences(g, pairs, answers):
         worst, worst_open = max(worst, off), max(worst_open, off_open)
         if off > 1e-6 or off_open > ends * TUNNEL_END_M + 1e-6:
             bad.append((a, b, length, pieces, open_m, want_len, want))
-    return bad, worst, worst_open
+    return bad, worst, worst_open, ties
+
+
+def _joins(g, a, b, pieces) -> bool:
+    """The pieces lead from a to b, each starting where the one before it ends."""
+    ends = [a, *(at for line, m1, m2 in pieces for at in ((line, m1), (line, m2))), b]
+    return all(g.step(x, y)[0] < 1e-6 for x, y in zip(ends[::2], ends[1::2]))
 
 
 def f7_choice(g, pos, heading):
@@ -161,7 +172,7 @@ def check_path_scan(db, rep, g):
                     pairs.append(((line.id, k * HEADINGS_M), pick[3]))
                     picks.append(pick)
     answers = db_paths(db, rep.version, pairs)
-    bad, _, worst_open = path_differences(g, pairs, answers)
+    bad, _, worst_open, _ = path_differences(g, pairs, answers)
     for (start, _), pick, (length, pieces, open_m) in zip(pairs, picks, answers):
         crossed = [s.id for s in g.stations if s.id != pick[2].id for on in s.on
                    for line, m1, m2 in [(*start, start[1]), *pieces] if line == on["line"]
@@ -186,9 +197,9 @@ def check_random_pairs(db, rep, g, rnd, count):
         line = rnd.choice(g.lines)
         return line.id, rnd.uniform(0, line.length_m)
     pairs = [(position(), position()) for _ in range(count)]
-    bad, worst, worst_open = path_differences(g, pairs, db_paths(db, rep.version, pairs))
+    bad, worst, worst_open, ties = path_differences(g, pairs, db_paths(db, rep.version, pairs))
     rep.line("random pairs", bad, f"{len(pairs)} ({sum(a[0] != b[0] for a, b in pairs)} over a junction), length and "
-             f"stretches at most {worst:.1e} m apart, open length {worst_open:.2f} m")
+             f"stretches at most {worst:.1e} m apart, open length {worst_open:.2f} m, {ties} with two shortest paths")
 
 
 # ---- points -----------------------------------------------------------------------------
