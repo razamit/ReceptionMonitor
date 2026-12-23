@@ -3,7 +3,7 @@
  "params_version": 1,
  "geom_version": "2026-12-20.3",
  "generated": 300,
- "edge": 481,
+ "edge": 506,
  "redrawn_for_margin": 3,
  "coverage": {
   "F1": {
@@ -23,20 +23,20 @@
    "fail": 280
   },
   "F5": {
-   "pass": 245,
+   "pass": 244,
    "fail": 77
   },
   "F6": {
    "pass": 182,
-   "fail": 87
+   "fail": 86
   },
   "F7": {
    "pass": 32,
-   "fail": 245
+   "fail": 244
   },
   "F8": {
-   "pass": 170,
-   "fail": 39
+   "pass": 169,
+   "fail": 38
   },
   "F9": {
    "pass": 126,
@@ -481,6 +481,29 @@
   "e-mutant-junction-harishonim-rehovot",
   "e-mutant-turn-off-before-the-airport",
   "e-mutant-turn-off-over-three-lines",
+  "e-f7run-navon-arrive-16mps",
+  "e-f7run-navon-leave-16mps",
+  "e-f7run-navon-arrive-19mps",
+  "e-f7run-navon-leave-19mps",
+  "e-f7run-navon-arrive-25mps",
+  "e-f7run-navon-leave-25mps",
+  "e-f7run-navon-arrive-40mps",
+  "e-f7run-navon-leave-40mps",
+  "e-f7run-navon-arrive-stop-at-once",
+  "e-f7run-navon-leave-start-at-once",
+  "e-f7run-shorter-than-braking-arrive",
+  "e-f7run-shorter-than-braking-leave",
+  "e-zone-end-herzliya-kiryat-arye-28mps",
+  "e-zone-end-herzliya-kiryat-arye-33mps",
+  "e-turntie-nahariya",
+  "e-turntie-nahariya-one-fix-past-the-end",
+  "e-turntie-nahariya-no-fix-on-the-way-back",
+  "e-turntie-kiryat-motzkin",
+  "e-turntie-kiryat-motzkin-no-repeated-fix",
+  "e-turntie-beit-shean",
+  "e-turntie-beit-shean-no-fix-on-the-way-back",
+  "e-turntie-beit-shean-one-fix-past-the-end",
+  "e-line-end-tick-before-the-junction",
   "e-grid-0000-w0-v1p4-in60-normal-stop-known",
   "e-grid-0067-w0-v1p4-in915-dark-off-every2",
   "e-grid-0134-w0-v3-in630-normal-home-none_after",
@@ -829,6 +852,8 @@
   "e-f5-station_stay_180s_no_speed_leave-over",
   "e-f5-station_stay_180s_no_speed_both-at",
   "e-f5-station_stay_180s_no_speed_both-over",
+  "e-f5-station_stay_180s_last_fix_3s_old-at",
+  "e-f5-station_stay_180s_last_fix_3s_old-over",
   "e-f5-station_stay_two_stations_100s_each-under",
   "e-f5-station_stay_only_the_second_station-over",
   "e-f5-station_stay_two_stations_200s_each-over",

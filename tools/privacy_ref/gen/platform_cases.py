@@ -27,7 +27,7 @@ import sys
 from privacy_ref.geo import Bundle
 from privacy_ref.model import filter_recording
 from privacy_ref.paths import bundle_path, latest_geom_version, load_params
-from privacy_ref.properties import check_invariants, ground_truth, ni1, ni2, ni3, ni4
+from privacy_ref.properties import check_invariants, f7_failures, ground_truth, ni1, ni2, ni3, ni4
 
 from .codec import encode_case
 from .make_fixtures import CORRUPTIONS, corrupt, dumps, shifted
@@ -76,7 +76,7 @@ def main(argv=None):
         seed, rec, parts, res, truth, debug = drawn
         # the generator's ground truth and NI-4 run on every case, as in make_fixtures:
         # W04 re-check R2 found a published off-train stretch that only NI-4 showed here
-        bad = check_invariants(rec, bundle, params, res) + ground_truth(res, truth)
+        bad = check_invariants(rec, bundle, params, res) + ground_truth(res, truth) + f7_failures(debug)
         if res["rides"]:
             bad += ni4(rec, bundle, params, res, debug)
         if bad:

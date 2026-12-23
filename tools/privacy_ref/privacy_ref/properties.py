@@ -141,6 +141,59 @@ def ni4(rec, bundle, params, result, debug):
     return bad
 
 
+def f7_profile(profile):
+    """The shape of one F7 run (SPEC.md F7 step 6), from the model's own profile: v, a, D,
+    dist and the (tau, s) of its extension ticks. The train never goes back, no step is
+    faster than v, the speed is v until D - v / a, and falls only after that. On a run
+    shorter than its braking distance the train stands at F first. Returns failures."""
+    v, a, D, dist = (profile[k] for k in ("v", "a", "D", "dist"))
+    points = [(0.0, 0.0)] + sorted(profile["points"])
+    bad, before = [], None
+    for (t1, s1), (t2, s2) in zip(points, points[1:]):
+        speed = (s2 - s1) / (t2 - t1)
+        where = f"tau {t1} to {t2} of {D:.1f} s, {dist:.0f} m at {v:.1f} m/s"
+        if speed < -1e-6:
+            bad.append(f"goes back: {where}")
+        if speed > v + 1e-6:
+            bad.append(f"{speed:.1f} m/s, faster than v: {where}")
+        if t2 <= D - v / a and abs(speed - v) > 1e-6:
+            bad.append(f"{speed:.1f} m/s before the braking: {where}")
+        if before is not None and speed > before + 1e-6:
+            bad.append(f"speeds up: {where}")
+        before = speed if s1 > 0 else None  # a stand at F may end inside the first moving step
+        if not 0 <= s2 <= dist or (D - t2 <= v / a and dist - s2 > (a / 2) * (D - t2) ** 2 + 1e-6):
+            bad.append(f"{dist - s2:.1f} m left: {where}")
+    return bad
+
+
+def f7_failures(debug):
+    """f7_profile over every F7 run of the kept rides (the model's debug list)."""
+    return [x for cut in debug for run in cut["f7"] for x in f7_profile(run)]
+
+
+def f7_steps(rec, ride, bundle, p):
+    """Invariant 8: along the F7 runs of a ride (its extrapolated samples and the gps sample F
+    beside them) no step is faster than f7_max_fit_speed_mps, or than the fastest fix of the
+    recording when that is more, and the train never goes back towards F."""
+    top = max([p["f7_max_fit_speed_mps"]] + [t["fix"].get("speed_mps") or 0 for t in rec["ticks"] if "fix" in t])
+    bad = []
+    ss = ride["samples"]
+    n = next((i for i, s in enumerate(ss) if s["loc_source"] != "extrapolated"), 0)
+    m = next((i for i, s in enumerate(reversed(ss)) if s["loc_source"] != "extrapolated"), 0)
+    for run in (ss[:n + 1][::-1], ss[len(ss) - 1 - m:]):  # from F outward
+        far = 0.0
+        for x, y in zip(run, run[1:]):
+            seconds = abs(rec["ticks"][y["tick"]]["t_ms"] - rec["ticks"][x["tick"]]["t_ms"]) / 1000.0
+            step = bundle.step((x["line"], x["m"]), (y["line"], y["m"]))[0]
+            if step > top * seconds + 0.05:
+                bad.append(f"F7 step {x['tick']} to {y['tick']}: {step / seconds:.1f} m/s")
+            s = bundle.step((run[0]["line"], run[0]["m"]), (y["line"], y["m"]))[0]
+            if s < far - 0.05:
+                bad.append(f"F7 goes back at {y['tick']}: {far - s:.1f} m")
+            far = max(far, s)
+    return bad
+
+
 def slow_stretch_s(samples, bundle, p, fast_fix_ends=False):
     """The server's C7 (SPEC.md section 5): the longest run of consecutive steps, in
     seconds, that are slower than f4_min_speed_mps by position with both samples
@@ -163,7 +216,7 @@ def slow_stretch_s(samples, bundle, p, fast_fix_ends=False):
 
 
 def check_invariants(rec, bundle, params, result):
-    """Invariants 1 to 5 and 7 of SPEC.md section 5 (6, determinism, is checked by the
+    """Invariants 1 to 5, 7 and 8 of SPEC.md section 5 (6, determinism, is checked by the
     callers that run a case twice); returns a list of failures."""
     bad = []
     seen = set()
@@ -189,6 +242,7 @@ def check_invariants(rec, bundle, params, result):
         slow = slow_stretch_s(ride["samples"], bundle, params["filter"], fast_fix_ends=True)
         if slow > params["server_checks"]["c7_max_slow_stretch_s"]:  # invariant 7
             bad.append(f"slow stretch of {slow} s without a fast fix outside the stations")
+        bad += f7_steps(rec, ride, bundle, params["filter"])  # invariant 8
         if ride["from_station"] == ride["to_station"]:
             bad.append("same station")
     if result["status"] == "ok" and not result["legs"] and result["rides"]:

@@ -33,6 +33,16 @@ cd tools/privacy_ref
 - `cases/e-mutant-<name>.json`: rides that a filter with one small mistake gets wrong while it
   passes every other case (`tools/privacy_ref/gen/edge_mutants.py` says which mistake each one
   shows). Three of them, `e-mutant-airport-*`, differ only in `f7_start` and `f7_end`.
+- `cases/e-f7run-*.json`: F7 runs of 16 to 17 km to and from Jerusalem Navon at 16, 19, 25 and
+  40 m/s, with Stop on arrival and Start at departure (`fit`), and two runs shorter than the
+  braking distance (ticket 0036). `cases/e-zone-end-*.json`: two rides past Rosh HaAyin North
+  that a filter cuts in two when it rounds zone ends or reads geometry 2026-12-20.2
+  (`tools/privacy_ref/gen/edge_f7_run.py`).
+- `cases/e-turntie-*.json`: a turn-around whose last two fast fixes lie at one place, then 1,800 s
+  at a home in another station's zone, none of it published (F5 rule 1); `*-one-fix-past-the-end`
+  and `*-no-repeated-fix` are the controls. `cases/e-line-end-*.json`: a tick placed past a
+  line's end, before the junction (SPEC.md, "Position to coordinates"). Both from
+  `tools/privacy_ref/gen/edge_turn_tie.py` and `edge_line_end.py`.
 - `cases/e-junction-*.json`: rides over junctions where two lines run side by side (ticket
   0028): clean rides on whole routes and the three seeds that failed NI-4.
 - `cases/e-trackwalk-<NNN>-<station>-<kind>-v<speed>-<seconds>s-<metres>m.json`: a train to

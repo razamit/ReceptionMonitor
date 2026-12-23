@@ -3,7 +3,8 @@
 Status: written for W04 (plan section 4); W04 fix round 2026-12-22 (review
 `docs/reviews/W04-review.md`) changed F2, F6 and F7, and the second fix round (the
 review's re-check) changed F5, F6, F7 and NI-4, and the third (decision 24, ticket 0024)
-changed progress P, F5 and F6, and the fix round after its review changed F5 rule 2; see
+changed progress P, F5 and F6, and the fix round after its review changed F5 rule 2, and
+the fourth (ticket 0036) changed F7 step 6, and the re-check of the third changed F5 rule 1; see
 the change lists at the end. The Android filter (W11), the iOS filter (W19)
 and the Python reference model (`tools/privacy_ref/`) implement this text. Where the
 three disagree, this text decides; where this text is unclear, the reference model's
@@ -39,6 +40,8 @@ number is the tick index used everywhere below.
 A fix has `lat`, `lon` (WGS84 degrees), `acc_m` (horizontal accuracy, metres), `fix_t_ms`
 (the fix time on the same monotonic clock), `speed_mps` (optional; iOS gives -1 when
 unknown) and `mock` (true when the OS marks it as a mock or simulated location).
+The time of a fix, `t(fix)` below, is in every rule but F1 the `t_ms` of its tick, never its
+`fix_t_ms`, which can be up to 5 s older.
 
 ### Geometry bundle
 
@@ -84,7 +87,11 @@ within 0.001 m, and distances of points up to about 900 m from a segment within 
   in bundle order wins.
 - **Position to coordinates**: a position is `(line, m)`. Its point is found on the
   segment with `m_k <= m <= m_(k+1)` (the lowest such k) by linear interpolation of
-  `lat` and `lon` with `t = (m - m_k) / (m_(k+1) - m_k)`.
+  `lat` and `lon` with `t = (m - m_k) / (m_(k+1) - m_k)`. A junction's `m` can lie past the
+  last vertex of its line (up to 0.4 m at four junctions of the bundle, whose `m` is a whole
+  metre) and a step walks the line up to that `m`; the point of such a position is the line's
+  end. Only the point is clamped, the position keeps its `m`: it is in a station zone only when
+  `zone_m` holds that `m`.
 
 ### Track graph
 
@@ -256,10 +263,16 @@ closed candidate is a moving group when it holds at least `f4_min_fixes` [3] fix
 Take each pair of consecutive moving groups G, H of a run. At most one split per pair:
 
 1. **Reversal**: if their directions differ, the split tick is the on fix from G's first
-   to H's last fix with the largest `P * direction(G)`; the earliest wins a tie. When
+   to H's last fix with the largest `P * direction(G)`; the earliest wins a tie, but the
+   split tick is never before G's last fix. When
    that fix is one of H's and not one of G's, the split tick is the tick before it: the
    turn had no fix (an underground terminus such as Navon) and the fix belongs to the way
    back.
+
+   P never falls inside a group, so an earlier fix of G can only tie with its last one: past
+   the end of a line, where every fix is placed at the line's end, or when the phone delivers
+   one position twice. Split at the earlier one, G's last fix would start the way back, and step
+   3 could join it to H over a stay of any length in a station zone.
 2. **Station stop**: otherwise, look at the on fixes from G's last to H's first (both
    included). For a station S (F6 zones), let `s1` be the first and `s2` the last of them
    that is placed in S. If `t(s2) - t(s1) > f5_station_stop_split_s` [180] s for some
@@ -409,7 +422,7 @@ time order. Shown for the arrival; the departure is the mirror image.
    speed of at least 8 m/s, so no missing speed enters the mean; before the fix round a
    missing speed counted as 0 and stretched the profile past the arrival. With
    `a = f7_brake_mps2` [0.5] and `dist` the path length, the profile lasts
-   `D = dist / v + v / (2a)`.
+   `D = dist / v + v / (2a)`: `dist` at v, plus `v / (2a)` more for the stop at the end.
 5. **Decide**:
    - If `D <= f7_max_extension_s` [1200] and `T >= D`: apply with v and D.
    - Else, if `T < D` (the recording ends or the rider reappears before the profile
@@ -417,13 +430,43 @@ time order. Shown for the arrival; the departure is the mirror image.
      the stretch. When `T^2 >= 2 * dist / a`, the fitted speed is
      `v' = a * (T - sqrt(T^2 - 2 * dist / a))`, the slower of the two speeds whose
      profile lasts exactly T. Apply with v' and `D = T` when `0 < v' <= f7_max_fit_speed_mps`
-     [50] and `T <= f7_max_extension_s`. Otherwise F7 does not apply.
+     [50] and `T <= f7_max_extension_s`. Otherwise F7 does not apply. Step 6 then uses v'
+     wherever it says v, for the cruise and for the start of the braking. The slower of the
+     two speeds never needs more than `dist` to brake (`v'^2 / (2a) <= dist`); at
+     `T^2 = 2 * dist / a` the train brakes all the way.
    - Else F7 does not apply.
-6. **Profile**: a stretch tick at `tau = t - t(F)` seconds with `tau <= D` is an
-   extension tick at distance `s(tau) = clamp(min(v * tau, dist - (a/2) * (D - tau)^2),
-   0, dist)` along the path from F (cruise at v, then brake at a to a stop at the
-   station). Stretch ticks after D are not part of the leg. When no stretch tick has
-   `tau <= D`, F7 does not apply.
+6. **Profile**: cruise at v, then brake at a to a stop at the station. A stretch tick with
+   `tau <= D` is an extension tick, where `tau` is the time between the tick and F in
+   seconds, always positive: `t - t(F)` for an arrival, `t(F) - t` for a departure. It lies
+   at `s(tau)` metres from F along the path of step 2:
+
+   ```
+   left = D - tau                                   seconds to the end of the profile
+   if left > v / a:   s = v * tau                             cruise
+   else:              s = max(0, dist - (a/2) * left^2)       brake
+   ```
+
+   - The two parts meet: at `left = v / a` both give `dist - v^2 / (2a)`. `v / a` is the
+     braking time, and D already holds it. Choose the part by the time left, as written. Do
+     not take the lesser of the two formulas: the second is never above the first, so that
+     is the second one everywhere (ticket 0036).
+   - **Departure**: the same function of `tau`. `s` still counts from F towards the station,
+     and `tau` grows towards earlier ticks. In time the train starts at the station `D`
+     seconds before F, speeds up at a, then goes at v up to F. Do not measure `s` from the
+     station and do not count `tau` from the start of the stretch.
+   - **Run shorter than the braking distance**, `dist < v^2 / (2a)`: possible only with v from
+     step 4, never with v'. Then `D < v / a`, so there is no cruise part. The formula of the
+     brake part is negative while `left > sqrt(2 * dist / a)`: the train stands at F (s = 0)
+     for those seconds, less than `v / (2a)` of them, and then brakes from `sqrt(2 * a * dist)`,
+     which is below v. D is not shortened and the braking is not made stronger.
+   - **Stop pressed early** (departure: Start pressed late, or the rider seen before) is the
+     fit of step 5: `D = T`, so the outermost stretch tick has `left = 0` and lies at the
+     station.
+   - In the cruise part s is below `dist` by itself; the only clamp needed is the 0 above.
+
+   So along a run the train never goes back, no step is faster than v, and it slows down
+   only in the brake part. Stretch ticks after D are not part of the leg. When no stretch
+   tick has `tau <= D`, F7 does not apply.
 
 When F7 applies, the station counts as touched (F6) even if no extension tick lands in
 its zone, provided the outermost extension tick is at most `f6_max_overshoot_m` [300]
@@ -587,6 +630,14 @@ The rider's summary screen is built from `legs` and `rides`.
   cases behind review finding 1 and the F2 change: a rider who gets off at Paatei
   Modiin and walks on, waits, or loses the fix, with and without iOS speeds, the
   mirror, and walks above the Jerusalem and Tel Aviv tunnels.
+- **F7 runs** (`e-f7run-*`): 16 to 17 km without a fix to and from Jerusalem Navon at 16, 19,
+  25 and 40 m/s, the fit both ways, and runs shorter than the braking distance.
+- **Zone ends** (`e-zone-end-*`): two rides past Rosh HaAyin North that come out in two parts
+  when a zone end or `m` is rounded to a whole metre, or on geometry 2026-12-20.2.
+- **Turn with a tie** (`e-turntie-*`): a car that turns past a line's end, or whose last fast fix
+  comes twice, and then stands at a home in another station's zone (F5 rule 1), with controls.
+- **Past a line's end** (`e-line-end-*`): a tick without a fix that F8 places 0.05 m past the
+  coast line's end, before the junction.
 
 ### Invariants (property tests on each platform)
 
@@ -606,6 +657,13 @@ The rider's summary screen is built from `legs` and `rides`.
    `speed_mps` is at least `f4_min_speed_mps` [8]. The next one can start at that sample.
    The addition is needed because the filter goes by the speed field of the fixes and C7 by
    their positions. Do not test plain C7 on random traces: a correct filter can fail it.
+
+8. On an F7 run, the `extrapolated` samples and the `gps` sample F beside them, no step
+   between neighbours is faster than `f7_max_fit_speed_mps` [50], or than the largest
+   `speed_mps` of the recording when that is more: track distance over the difference of
+   the ticks' `t_ms`, with 0.05 m to spare for the rounding of `m`. And the track distance
+   from F never shrinks from one sample outward to the next. The model also checks the exact
+   shape of F7 step 6 against its own v, D and dist (`f7_profile` in `properties.py`).
 
 ### Server check C7: the longest slow stretch
 
@@ -780,3 +838,27 @@ From `docs/reviews/W04-round3-mutants.md`: text only, the model did all of this 
 4. Turn-off without a track: which positions count on a step over three lines (M5).
 5. Invariant 7 no longer asks for plain C7, and the C7 section says when an honest ride can
    fail it (M1). A platform that tests invariant 7 with plain C7 must change that test.
+
+## Changes in the fourth W04 fix round (2026-12-23)
+
+From ticket 0036. `filter_version` stays 1.
+
+1. F7 step 6, the profile: cruise while more than `v / a` seconds are left, brake after. The
+   old formula, `min(v * tau, dist - (a/2) * (D - tau)^2)`, was the brake part everywhere: the
+   train stood at F, for minutes on a long run, and then went at up to 130 m/s. Which ticks
+   are extension ticks, the station, `profile` or `fit` and D are unchanged. An extension tick
+   of the cruise part now lies nearer the station than before. So a slow train enters the
+   station zone a few ticks earlier, which F6 cuts there, and after a gap in the ticks the
+   last extension tick can be within the 300 m of F6 step 2 where it was not before.
+2. Section 5: invariant 8, the cases `e-f7run-*` and `e-zone-end-*`.
+
+## Changes after the re-check of the third W04 fix round (2026-12-23)
+
+From `docs/reviews/W04-round3-recheck.md`. `filter_version` stays 1.
+
+1. F5 rule 1: the split tick is never before G's last fix (finding 1). Before, a turn-around
+   whose last two fast fixes lay at one place could publish a stay of any length.
+2. Section 1: the time of a fix is the `t_ms` of its tick (finding 6). Text only, the model did
+   this before.
+3. Position to coordinates: a position past the end of its line (finding 7). Text only.
+4. Section 5: the cases `e-turntie-*` and `e-line-end-*`.
