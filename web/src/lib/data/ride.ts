@@ -35,6 +35,7 @@ const median = (xs: number[]): number | null => {
 
 export interface RideSummary {
   samples: number;
+  /** Share of the samples whose data state is known. Null when there are none. */
   connected_share: number | null;
   latency_ms_p50: number | null;
   rsrp_p50: number | null;
@@ -42,13 +43,16 @@ export interface RideSummary {
   up_kbps_p50: number | null;
   probe_fail_share: number | null;
   dropouts: number;
+  /** Shares of the samples whose radio was read. Empty when there are none. */
   rat_share: Record<string, number>;
 }
 
 export function summarizeRide(file: RideFile, samples: RideSample[]): RideSummary {
   const nums = (k: string) => samples.map((s) => s[k]).filter((v): v is number => typeof v === 'number');
-  const withState = samples.filter((s) => typeof s.data_state === 'string');
-  const connected = withState.filter((s) => s.data_state === 'connected').length;
+  // Samples whose data state is known. Out of service there is no data, whatever data_state
+  // says. In service, 'unknown' means that the data state was not read (ticket 0027).
+  const withState = samples.filter((s) => s.in_service === false || (s.in_service === true && s.data_state !== 'unknown'));
+  const connected = withState.filter((s) => s.in_service && s.data_state === 'connected').length;
   const probes = samples.filter((s) => typeof s.probe_ok === 'boolean');
   const failed = probes.filter((s) => s.probe_ok === false).length;
   const rats: Record<string, number> = {};

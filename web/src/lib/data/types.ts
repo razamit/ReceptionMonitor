@@ -144,7 +144,14 @@ export interface TombstonesFile extends FileMeta {
   ride_ids: string[];
 }
 
-/** One decoded public sample. Only fields the site uses are typed. */
+/**
+ * One decoded public sample. Only fields the site uses are typed.
+ *
+ * rat, in_service and data_state (with transport) come from one radio reading, so they are
+ * all present or all absent. Absent means that the radio was not read at that moment: the
+ * sample is unknown, never "no service". Test `in_service === false`, not `!in_service`.
+ * In service, a data_state of 'unknown' means that only the data state was not read.
+ */
 export interface RideSample {
   t_offset_s: number;
   line_id: string | null;

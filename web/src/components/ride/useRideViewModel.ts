@@ -5,7 +5,7 @@ import { useAsync } from '../useAsync.ts';
 import { DataError } from '../../lib/data/client.ts';
 import { buildRouteAxis, lineKmToRouteKm, segmentsByLine, type RouteAxis } from '../../lib/data/routeAxis.ts';
 import { decodeRideSamples, isRideId, rideSeries, summarizeRide } from '../../lib/data/ride.ts';
-import type { RideEvent, RideFile } from '../../lib/data/types.ts';
+import type { RideEvent, RideFile, RideSample } from '../../lib/data/types.ts';
 
 export type RideLoad =
   | { state: 'none' }
@@ -16,21 +16,40 @@ export type RideLoad =
   | { state: 'loading' }
   | { state: 'ready'; file: RideFile };
 
-/** Dropout ranges as [start, end] on the x axis (route km, or minutes without a route). */
-export function dropoutRanges(events: RideEvent[], axis: RouteAxis | null): [number, number][] {
-  const x = (e: RideEvent) => {
-    if (!axis) return e.t_offset_s / 60;
-    return e.line_id !== null && e.track_km !== null ? lineKmToRouteKm(axis, e.line_id, e.track_km, 0.05) : null;
+/**
+ * Dropout bands as [start, end] on the x axis (route km, or minutes without a route). A
+ * dropout can run over samples whose radio was not read; the band is cut there, so one
+ * dropout can give more than one band. The number of dropouts comes from the events.
+ */
+export function dropoutRanges(events: RideEvent[], samples: RideSample[], axis: RouteAxis | null): [number, number][] {
+  const x = (s: RideSample) => {
+    if (!axis) return s.t_offset_s / 60;
+    return s.line_id !== null && s.track_km !== null ? lineKmToRouteKm(axis, s.line_id, s.track_km, 0.05) : null;
   };
   const out: [number, number][] = [];
   let start: number | null = null;
   for (const e of [...events].sort((a, b) => a.t_offset_s - b.t_offset_s)) {
-    if (e.kind === 'dropout_start') start = x(e);
-    if (e.kind === 'dropout_end' && start !== null) {
-      const end = x(e);
-      if (end !== null) out.push([Math.min(start, end), Math.max(start, end)]);
-      start = null;
+    if (e.kind === 'dropout_start') start = e.t_offset_s;
+    if (e.kind !== 'dropout_end' || start === null) continue;
+    const from = start;
+    start = null;
+    // Each run of samples out of service, up to and with the sample after it.
+    let run: (number | null)[] = [];
+    const close = () => {
+      const xs = run.filter((v): v is number => v !== null);
+      if (xs.length > 0) out.push([Math.min(...xs), Math.max(...xs)]);
+      run = [];
+    };
+    for (const s of samples) {
+      if (s.t_offset_s < from || s.t_offset_s > e.t_offset_s) continue;
+      if (s.in_service === false) {
+        run.push(x(s));
+      } else if (run.length > 0) {
+        run.push(x(s));
+        close();
+      }
     }
+    close();
   }
   return out;
 }
@@ -88,7 +107,7 @@ export function useRideViewModel(base: string) {
       file, route, axis, samples,
       summary: summarizeRide(file, samples),
       series: rideSeries(samples, axis),
-      dropouts: dropoutRanges(file.events, axis),
+      dropouts: dropoutRanges(file.events, samples, axis),
       from: station(file.ride.from_station),
       to: station(file.ride.to_station),
     };

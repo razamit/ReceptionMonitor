@@ -1,7 +1,7 @@
 // Public ride files for a few simulated rides: samples every 5 s along the route,
 // with line_id, track_km and segment_id and never coordinates.
 import { routeKmToLineKm, segmentAt } from '../../src/lib/data/routeAxis.ts';
-import { round } from './rng.mjs';
+import { makeRng, round } from './rng.mjs';
 
 export const SAMPLE_COLUMNS = [
   't_offset_s', 'line_id', 'track_km', 'segment_id', 'loc_source', 'speed_mps', 'rat', 'display_override',
@@ -35,11 +35,8 @@ export function rideFile(rng, ride, byLine, geomVersion, meta) {
   const start = ride.from.route_km;
   const dir = ride.reversed ? -1 : 1;
   const rows = [];
-  const events = [];
   let downBytes = 0;
   let upBytes = 0;
-  let inDropout = false;
-  let lastRat = null;
   for (let i = 0; i < record.sample_count; i++) {
     const t = i * 5;
     const frac = t / ride.duration_s;
@@ -51,14 +48,6 @@ export function rideFile(rng, ride, byLine, geomVersion, meta) {
     const q = Math.min(1, Math.max(0, s.q + 0.08 * rng.normal()));
     const dropout = q < 0.3 && rng.next() < 0.6;
     const rat = dropout ? 'NONE' : s.rat === '5G' ? 'NR' : 'LTE';
-    if (dropout !== inDropout) {
-      events.push({ t_offset_s: t, kind: dropout ? 'dropout_start' : 'dropout_end', line_id: at.line_id, track_km: at.km });
-      inDropout = dropout;
-    }
-    if (lastRat !== null && rat !== lastRat && !dropout && lastRat !== 'NONE') {
-      events.push({ t_offset_s: t, kind: 'rat_change', line_id: at.line_id, track_km: at.km, from: lastRat, to: rat });
-    }
-    lastRat = rat;
     const android = ride.platform === 'android';
     const down = !dropout && i % 12 === 6 ? Math.round(s.metrics.down_kbps * (0.7 + 0.6 * rng.next())) : null;
     const up = !dropout && i % 24 === 18 ? Math.round(s.metrics.up_kbps * (0.7 + 0.6 * rng.next())) : null;
@@ -77,10 +66,55 @@ export function rideFile(rng, ride, byLine, geomVersion, meta) {
       probeOk, down, up, dropout && i % 12 === 6 ? 'no_network' : null,
     ]);
   }
+  addUnread(makeRng(parseInt(ride.ride_id.slice(0, 8), 16)), rows);
   record.sample_count = rows.length;
   record.test_bytes_down = downBytes;
   record.test_bytes_up = upBytes;
-  return { ...meta, ride: record, samples: { columns: SAMPLE_COLUMNS, rows }, events };
+  return { ...meta, ride: record, samples: { columns: SAMPLE_COLUMNS, rows }, events: rideEvents(rows) };
+}
+
+const COL = Object.fromEntries(SAMPLE_COLUMNS.map((c, i) => [c, i]));
+/** Everything that comes from the radio reading. It is null together when there was none. */
+const RADIO_COLUMNS = ['rat', 'display_override', 'in_service', 'data_state', 'rsrp', 'rsrq', 'sinr', 'band'];
+
+/**
+ * Samples whose radio, or only its data state, was not read (ticket 0027). The generator is
+ * its own, so the other values of the files do not depend on it.
+ */
+function addUnread(rng, rows) {
+  const unread = (i) => RADIO_COLUMNS.forEach((c) => { rows[i][COL[c]] = null; });
+  const off = (i) => rows[i]?.[COL.in_service] === false;
+  // The middle of the first dropout of three samples or more.
+  const inside = rows.findIndex((_, i) => off(i - 1) && off(i) && off(i + 1));
+  const start = rng.int(0, Math.max(0, rows.length - 12));
+  const length = rng.int(3, 8);
+  for (let i = start; i < Math.min(rows.length, start + length); i++) unread(i);
+  if (inside >= 0) unread(inside);
+  const from = rng.int(0, Math.max(0, rows.length - 12));
+  for (const row of rows.slice(from, from + rng.int(2, 6))) if (row[COL.in_service]) row[COL.data_state] = 'unknown';
+}
+
+/** Events by the rules of the server: a dropout looks past unread samples between two samples out of service. */
+function rideEvents(rows) {
+  const events = [];
+  const place = (row) => ({ line_id: row[COL.line_id], track_km: row[COL.track_km] });
+  const add = (row, kind, more = {}) => events.push({ t_offset_s: row[COL.t_offset_s], kind, ...place(row), ...more });
+  let last = -1; // the last sample of the open dropout
+  rows.forEach((row, i) => {
+    const service = row[COL.in_service];
+    if (service === null) return;
+    if (!service) {
+      if (last < 0) add(row, 'dropout_start');
+      last = i;
+      return;
+    }
+    if (last >= 0) add(rows[last + 1], 'dropout_end');
+    last = -1;
+    const before = rows[i - 1];
+    if (before?.[COL.in_service] && before[COL.rat] !== row[COL.rat]) add(row, 'rat_change', { from: before[COL.rat], to: row[COL.rat] });
+  });
+  if (last >= 0) add(rows[Math.min(last + 1, rows.length - 1)], 'dropout_end');
+  return events;
 }
 
 function segAt(byLine, at) {
