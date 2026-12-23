@@ -1,6 +1,6 @@
-"""Rules C, D, F and G of the server re-check on honest rides: recordings through the privacy
-filter, trains over every junction, and the stored expected rides. None may be refused, but
-the crawl of ticket 0032."""
+"""The server re-check on honest rides: recordings through the privacy filter, trains over every
+junction, and the stored expected rides. None may be refused, but the crawl of ticket 0032, and
+the server finds the filter's own station pair."""
 
 import json
 import time
@@ -8,13 +8,17 @@ import time
 import pytest
 
 from ingest_ref import checks
+from ingest_ref.config import load_config
 from ingest_ref.paths import SCHEMA
+from ingest_ref.recheck_ends import EndLimits
 from ingest_ref.recheck_legs import slow_stretch_s
 from ingest_ref.recheck_track import Limits, RideTrack, kept_lines, parts
 
-from recheck_rides import EXTRA, GPS, INTER, filtered, go, points_on, refused_by, stand
+from recheck_rides import EXTRA, GPS, INTER, filtered, go, points_on, recording, refusals, refused_by, stand
 
 from privacy_ref.geo import Bundle, along as path_at  # noqa: E402
+from privacy_ref.model import filter_recording  # noqa: E402
+from privacy_ref.paths import load_params  # noqa: E402
 from privacy_ref.properties import slow_stretch_s as filter_slow_stretch_s  # noqa: E402
 
 
@@ -23,12 +27,20 @@ def lim(cfg):
     return Limits.load(cfg)
 
 
+@pytest.fixture(scope="module")
+def ends(cfg):
+    return EndLimits.load(cfg)
+
+
 # ---- honest rides through the filter --------------------------------------------------
 def honest(g, lim, points, **kw):
-    """The filter's rides of a recording; none may be refused."""
-    rides = [RideTrack.place(g, r["samples"], lim) for r in filtered(g, points, **kw)]
-    assert [refused_by(r) for r in rides] == [""] * len(rides)
-    return rides
+    """The filter's rides of a recording; the finish lets each pass with the filter's stations."""
+    rides = filtered(g, points, **kw)
+    tracks = [RideTrack.place(g, r["samples"], lim) for r in rides]
+    ends = EndLimits.load(load_config())
+    for r, track in zip(rides, tracks):
+        assert checks.recheck(track, ends) == (None, (r["from_station"], r["to_station"])), refusals(track, ends)
+    return tracks
 
 
 BEFORE, AFTER = go(70700, 77000), go(77000, 81900)
@@ -64,6 +76,29 @@ def test_honest_tunnel(g, lim):
     for points in (way, way[::-1]):
         ride, = honest(g, lim, points, jitter_ms=900)
         assert ride.source.count(EXTRA) > 50
+
+
+def test_honest_runs_slower_than_8_mps(g, lim, ends):
+    """F7 step 5 fits a slow speed to a run under 480 m, shorter than the braking distance of
+    the train's own speed. Rule A5 allows it, and C7 too, with a track stop of 460 s before it."""
+    slow = []
+    for back in (10, 40, 60):  # F in front of the airport's zone, 388 m before its platform
+        f = 10554 - back
+        for mps in (58, 60):
+            for dark in (57, 60, 64):
+                fast = [("a1", f - (13 - k) * 5 * mps, mps) for k in range(14)]
+                stop = [("a1", 5700 + 2 * k, 0.5) for k in range(92)]
+                way = [*[("a1", m, 30) for m in range(300, 5700, 150)], *stop, *[
+                    ("a1", m, 30) for m in range(5900, int(fast[0][1]), 150)], *fast, *[None] * dark]
+                for points in (way, way[::-1]):
+                    debug = []
+                    rides = filter_recording(recording(g, points, dark_ms=1000, jitter_ms=0), g, load_params(), None, debug)["rides"]
+                    for r, d in zip(rides, debug):
+                        track = RideTrack.place(g, r["samples"], lim)
+                        assert checks.recheck(track, ends) == (None, (r["from_station"], r["to_station"]))
+                        if EXTRA in track.source and (v := min(f7["v"] for f7 in d["f7"])) < 8:
+                            slow.append((v, slow_stretch_s(track)))
+    assert len(slow) >= 10 and min(slow)[0] < 7.5 and max(seconds for _, seconds in slow) >= 460, slow
 
 
 def test_honest_cut_first_and_last_leg(g, lim):
@@ -143,7 +178,7 @@ def test_a_long_crawl_with_a_fast_speed_field_is_refused_by_c7_alone(g, lim):
 
 # ---- the stored rides -----------------------------------------------------------------
 def stored_rides():
-    """(case, bundle, samples with the filter's own line and m) of every expected ride."""
+    """(case, bundle, samples with the filter's own line and m, stations) of every expected ride."""
     folder, bundles = SCHEMA / "fixtures" / "privacy", {}
     for path in sorted((folder / "cases").glob("*.json")):
         case = json.loads(path.read_text())
@@ -154,19 +189,21 @@ def stored_rides():
         for ride in case["expected"]["rides"]:
             keys = ("tick", "t_offset_s", "lat", "lon", "loc_source", "line", "m", "accuracy_m", "speed_mps")
             yield path.stem, name, bundles[name], [
-                {k: v for k, v in zip(keys, row) if v is not None} for row in ride["samples"]]
+                {k: v for k, v in zip(keys, row) if v is not None} for row in ride["samples"]], (
+                    ride["from_station"], ride["to_station"])
 
 
-def test_no_stored_expected_ride_is_refused(lim):
+def test_no_stored_expected_ride_is_refused(lim, ends):
     params = json.loads((SCHEMA / "params.json").read_text())["filter"]
-    count, refused, start = {"real": 0, "synthetic": 0}, [], time.time()
-    for case, name, bundle, samples in stored_rides():
+    count, refused, start = {"real": 0, "synthetic": 0, "with a run": 0}, [], time.time()
+    for case, name, bundle, samples, pair in stored_rides():
         ride = RideTrack.place(bundle, samples, lim)
         for s, kept in zip(samples, ride.kept):  # the filter's own line is always kept
             assert any(line == s["line"] and abs(m - s["m"]) < lim.position_tol_m for line, m in kept), (case, s)
         assert slow_stretch_s(ride) <= filter_slow_stretch_s(samples, ride.g, params) + 60, case
-        if letters := refused_by(ride):
-            refused.append((case, letters))
+        if checks.recheck(ride, ends) != (None, pair):
+            refused.append((case, pair, checks.recheck(ride, ends), refusals(ride, ends)))
+        count["with a run"] += EXTRA in ride.source
         count["real" if name.startswith("20") else "synthetic"] += 1
     print(count, f"{time.time() - start:.0f} s")
     assert refused == []

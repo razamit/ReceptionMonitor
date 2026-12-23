@@ -4,6 +4,8 @@ by hand on a small test network, and recordings for the privacy filter."""
 import random
 
 from ingest_ref import recheck_legs as legs
+from ingest_ref.recheck_ends import (passes_through, rule_a0, rule_b, run_at, run_failures, stations_pair,
+                                     stations_within)
 from ingest_ref.recheck_track import RideTrack
 
 from privacy_ref.geo import Bundle
@@ -42,6 +44,15 @@ def samples_on(g, line, *stretches):
             s["speed_mps"] = field
         out.append(s)
         t += dt
+    return out
+
+
+def joined(g, *parts, dt=5):
+    """Samples of parts (line, stretches...) one after the other, dt seconds apart."""
+    out = []
+    for line, *stretches in parts:
+        t0 = out[-1]["t_offset_s"] + dt if out else 0
+        out += [{**s, "t_offset_s": s["t_offset_s"] + t0} for s in samples_on(g, line, *stretches)]
     return out
 
 
@@ -89,10 +100,11 @@ def along(t0, m0, *legs_):
 
 
 # ---- recordings for the filter --------------------------------------------------------
-def recording(g, points, seed=1, jitter_ms=40):
-    """points: per tick None (no fix) or (line, m, speed or None)."""
+def recording(g, points, seed=1, jitter_ms=40, dark_ms=5000):
+    """points: per tick None (no fix) or (line, m, speed or None). dark_ms: the time next to a
+    tick without a fix."""
     rng, ticks, t = random.Random(seed), [], 0
-    for p in points:
+    for p, after in zip(points, [*points[1:], None]):
         tick = {"t_ms": t}
         if p is not None:
             lat, lon = g.latlon((p[0], p[1]))
@@ -100,7 +112,7 @@ def recording(g, points, seed=1, jitter_ms=40):
             if p[2] is not None:
                 tick["fix"]["speed_mps"] = float(p[2])
         ticks.append(tick)
-        t += 5000 + rng.randint(0, jitter_ms)
+        t += (dark_ms if p is None or after is None else 5000) + rng.randint(0, jitter_ms)
     return {"filter_version": 1, "geom_version": g.geom_version, "wall_ms_at_t0": 1798000000000, "ticks": ticks}
 
 
@@ -115,3 +127,23 @@ def filtered(g, points, **kw):
     result = filter_recording(recording(g, points, **kw), g, load_params())
     assert result["status"] == "ok", result
     return result["rides"]
+
+
+# ---- the finish as a whole ------------------------------------------------------------
+def refusals(ride, ends) -> list:
+    """The names of everything that refuses the ride, with A by its conditions. For a run no
+    station takes, the station with the fewest failures speaks."""
+    if rule_a0(ride):
+        return ["A0"]
+    names, choices = {"B"} if rule_b(ride) else set(), []
+    for end in (False, True):
+        near = [st for st in ride.g.stations if st.id in stations_within(ride, ends, len(ride) - 1 if end else 0)
+                and not passes_through(ride, ends, st.id)]
+        run = run_at(ride, end)
+        failures = {st.id: run_failures(ride, ends, run, st) if run else [] for st in near}
+        names |= {"H"} if not near else set(min(failures.values(), key=len))
+        choices.append([sid for sid, failed in failures.items() if not failed])
+    if all(choices) and not any(a != b for a in choices[0] for b in choices[1]):
+        names.add("H")
+    assert (stations_pair(ride, ends) is None) == bool(names - {"B"})
+    return sorted(names | set(refused_by(ride)))

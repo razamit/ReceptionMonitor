@@ -15,6 +15,8 @@ from ingest_gen.mutations import run_upload
 from ingest_ref import checks, clock
 from ingest_ref.config import with_values
 from ingest_ref.model import Model
+from ingest_ref.recheck_ends import EndLimits, stations_pair, stations_within
+from ingest_ref.recheck_track import Limits, RideTrack
 from ingest_ref.server import Server
 
 
@@ -316,22 +318,24 @@ def test_finish_compares_the_header_sample_count(cfg, ride):
 
 def test_same_station_at_both_ends_is_no_pair(g, cfg):
     """M14: a ride that starts and ends at one station has no station pair (C3)."""
-    limit = cfg["server_checks"]["c3_max_overshoot_m"]
+    limits, ends = Limits.load(cfg), EndLimits.load(cfg)
     for st in g.stations:
         on = st.on[0]
         lat, lon = g.by_id[on["line"]].point_at(on["m"])
-        smp = {"lat": round(lat, 5), "lon": round(lon, 5)}
-        if len(checks.near_stations(g, smp, limit)) == 1:
-            assert checks.stations_pair(g, [smp, dict(smp)], limit) is None
+        smp = {"lat": round(lat, 5), "lon": round(lon, 5), "t_offset_s": 0, "loc_source": "gps"}
+        ride = RideTrack.place(g, [smp, dict(smp, t_offset_s=5)], limits)
+        if len(stations_within(ride, ends, 0)) == 1:
+            assert stations_pair(ride, ends) is None
             return
     raise AssertionError("no lone station found")
 
 
 def test_stop_is_measured_over_consecutive_slow_steps(cfg, ride):
     """M16: three still steps of 500 s make one 1,500 s stop (soft C4); two make
-    1,000 s (accepted). No single step passes the 1,200 s limit."""
+    1,000 s (none). No single step passes the 1,200 s limit. Asked of the soft checks alone:
+    rule C refuses both rides before them (ticket 0025)."""
     i = len(ride["samples"]) // 2
-    for still, expect in [(2, "accept"), (3, "soft")]:
+    for still, expect in [(2, []), (3, ["C4"])]:
         r = copy.deepcopy(ride)
         s = r["samples"]
         for x in s[i + 1:]:
@@ -339,4 +343,5 @@ def test_stop_is_measured_over_consecutive_slow_steps(cfg, ride):
         for k in range(still):
             s.insert(i + 1 + k, dict(copy.deepcopy(s[i]), t_offset_s=s[i]["t_offset_s"] + 500 * (k + 1)))
         r["header"].update(duration_s=s[-1]["t_offset_s"], sample_count=len(s))
-        assert run_upload(Server(cfg, NOW), r, [len(s)])[1] == expect
+        assert checks.soft_checks({"header": r["header"], "chunks": {0: {"samples": s}}}, cfg) == expect
+        assert run_upload(Server(cfg, NOW), r, [len(s)])[1:] == ("hard", "C3")
