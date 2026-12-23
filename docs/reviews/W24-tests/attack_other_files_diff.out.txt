@@ -1,0 +1,5 @@
+N. 11 weekly copies: every number of route_stats and segment_stats follows from the ride files
+W. week rides: received week read from the first copy, right for 162 of 192 (accepted by the plan)
+H. held rides: 6; received week pinned although only the month is public: 0, wrong guesses 0
+F. rides that left without a tombstone: 24; filter version 2 is right for 24
+exit 1
