@@ -62,7 +62,7 @@
       "type": "boolean"
     },
     "data_state": {
-      "description": "unknown means the radio was read but the data state was not reported.",
+      "description": "unknown means the radio was read but the data state was not reported. With in_service true it counts as service, never as missing data.",
       "enum": [
         "connected",
         "connecting",

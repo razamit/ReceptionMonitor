@@ -7,12 +7,14 @@ from ingest_ref import summaries as S
 
 
 def smp(t, state="on", **kw):
-    """on: LTE in service with data; off: no service; nodata: in service, no data; None: the
-    radio was not read. Positions run 100 m a sample from km 10."""
+    """on: LTE in service with data; off: no service; nodata: in service, no data; unread: in
+    service, data state unknown; None: the radio was not read. Positions run 100 m a sample
+    from km 10."""
     s = {"t_offset_s": t, "line_id": "coast", "track_km": 10 + t / 50, "segment_id": f"coast-{int(10 + t / 50)}"}
     if state is not None:
         s.update({"on": {"rat": "LTE", "in_service": True, "data_state": "connected"},
                   "nodata": {"rat": "LTE", "in_service": True, "data_state": "disconnected"},
+                  "unread": {"rat": "LTE", "in_service": True, "data_state": "unknown"},
                   "off": {"rat": "NONE", "in_service": False, "data_state": "disconnected"}}[state],
                  transport="cellular")
     s.update(kw)
@@ -108,3 +110,60 @@ def test_shares_and_distance_are_of_the_known_part():
 
 def test_a_gap_counts_at_most_60_seconds():
     assert S.ride_values([smp(0), smp(300), smp(305)])["seconds"] == 65
+
+
+# ---- data state unknown: the radio was read, the data state was not ------------------------
+def test_an_unread_data_state_is_service_and_no_missing_data():
+    ride = run("on", "unread", "unread", "on", "on")
+    assert S.events(ride) == []
+    v = S.ride_values(ride)
+    assert (v["seconds"], v["connected_share"], v["nr_share"], v["track_km"]) == (20, 1.0, 0.0, pytest.approx(0.4))
+    row, = S.all_rows(ride).values()
+    assert (row["seconds"], row["no_service_s"], row["no_data_s"], row["data_unknown_s"]) == (20, 0, 0, 10)
+    assert S.segment_connected_share(row) == 1.0
+    assert S.class_rows(ride)[("coast-10", "4G")]["data_unknown_s"] == 10
+
+
+def test_the_share_of_data_time_leaves_unread_data_time_out_of_the_total():
+    ride = run("on", "unread", "nodata", "off", "on", "on")  # 5 s each, the last one 0
+    ride[1]["rat"] = "NR"
+    v = S.ride_values(ride)
+    assert v["connected_share"] == pytest.approx(10 / 20)  # on, on of on, nodata, off, on
+    assert v["nr_share"] == pytest.approx(5 / 25)  # the radio type was read all the time
+    row, = S.all_rows(ride).values()
+    assert S.segment_connected_share(row) == pytest.approx(10 / 20)
+
+
+def test_a_ride_whose_data_state_was_never_read_has_no_data_share():
+    ride = run(*["unread"] * 6)
+    v = S.ride_values(ride)
+    assert (v["seconds"], v["connected_share"], v["nr_share"], v["dropouts"]) == (25, None, 0.0, 0)
+    assert S.segment_connected_share(*S.all_rows(ride).values()) is None
+
+
+def test_a_no_data_run_looks_past_an_unread_data_state():
+    assert spans(run("nodata", "unread", "nodata", "on")) == [("no_data", 0, 15)]
+    assert spans(run("nodata", None, "unread", "nodata", "on")) == [("no_data", 0, 20)]
+    assert spans(run("nodata", "unread", "on")) == [("no_data", 0, 5)]
+    assert spans(run("nodata", "unread", "unread")) == [("no_data", 0, 5)]
+    assert spans(run("unread", "unread", "nodata", "on")) == [("no_data", 10, 5)]
+    assert spans(run("nodata", "unread", "off", "on")) == [("no_data", 0, 5), ("dropout", 10, 5)]
+
+
+def test_a_dropout_ends_at_an_unread_data_state_because_service_was_seen():
+    assert spans(run("off", "unread", "off", "on")) == [("dropout", 0, 5), ("dropout", 10, 5)]
+    assert spans(run("off", None, "unread", "off", "on")) == [("dropout", 0, 5), ("dropout", 15, 5)]
+    assert spans(run("off", "unread", "nodata", "on")) == [("dropout", 0, 5), ("no_data", 10, 5)]
+
+
+def test_out_of_service_with_an_unknown_data_state_is_a_dropout():
+    ride = [smp(0), smp(5, "off", data_state="unknown"), smp(10)]
+    assert spans(ride) == [("dropout", 5, 5)]
+    row, = S.all_rows(ride).values()
+    assert (row["no_service_s"], row["data_unknown_s"]) == (5, 0)
+    assert S.ride_values(ride)["connected_share"] == pytest.approx(0.5)
+
+
+def test_radio_and_cell_changes_do_not_need_the_data_state():
+    a = smp(0, "unread", cell_id=1)
+    assert [e["kind"] for e in S.events([a, smp(5, "unread", cell_id=2, rat="NR")])] == ["rat_change", "cell_change"]

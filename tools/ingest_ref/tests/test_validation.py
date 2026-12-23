@@ -23,6 +23,7 @@ EXPECT = {
     "speed_jump": ("soft", None), "long_stop": ("soft", None),
     "foreign_operator": ("soft", None), "asn_mismatch": ("soft", None),
     "partial_radio": ("hard", "schema"), "radio_stretches": ("accept", None), "no_radio": ("accept", None),
+    "data_unread": ("accept", None),
 }
 
 
@@ -49,6 +50,16 @@ def test_seeded_rides_have_stretches_without_a_radio_reading(g):
             assert have in (0, 4) and schema.valid("sample", s)
             unread += have == 0
     assert unread > 20
+
+
+def test_seeded_rides_have_unread_and_missing_data_states(g):
+    seen = {}
+    for seed in range(40):
+        for s in R.make_ride(random.Random(seed), g, start_epoch=NOW - 3 * 3600)["samples"]:
+            if s.get("in_service"):
+                assert schema.valid("sample", s)
+                seen[s["data_state"]] = seen.get(s["data_state"], 0) + 1
+    assert seen["unknown"] > 20 and seen["disconnected"] + seen["suspended"] > 5
 
 
 def test_trimmed_ends_fail_c3_unless_another_station_is_near(cfg, g, ride_pool, rng):

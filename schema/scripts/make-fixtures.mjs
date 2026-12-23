@@ -59,6 +59,8 @@ export function buildFixtures() {
       'tunnel-no-service': B.sampleTunnel(),
       'extrapolated-endpoint-error': B.sampleExtrapolated(),
       'minimal': { t_offset_s: 10, lat: 32.0, lon: 34.8, loc_source: 'interpolated', rat: 'LTE', in_service: true, data_state: 'unknown', transport: 'other' },
+      // The radio was read, the data state was not: service, and no missing data.
+      'data-state-unread': { ...B.sampleIos(), data_state: 'unknown' },
       'no-radio': B.sampleNoRadio(),
       'no-radio-with-tests': B.sampleNoRadioTests(),
       'no-radio-probe-failed': { ...B.sampleNoRadio(), probe_ok: false, probe_err: 'timeout', down_bytes: 0, down_ms: 5000, test_err: 'timeout' },

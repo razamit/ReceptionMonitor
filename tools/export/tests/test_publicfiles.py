@@ -30,6 +30,18 @@ def test_payload_lists_only_columns_with_a_value_and_is_order_independent():
     assert out["events"][-1]["track_km"] == 3.0  # the last sample at or before the end
 
 
+def test_an_unread_sample_has_null_in_the_radio_columns():
+    """Ticket 0027: null, never NONE or false. A ride that was never read has no such column."""
+    group = {"rat": "NONE", "in_service": False, "data_state": "unknown", "transport": "none"}
+    unread = dict.fromkeys(group)
+    out = P.staged_payload([s(0, 0, **group), s(1, 5, **unread), s(2, 10, **group), s(3, 15, **unread)],
+                           [e(0, "dropout", 0, 15)])
+    rows = [dict(zip(out["samples"]["columns"], x)) for x in out["samples"]["rows"]]
+    assert [{k: x[k] for k in group} for x in rows] == [group, unread, group, unread]
+    assert [(x["kind"], x["t_offset_s"]) for x in out["events"]] == [("dropout_start", 0), ("dropout_end", 15)]
+    assert P.staged_payload([s(0, 0, **unread)], [])["samples"]["columns"] == ["t_offset_s", "line_id", "track_km"]
+
+
 def test_dropout_without_an_end():
     out = P.staged_payload([s(0, 0)], [e(0, "dropout", 0, None)])
     assert [x["kind"] for x in out["events"]] == ["dropout_start"]

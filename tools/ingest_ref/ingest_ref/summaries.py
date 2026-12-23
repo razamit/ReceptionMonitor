@@ -20,6 +20,14 @@ is unknown:
 - test results in it count as in any other sample.
 With no known second the shares are None, and with less than 1 km known the dropout rate
 is None: the ride counts for its tests, not for its service.
+
+Unread data state (ticket 0027, addition). in_service true with data_state "unknown" means
+that the radio was read and the data state was not. It is service, not missing data:
+- its seconds are in `seconds` and the track in track_km. They are in data_unknown_s, not
+  in no_data_s, and connected_share leaves them out of its total. nr_share does not;
+- a no_data run looks past it, as past an unknown sample. A dropout ends at it, because
+  service was seen. Radio type and cell changes hold as in any other sample.
+Out of service with data_state "unknown" is a dropout like any other.
 """
 
 from __future__ import annotations
@@ -37,10 +45,11 @@ def known(s) -> bool:
 
 
 def state(s):
-    """dropout, no_data or None (connected). Known samples only."""
+    """dropout, no_data, unread (in service, data state unknown) or None (connected). Known
+    samples only."""
     if not s["in_service"]:
         return "dropout"
-    return None if s["data_state"] == "connected" else "no_data"
+    return {"connected": None, "unknown": "unread"}.get(s["data_state"], "no_data")
 
 
 def gaps(samples) -> list:
@@ -62,6 +71,10 @@ def _runs(samples):
         if not known(s):
             continue
         st = state(s)
+        if st == "unread":
+            if not (cur and cur[0] == "dropout"):
+                continue
+            st = None  # service is back: the dropout is over, and no no_data run began
         if cur and cur[0] == st:
             cur[2] = i
             continue
@@ -115,6 +128,7 @@ def _row(pairs) -> dict:
     out = {"sample_count": len(rows), "seconds": sum(sec for _, sec in kn),
            "no_service_s": sum(sec for s, sec in kn if state(s) == "dropout"),
            "no_data_s": sum(sec for s, sec in kn if state(s) == "no_data"),
+           "data_unknown_s": sum(sec for s, sec in kn if state(s) == "unread"),
            "probe_count": sum(s.get("probe_ok") is not None for s in rows),
            "probe_fail_count": sum(s.get("probe_ok") is False for s in rows),
            "latency_med": _median(_latencies(rows)),
@@ -125,6 +139,12 @@ def _row(pairs) -> dict:
         out[f"{d}_test_count"] = sum(s.get(f"{d}_kbps") is not None for s in rows)
         out[f"{d}_kbps_med"] = _median(s.get(f"{d}_kbps") for s in rows)
     return out
+
+
+def segment_connected_share(row):
+    """The segment_stats value of one row: its share of the seconds whose data state is known."""
+    secs = row["seconds"] - row["data_unknown_s"]
+    return (secs - row["no_service_s"] - row["no_data_s"]) / secs if secs else None
 
 
 def _grouped(samples, key) -> dict:
@@ -156,19 +176,20 @@ def cap_counts(samples) -> tuple:
 def ride_values(samples) -> dict:
     """The ride_summaries row: what route_stats reads."""
     pairs = [(s, sec) for s, sec in zip(samples, gaps(samples)) if known(s)]
-    secs = sum(sec for _, sec in pairs)
-    share = lambda hit: sum(sec for s, sec in pairs if hit(s)) / secs if secs else None  # noqa: E731
+    read = [(s, sec) for s, sec in pairs if state(s) != "unread"]
+    total = lambda of: sum(sec for _, sec in of)  # noqa: E731
+    share = lambda hit, of: total([p for p in of if hit(p[0])]) / total(of) if total(of) else None  # noqa: E731
     first = lambda s, a, b: s[a] if s.get(a) is not None else s.get(b)  # noqa: E731
     km = sum(abs(b["track_km"] - a["track_km"]) for a, b in zip(samples, samples[1:])
              if known(a) and a.get("line_id") is not None and a["line_id"] == b.get("line_id"))
-    return {"sample_count": len(samples), "seconds": secs, "track_km": km,
+    return {"sample_count": len(samples), "seconds": total(pairs), "track_km": km,
             "rsrp_med": _median(first(s, "rsrp", "nr_ss_rsrp") for s in samples),
             "sinr_med": _median(first(s, "sinr", "nr_ss_sinr") for s in samples),
             "latency_med": _median(_latencies(samples)),
             "down_kbps_med": _median(s.get("down_kbps") for s in samples),
             "up_kbps_med": _median(s.get("up_kbps") for s in samples),
-            "connected_share": share(lambda s: state(s) is None),
-            "nr_share": share(lambda s: s["rat"] == "NR"),
+            "connected_share": share(lambda s: state(s) is None, read),
+            "nr_share": share(lambda s: s["rat"] == "NR", pairs),
             "dropouts": sum(e["kind"] == "dropout" for e in events(samples))}
 
 

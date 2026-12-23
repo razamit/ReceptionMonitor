@@ -85,6 +85,25 @@ def radio_gaps(ride_id, samples):
             drop_radio(s)
 
 
+def data_gaps(ride_id, samples):
+    """Stretches in service whose data state was not read ("unknown") or was not connected, in
+    about a third of the rides; all of the ride unread in one of 40. Drawn from the ride ID
+    like radio_gaps, and only where the radio was read."""
+    rng, n = random.Random(f"data gaps/{ride_id}"), len(samples)
+    x = rng.random()
+    if x < 0.025:
+        spans = [(0, n, "unknown")]
+    elif x < 0.35:
+        spans = [(rng.randrange(n), rng.choice([1, 1, 2, 3, 8, 30]),
+                  rng.choice(["unknown", "unknown", "disconnected", "suspended"])) for _ in range(rng.randint(1, 6))]
+    else:
+        spans = []
+    for start, length, state in spans:
+        for s in samples[start:start + length]:
+            if s.get("in_service"):
+                s["data_state"] = state
+
+
 def make_ride(rng, g, *, start_epoch, platform=None, attest=False, min_m=6000,
               max_m=25000, mccmnc=None, step_s=5, lean=False, pairs=None):
     """A valid ride: {"ride_id", "ride_secret", "header", "samples", "stations"}.
@@ -132,6 +151,7 @@ def make_ride(rng, g, *, start_epoch, platform=None, attest=False, min_m=6000,
                                  "token": "tok" + "A" * rng.randint(16, 40)}
     ride_id = new_id(rng)
     radio_gaps(ride_id, samples)
+    data_gaps(ride_id, samples)
     return {"ride_id": ride_id, "ride_secret": new_secret(rng), "header": header,
             "samples": samples, "stations": (a_id, b_id) if m0 < m1 else (b_id, a_id)}
 

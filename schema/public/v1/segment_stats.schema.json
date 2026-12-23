@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:receptionmonitor:public:v1:segment_stats",
   "title": "segment_stats/<period>/<trust>.json: per segment, network group, radio class and platform",
-  "description": "Each metric value is over rides: n rides measured it, p50/p10/p90 of the ride medians. One ride counts once per segment. Rows with no ride are omitted. rat_class all is every sample of the ride on the segment.",
+  "description": "Each metric value is over rides: n rides measured it, p50/p10/p90 of the ride medians. One ride counts once per segment. Rows with no ride are omitted. rat_class all is every sample of the ride on the segment, also those whose radio was not read; the other classes hold only samples whose radio was read. connected_share is of the time whose data state was read.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

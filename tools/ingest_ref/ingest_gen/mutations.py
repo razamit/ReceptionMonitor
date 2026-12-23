@@ -42,6 +42,17 @@ def no_radio(rng, ride, g, now):
         R.drop_radio(s)
 
 
+def data_unread(rng, ride, g, now):
+    """Ticket 0027, addition: the radio was read and the data state was not, at the start,
+    for a stretch on the way, and in a sample out of service. Valid."""
+    n = len(ride["samples"])
+    read = dict(rat="LTE", in_service=True, data_state="unknown", transport="other")
+    for start, length in [(0, 3), (n // 2, rng.randint(1, n // 4))]:
+        for s in ride["samples"][start:start + length]:
+            s.update(read)
+    ride["samples"][-2].update(rat="NONE", in_service=False, data_state="unknown", transport="none")
+
+
 def _rebase(ride):
     h = ride["header"]
     h["sample_count"] = len(ride["samples"])
@@ -186,7 +197,7 @@ MUTATIONS = {f.__name__: f for f in [
     hour_date, unknown_field, bad_version, end_outside, start_outside, over_cap,
     extra_samples, duration_mismatch, six_decimals, late_android_field, speed_jump,
     long_stop, foreign_operator, asn_mismatch]}
-NAMED = {f.__name__: f for f in [partial_radio, radio_stretches, no_radio]}
+NAMED = {f.__name__: f for f in [partial_radio, radio_stretches, no_radio, data_unread]}
 
 
 def mutate(rng, base, g, now, name=None):
