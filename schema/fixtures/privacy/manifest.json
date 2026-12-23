@@ -3,7 +3,7 @@
  "params_version": 1,
  "geom_version": "2026-12-20.2",
  "generated": 300,
- "edge": 480,
+ "edge": 481,
  "redrawn_for_margin": 3,
  "coverage": {
   "F1": {
@@ -472,6 +472,7 @@
   "e-mutant-airport-200s-no-fix",
   "e-mutant-airport-stop-split-tick-tie",
   "e-mutant-airport-stop-late-fix",
+  "e-mutant-two-long-stays-split-in-the-first",
   "e-mutant-navon-and-back-no-speed-before-the-tunnel",
   "e-mutant-stops-before-and-after-a-station-without-speed",
   "e-mutant-fix-without-speed-before-a-long-stop",

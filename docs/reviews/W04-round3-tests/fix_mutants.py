@@ -4,8 +4,10 @@
   python fix_mutants.py run ID [ID ...]        # like mutants.py: stored fixtures and Python tests
   python fix_mutants.py cases ID [ID ...]      # which gen/edge_mutants.py cases a port would fail
   python fix_mutants.py wide DIR ID [ID ...]   # traces that are not stored: every case under DIR
-                                               # (gen.platform_cases --out) and the traces of
-                                               # stay_and_turn_traces below
+                                               # (gen.platform_cases --out, without the NI
+                                               # variants) and stay_and_turn_traces below
+  python fix_mutants.py bundle                 # what the junctions and stations of the bundle
+                                               # say about C08, G02, G03 and G09, all of them
 
 Uses the reviewer's harness (mutants.py: throwaway clones of HEAD under R3B_WORK) and the
 reviewer's mutants (mutant_list.py). F5 rule 2 is a new function since then, so the
@@ -127,7 +129,7 @@ def traces(mode, src, root):
     for cid, rec in stay_and_turn_traces(geom, Bundle.load(bundle_path(geom))):
         yield cid, rec, want.get(cid)
     if want:
-        for f in sorted(pathlib.Path(src).glob("*/cases/*.json")):
+        for f in sorted(f for f in pathlib.Path(src).glob("*/cases/*.json") if "-ni" not in f.stem):
             c = decode_case(f.read_text())
             yield f"{f.parts[-3]}/{f.stem}", c["recording"], c["expected"]
 
@@ -154,8 +156,32 @@ def own_run(mode, src, ids):
     return [(mid, got[mid]) for mid in ids]
 
 
+def bundle_facts():
+    """Mutants whose only effect goes through a junction or a merged station: ask all of them."""
+    sys.path.insert(0, str(mutants.SOURCE / "tools/privacy_ref"))
+    from privacy_ref.geo import Bundle
+    from privacy_ref.paths import bundle_path, latest_geom_version, load_params
+    raw = Bundle.load(bundle_path(latest_geom_version()))
+    signs, g02, g03, far = 0, 0, 0, 0.0
+    for a, am, b, bm in raw.junctions:
+        for la, ma, lb, mb in ((a, am, b, bm), (b, bm, a, am)):
+            s = raw.junction_sign(la, ma, lb, mb)
+            (ax, ay), (bx, by) = raw._way(la, ma, 1.0, 1.0), raw._way(lb, mb, 1.0, 1.0)
+            signs, g02 = signs + 1, g02 + ((1 if ax * bx + ay * by >= 0 else -1) != s)
+            ends = [(raw.by_id[x].point_at(m), raw.by_id[x].point_at(m + 50.0)) for x, m in ((la, ma), (lb, mb))]
+            (ax, ay), (bx, by) = [(q[1] - p[1], q[0] - p[0]) for p, q in ends]
+            g03 += (1 if ax * bx + ay * by >= 0 else -1) != s
+            far = max(far, raw.by_id[lb].distance(*raw.latlon((la, ma)))[0])
+    print(f"junction signs {signs}: G02 changes {g02}, G03 changes {g03}; C08: a junction end lies at most "
+          f"{far:.1f} m from the other line")
+    for g in load_params()["filter"]["f6_same_place"]:
+        print("G09: same place", [(st.id, st.underground) for st in raw.stations if st.id in g])
+
+
 def main(argv):
     mutants.MUTANTS = ALL
+    if argv[:1] == ["bundle"]:
+        return bundle_facts()
     if argv[:1] in (["cases"], ["wide"]):
         src = str(pathlib.Path(argv[1]).resolve()) if argv[0] == "wide" else "-"
         ids = argv[2:] if argv[0] == "wide" else argv[1:]

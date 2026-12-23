@@ -103,6 +103,29 @@ def airport_stop_late_fix(bundle, geom):
     return _airport_stop(bundle, geom, 185, 5, 20)
 
 
+@case("F5")
+def two_long_stays_split_in_the_first(bundle, geom):
+    """HaHagana to Modiin; the train stands 200 s at the airport (underground) and 300 s at Paatei
+    Modiin, with no moving fix from before the airport's zone until after Paatei Modiin's. The
+    split belongs in the first stay: F7 then carries the ride into the airport. The mistakes: the
+    station met last wins, or the longer stay. The ride to the airport is lost."""
+    tr = Trace(bundle)
+    p1 = Path(bundle, [(A1, 10.0, A1_AIRPORT)])
+    p2 = Path(bundle, [(A1, A1_AIRPORT, 24391.0), ("modiin", 0.0, 2098.0)])
+    p3 = Path(bundle, [("modiin", 2098.0, 6913.0)])
+    tr.at(A1, 10.0, 5, "platform", 60)
+    s0 = path_s(p1, A1, 10540.0)  # the zone starts at 10554
+    Mover(tr, p1, no_speed=((s0, p1.length - 200.0),), dark=((p1.length - 199.99, p1.length),), cruise=33.0).run()
+    tr.add(None, "train", 180)
+    tr.at(A1, A1_AIRPORT, 3, "train", 5, acc=8.0)
+    Mover(tr, p2, dark=((0.0, p2.length),), cruise=33.0).run()
+    tr.at("modiin", 2098.0, 5, "train", 300)
+    Mover(tr, p3, no_speed=((0.0, 450.0),), cruise=33.0).run()
+    tr.add(None, "platform", 240)
+    rec, labels = tr.recording(geom)
+    return rec, labels, expect(labels, [("tel-aviv-hahagana", AIRPORT)])
+
+
 # ---- F5 rule 1, reversal ------------------------------------------------------------------------
 @case("F5")
 def navon_and_back_no_speed_before_the_tunnel(bundle, geom):
