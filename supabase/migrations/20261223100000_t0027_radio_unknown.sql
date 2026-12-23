@@ -4,7 +4,7 @@
 -- of supabase/harness/run_summary_cases.py.
 --
 -- rat, in_service, data_state and transport are all set or all null, and every other radio
--- field needs them. This changes the definitions of 20261222100400 (process_ride),
+-- field needs them. This changes the definitions of 20261222100800 (process_ride),
 -- 20261223000200 (staging) and 20261223000400 (statistics):
 --   seconds         of samples whose radio was read, in ride_segments and ride_summaries.
 --   data_unknown_s  of those, seconds in service with data_state 'unknown'. They are
