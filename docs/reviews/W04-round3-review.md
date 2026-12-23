@@ -3,8 +3,8 @@
 Reviewer: Fable 5.2, high effort, fresh. Scope: `git diff 2d49a0d..1089d3f` on branch
 fix3-w04-track-stops, without the generated fixtures. The code under review was not changed.
 
-Status: **S1 (privacy) done. S2a (honest rides): H1 done, H2 (the price of fixing finding 1)
-started, see the end of section S2a. Mutants and spec against model against port list: a
+Status: **S1 (privacy) done. S2a (honest rides): H1 and H2 done (H2: the price of fixing finding 1
+and the recommended rule, at the end of section S2a), H3 (finding 6) started. Mutants and spec against model against port list: a
 second reviewer, not in this file yet.** No final verdict yet. Interim verdict after S1: do not merge before finding 1
 is fixed.
 
@@ -153,7 +153,7 @@ Second reviewer (Fable 5.2, high effort), 2026-12-23. Scope: what the filter doe
 who stays on the train. The code under review was not changed. Scripts, all in
 `docs/reviews/W04-round3-tests/`: `hr.py` (honest ride kit on top of `rt.py`),
 `h1_honest_rides.py` and `h1_trips.py` (the H1 grid, 3,740 rides in 12 parts),
-`h2_fix_price.py` (H2). Command, from the repo root, about 80 s on 4 processes:
+`h2_fix_price.py` and `h2_attack_a.py` (H2), `h3_way_in.py` (H3). Command, from the repo root, about 80 s on 4 processes:
 `flock /tmp/rm-heavy.lock tools/privacy_ref/.venv/bin/python docs/reviews/W04-round3-tests/h1_honest_rides.py [-v] [part ...]`.
 
 Words: **whole** is one ride from the first station to the last; **split** is two or more
@@ -339,25 +339,127 @@ false split) and its ends moved to the platform point.
   10 of 10, 93 % published). That rule is older than this round.
 - A train that passes a station without stopping costs nothing.
 
-### H2, the price of fixing finding 1: started, not finished
+### H2, the price of fixing finding 1, and the rule I recommend
 
-Done so far (`h2_fix_price.py walk`, single process):
-- **Finding 2 is finding 1.** In the one missed HaMifratz walk (train stops 100 m short, the
-  next is boarded 300 m on, 105 platform samples) G's last fast fix is at emek m 381 inside
-  the station, and **H's first fast fix, tick 236, is at coast m 25423, 7 m outside the zone**
-  (it starts at 25430): the next train is boarded near the zone's north end and passes 8 m/s
-  just outside. Every other on fix of the 560 s lies in the station. One step of the walk
-  (tick 145 to 146, emek m 334 to coast m 26010) counts as 684 m along the track; it does not
-  matter here.
-- Rules written as copies outside the model (see the script's head): **A**, the review's idea
-  as F5 rule 2 widened; **B**, the same limit as a condition of step 3; **C**, the whole visit
-  to the zone with fast fixes counted, 180 or 240 s. On that walk A, B and C240 all give two
-  rides, Yokneam to HaMifratz and Hutzot HaMifratz to Akko, with 0 platform samples.
+Ran: `h2_fix_price.py stays walk price` and `h2_attack_a.py` (my own attacks on rule A, 9 parts).
+The rules are copies outside the model, swapped in for the run:
+- **A**: F5 rule 2 widened. The on fixes from G's last to H's first that are placed in one
+  station span more than 180 s, wherever G's last and H's first lie.
+- **B**: the same limit as a condition of step 3, rule 2 left alone.
+- **C180, C240**: the whole unbroken visit to the zone counts, fast fixes included.
 
-Not run yet: `h2_fix_price.py stays` (every stay of `a2_station_stay.py` and the `a4` walks
-under each rule) and `h2_fix_price.py price` (the H1 grid under each rule). What I expect and
-did not measure: A and B differ from the model only where finding 1 applies. Its honest form
-is the `nospeed` part: a train that stands 240 s with fixes that carry no speed on the way in,
-or no fix until 100 m past the zone on the way out, is whole today (20 of 20, the stand
-published) and would be split with one stretch lost. No recommendation before those two parts
-have run.
+**Finding 2 is finding 1.** In the one missed HaMifratz walk (105 platform samples) G's last
+fast fix is at emek m 381 inside the station and H's first fast fix, tick 236, is at coast
+m 25423, 7 m outside the zone (it starts at 25430). Every other on fix of the 560 s lies in the
+station. Under A, B and C240 that walk gives two rides and 0 platform samples.
+
+**Privacy (`stays`): every stay of `a2_station_stay.py` and every walk of `a4_junction_change.py`
+under each rule, 1,044 traces.**
+
+| Rule | Most seconds of one stay published | Traces over 185 s |
+|---|---|---|
+| the model | 3,600 | 47 (a2 break 4, leave 4, home 6, sweep 30, a4 walk 3) |
+| A | 150 (a stay of 150 s, published on purpose) | 0 |
+| B | 150 | 0 |
+| C240 | 180 | 0 |
+
+**Honest rides (`price`): the H1 grid, 3,740 rides, under each rule against the model.**
+- The copy of the model's own rule: 0 rides differ, so the copies are faithful.
+- **A and B: 20 rides differ, in 4 rows, all in `nospeed` with a stand of 240 s** (the honest
+  twin of finding 1; today's rule would split them too if the fixes carried a speed). No speed
+  on the way in: 5 whole become 1 split and 4 shortened, 44 % published (the stretch before the
+  station is lost, as in finding 6). No fix or no speed on the way out: 5 split, 76 %.
+  A and B give the same rides in all 3,740.
+- C180: 400 rides differ in 61 rows. Every stand of about 100 s or more is split, and so are
+  most whole routes. Too dear.
+- C240 as written replaces rule 2 and is weaker than today in the plain case: a stand of 155
+  to 170 s stays whole, and a change of train of 150 s is one ride in 5 of 5 (today 3 of 5).
+  The same 20 `nospeed` rides as A. Not recommended.
+
+**My attacks on rule A (`h2_attack_a.py`).** Seconds of the stay published in the worst of 5
+tick phases. Trigger of finding 1 unless said: the next train's fixes carry no speed until
+100 m past the zone.
+
+| Case | The model | Rule A |
+|---|---|---|
+| 900 s, fixes jump between two places 60 m apart inside the zone | 900 | 0 |
+| 900 s, fixes jump out of the zone and back at every fix (60 m before it, 30 m past it) | 900 | 0 |
+| the same, out and back every 30 s | 0 | 0 |
+| a car stands 900 s between the Kiryat Haim and Kiryat Motzkin zones (207 m apart, the nearest pair of the network), fixes jump between the two zones | 905 | 0 |
+| the same, fixes jump between the gap and one zone | 900 (1 of 5) | 0 |
+| 900 s at a place where every second fix is off the corridor (95 and 110 m, 60 and 140 m, 8 and 400 m) | 900, half of it real fixes | 0 |
+| 900 s, no speed on the way in and on the way out (300 m and 100 m, or 5 km and 3 km), or no fix on both | 900 | 0 |
+| 170 s, no speed on both sides | 170 | 0 |
+| the rider walks 20 or 100 m out of the zone along the track, waits 0 or 120 s, walks back | 0 | 0 |
+| a car stands 165 s in the Kiryat Haim zone and 165 s in the Kiryat Motzkin zone | 335 | 335 |
+| the same with 900 s in one of the two or in both | 1,070 to 1,805 | at most 165 |
+| a car stands 7 times 165 s in the Binyamina zone, 120 m apart (no fast stretch forms between) | 1,165 | 0 |
+| a car stands 4 times 165 s in the Binyamina zone, 260 m apart, 3 fast fixes between the stands | 665 | **665** |
+| a stay of 300 or 900 s with a fix only in its first and last 5 or 20 s (the rest no fix, or rejected fixes) | 0 | 0 |
+| a stay of 300 s with fixes in its first 10 s only, the next train without a fix for 8 km (3 km, or a stay of 900 s: 0) | 300, of them 10 from real fixes | the same |
+
+The last row is residual (2) of SPEC.md: the 290 s without a fix are drawn along 8 km of track and show no real place.
+
+Where A starts to cut (`edge`, a stay of 100 to 200 s in 5 s steps): with fast fixes inside
+the zone on both sides A is the model, whole up to 145 s, 3 of 5 at 150 s, cut from 155 s. With
+the trigger, the model publishes every length; A publishes up to 125 s, 2 of 5 at 130 s and
+nothing from 135 s, because the seconds the next train needs to leave the zone count too.
+
+No overlapping zones exist: after `f6_same_place` no two stations' zones meet or overlap on any
+line, the nearest are 207 m apart. No case publishes more of one stand than 180 s under A.
+
+**What A does not close.** Each stand between two fast stretches is judged alone. A road
+vehicle that stands several times inside one zone and makes a fast stretch between the stands
+(3 fixes in a row at 29 km/h or more, 60 m) has every stand of up to 180 s published: 665 s in
+the 877 m of the Binyamina zone, the same as today. No single place is held longer than 180 s,
+and the stands are 260 m apart or more. Two neighbouring stations give 180 s each. A cap on the
+whole visit (C) closes it and costs honest rides (above). I would write it into residual (3)
+and leave it.
+
+**The honest price of A's strictness (`dwell`).** A train Hof HaCarmel to Netanya that stands
+at Binyamina; whole rides of 5 and the share published, by seconds standing.
+
+| Fixes | Rule | 100 | 110 | 120 | 130 | 140 | 150 | 180 | 240 |
+|---|---|---|---|---|---|---|---|---|---|
+| all with speed | model and A | 5 | 5 | 5 | 5 | 5 | 3, 96 % | 0, 88 % | 0, 86 % |
+| no speed from 300 m before the zone to the platform | model | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 5 |
+| the same | A | 5 | 5 | 5 | 4, 89 % | 0, 46 % | 0, 46 % | 0, 45 % | 0, 44 % |
+| no speed from the platform until 100 m past the zone | A | 5 | 5 | 5 | 2, 88 % | 0, 80 % | 0, 80 % | 0, 78 % | 0, 76 % |
+| no speed on both sides | A | 5 | 3, 76 % | 0, 36 % | 0, 36 % | 0, 36 % | 0, 36 % | 0, 35 % | 0, 34 % |
+| no fix from the platform until 100 m past the zone | A | 5 | 5 | 5 | 5 | 5 | 5 | 0, 78 % | 0, 76 % |
+
+So for a phone whose fixes carry no speed around a station (iOS gives -1 at times; how often
+I do not know) the limit on the stand falls from about 150 s to about 130 s, or 110 s when
+both sides lack speed, and the ride loses more than a plain split does (a neighbouring stretch
+goes too, the mechanism of finding 6). A span that counts only the slow steps would give these
+rides the plain 150 s back, but it is blind to fixes that jump (the first two rows of the
+attack table would publish 900 s again), so I do not recommend it.
+
+**Recommendation: rule A.** Wording for SPEC.md F5, in place of rule 2:
+
+> 2. **Station stop**: otherwise, look at the on fixes from G's last to H's first (both
+>    included). For a station S (F6 zones), let `s1` be the first and `s2` the last of them
+>    that is placed in S. If `t(s2) - t(s1) > f5_station_stop_split_s` [180] s for some
+>    station, the split tick is the tick from `s1` to `s2` (both included) whose `t_ms` is
+>    nearest to the mean of `t(s1)` and `t(s2)`; the earliest wins a tie. When more than one
+>    station qualifies, the one whose `s1` is earliest wins. Where G's last and H's first lie,
+>    and what lies between `s1` and `s2` (fixes placed elsewhere, off fixes, ticks without a
+>    fix), does not matter.
+
+- Strictness: a difference of exactly 180,000 ms does not split, 180,001 does. Integers only:
+  compare `2 * t_ms` with `t(s1) + t(s2)`, as the model does now.
+- Still at most one split per pair G, H.
+- It fires whenever today's rule fires, with the same split tick: today's case is the one in
+  which every on fix from G's last to H's first is in S, so `s1` is G's last and `s2` is H's
+  first. Measured: 3,720 of 3,740 honest rides come out the same, and the 20 others are finding 1.
+- Read from the code, not measured: when a split falls between G and H, the earlier leg ends
+  at G's last and the later one starts at H's first whichever tick is chosen (the tick is never
+  H's first, since `s1` wins the tie against `s2`). The tick only bounds F7's outward chain.
+- A, not B: both give the same rides here, but A stays a split, so F7 still works at an
+  underground station on either side, and step 3 keeps one meaning.
+- Residual (3) of F5 then reads: a stay of up to 180 s between two fast stretches inside the
+  zone of a station on the way; several such stands in one zone, or in neighbouring zones, each
+  count alone.
+
+Not done for H2: the model's own tests and `make_fixtures --check` under rule A (the rule lives
+in my script, not in the model); the Swift and Kotlin ports; real recordings.
