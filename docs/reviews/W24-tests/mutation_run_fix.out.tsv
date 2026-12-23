@@ -1,0 +1,50 @@
+BASE	SURVIVED		161s	no mutation
+R01	pgtap	[('supabase/tests/13_weekly_release.test.sql', '	2s	release one week early
+R02	pgtap	[('supabase/tests/13_weekly_release.test.sql', '	2s	release a ride that is not staged
+R03	pgtap	[('supabase/tests/13_weekly_release.test.sql', '	2s	release a ride with a filter version off the list
+R04	export	tests/test_delete.py::test_a_deletion_removes_the_ride_from_every_file	5s	small pair limit one lower
+R05	export	tests/test_replay.py::test_history_equals_model_and_shuffle_changes_no_byte[0]	49s	small pair counted across batches
+R06	pgtap	[('supabase/tests/13_weekly_release.test.sql', '	2s	small pair count includes decided rides
+R07	export	tests/test_delete.py::test_a_deletion_removes_the_ride_from_every_file	7s	batch minimum one lower
+R08	pgtap	[('supabase/tests/13_weekly_release.test.sql', '	2s	batch minimum counts held rides that do not go out
+R09	pgtap	[('supabase/tests/13_weekly_release.test.sql', '	2s	small pair decided in a run that releases nothing (the old model)
+R10	pgtap	[('supabase/tests/13_weekly_release.test.sql', '	2s	held ride does not wait for the month to end
+R11	export	tests/test_delete.py::test_a_deletion_removes_the_ride_from_every_file	15s	held ride carries the month of its start
+R12	export	tests/test_delete.py::test_a_deletion_removes_the_ride_from_every_file	9s	week period from the receive date
+R13	export	tests/test_delete.py::test_a_deletion_removes_the_ride_from_every_file	9s	station pair with direction
+R14	pgtap	[('supabase/tests/13_weekly_release.test.sql', '	2s	batch label one week late
+R15	pgtap	[('supabase/tests/13_weekly_release.test.sql', '	2s	day part boundary 10:00
+R16	pgtap	[('supabase/tests/13_weekly_release.test.sql', '	2s	day part boundary 20:00
+R17	pgtap	[('supabase/tests/13_weekly_release.test.sql', '	2s	month of a week from its Monday
+R18	export	tests/test_delete.py::test_a_deletion_removes_the_ride_from_every_file	5s	ride start in UTC, not Israel time
+R19	pgtap	[('supabase/tests/12_public_views_stats.test.sql	2s	samples kept after staging
+R20	export	tests/test_delete.py::test_a_deletion_removes_the_ride_from_every_file	5s	day part from the UTC hour
+R21	pgtap	[('supabase/tests/13_weekly_release.test.sql', '	2s	held rides of the last week leave a run later (before ticket 0029)
+R22	pgtap	[('supabase/tests/13_weekly_release.test.sql', '	2s	held rides leave one run too late
+R23	pgtap	[('supabase/tests/13_weekly_release.test.sql', '	2s	month compared without its year
+R24	pgtap	[('supabase/tests/13_weekly_release.test.sql', '	2s	no stop without min_batch_rides
+R25	pgtap	[('supabase/tests/13_weekly_release.test.sql', '	2s	no stop without small_pair_rides
+R26	pgtap	[('supabase/tests/12_public_views_stats.test.sql	2s	a server column in the private archive
+T06	export	tests/test_replay.py::test_withheld_history_equals_model_and_shuffle_changes_no_	74s	statistics count rides with a withdrawn filter version
+T07	pgtap	[('supabase/tests/12_public_views_stats.test.sql	2s	segment metric count = all rides
+T08	pgtap	[('supabase/tests/12_public_views_stats.test.sql	2s	route metric count = all rides
+T09	pgtap	[('supabase/tests/12_public_views_stats.test.sql	2s	segment attested includes trust 1
+T10	pgtap	[('supabase/tests/12_public_views_stats.test.sql	2s	held ride also counted in the month of its start week
+T12	pgtap	[('supabase/tests/12_public_views_stats.test.sql	2s	segment connected share ignores no data
+T14	pgtap	[('supabase/tests/12_public_views_stats.test.sql	2s	p10 is p20
+T15	pgtap	[('supabase/tests/12_public_views_stats.test.sql	2s	dropouts per 10 km
+T16	pgtap	[('supabase/tests/12_public_views_stats.test.sql	2s	held ride not counted in its month
+V01	pgtap	[('supabase/tests/03_exporter_and_public_views.t	2s	rides_public shows a withdrawn filter version
+V02	pgtap	[('supabase/tests/03_exporter_and_public_views.t	2s	tombstones name rides that were never released
+V03	pgtap	[('supabase/tests/12_public_views_stats.test.sql	2s	exporter reads samples of quarantined rides
+V04	pgtap	[('supabase/tests/03_exporter_and_public_views.t	2s	rides_public without security_barrier
+P01	export	tests/test_delete.py::test_a_deletion_removes_the_ride_from_every_file	14s	nightly keeps the public file of a deleted ride
+P02	export	tests/test_delete.py::test_a_deletion_removes_the_ride_from_every_file	15s	nightly keeps private objects of deleted rides
+P03	export	tests/test_faults.py::test_a_ride_deleted_while_files_are_written_is_in_no_file_	32s	weekly leaves the file of a withheld or deleted ride public
+P04	export	tests/test_jobs.py::test_a_failure_names_only_the_error_class	42s	CI log prints the error message
+P05	export	tests/test_delete.py::test_a_deletion_removes_the_ride_from_every_file	17s	nightly rewrites index, statistics and tombstones
+P06	export	tests/test_jobs.py::test_the_export_reads_with_the_exporter_role_only	43s	the export reads as the privileged user
+P07	export	tests/test_jobs.py::test_a_remote_database_needs_r2[postgresql://u:p@db.example.	43s	remote database accepted without --r2
+P08	export	tests/test_publicfiles.py::test_payload_lists_only_columns_with_a_value_and_is_o	44s	no_data events published
+P09	export	tests/test_publicfiles.py::test_private_names_do_not_come_from_the_clock	43s	private keys from the clock, not random
+P10	export	tests/test_jobs.py::test_the_jobs_print_one_fixed_line	42s	CI log prints a count

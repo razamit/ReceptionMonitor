@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -17,6 +18,8 @@ def database():
     try:
         psycopg.connect(LOCAL_DSN, connect_timeout=3).close()
     except psycopg.OperationalError:
+        if os.environ.get("CI"):  # a skipped suite must not look like a passed one
+            raise
         pytest.skip("local Supabase database not running")
     return LOCAL_DSN
 

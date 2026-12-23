@@ -49,16 +49,20 @@ language sql immutable set search_path = ''
 as $$ select p_started at time zone 'Asia/Jerusalem' $$;
 
 -- The archive of a ride: its header and samples as uploaded, without ride ID, secret or
--- server columns. Read by the nightly job before stage_ride deletes the samples.
+-- server columns. Read by the nightly job before stage_ride deletes the samples. The header
+-- is an allow list, so a column added to app.rides later stays out until someone puts it
+-- here (W24 review, note 15). Test 12 pins the keys of both parts.
 create function app.ride_archive_json(p_ride_id uuid) returns jsonb
 language sql stable set search_path = ''
 as $$
   select jsonb_build_object(
-    'ride', jsonb_strip_nulls(to_jsonb(r) - array['ride_id', 'secret_hash', 'status', 'trust',
-      'open_until', 'received_date', 'publish_batch', 'content_hash', 'staged_on',
-      'published_on', 'chunk_count', 'attestation_token', 'line_ids', 'from_station',
-      'to_station', 'finish_answer', 'quarantine_reasons', 'period', 'period_rule',
-      'route_id', 'day_part', 'network_group']),
+    'ride', (select jsonb_object_agg(h.key, h.value) from jsonb_each(jsonb_strip_nulls(to_jsonb(r))) h
+             where h.key = any (array['schema_version', 'geom_version', 'platform', 'app_version',
+               'os_version', 'filter_version', 'budget_profile', 'consent_version', 'device_maker',
+               'device_model', 'operator_mccmnc', 'operator_name', 'operator_source', 'sim_mccmnc',
+               'roaming', 'multi_sim', 'started_hour', 'duration_s', 'sample_count',
+               'test_bytes_down', 'test_bytes_up', 'lateral_p50_m', 'lateral_p90_m',
+               'attestation_kind'])),
     'samples', coalesce((select jsonb_agg(jsonb_strip_nulls(to_jsonb(s) - array['ride_id', 'idx',
                            'seq', 'pos', 'line_id', 'track_km', 'segment_id']) order by s.idx)
                          from app.samples s where s.ride_id = r.ride_id), '[]'::jsonb))

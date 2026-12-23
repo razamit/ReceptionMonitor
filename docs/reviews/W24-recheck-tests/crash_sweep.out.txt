@@ -1,0 +1,11 @@
+weekly run of the world: 31 store calls
+ok       delete: 32 points
+ok       crash-nw: 32 points
+ok       crash-w: 32 points
+note     in 3 runs the delete waited for the ride lock while the ride's own file was written
+note     in 8 runs rides/index.json was written with the ride after the delete was answered, and corrected by a later pass or run
+withholding weekly run: 25 store calls
+ok       withhold: 26 points
+nightly run: 10 store calls
+ok       nightly: 11 points
+broken rules: 0

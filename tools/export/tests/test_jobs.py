@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import psycopg
 import pytest
 from export import cli, nightly, weekly
 from export.db import Db, JobRunning
@@ -76,6 +77,21 @@ def test_a_database_error_does_not_reach_the_output(seeded, tmp_path):
 def test_no_connection_prints_no_address(tmp_path):
     r = _cli("weekly", tmp_path, {"RM_DB_URL": "postgresql://someone:hunter2@127.0.0.1:1/postgres"})
     assert (r.returncode, r.stdout, r.stderr) == (1, "", "weekly: failed (OperationalError)\n")
+
+
+def test_the_export_reads_with_the_exporter_role_only(database):
+    """Review finding 19, P06: a read of the public files that ran as the privileged user
+    would hide a missing or a wrong grant until something private is in a file."""
+    db = Db()
+    try:
+        with db.exporter() as q:
+            assert q("select current_user::text as who") == [{"who": "exporter"}]
+            assert q("select count(*) as n from api.rides_public")[0]["n"] >= 0
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                q("select ride_id from app.rides")
+        assert db.one("select current_user::text") == "postgres"
+    finally:
+        db.close()
 
 
 def test_jobs_do_not_overlap(seeded, tmp_path):

@@ -296,8 +296,11 @@ the changes of the W30 fix round (`docs/reports/W30.md`, "Fix round").
     March and 4 April 2027 both give `2027-M04`; station pairs ignore direction;
     `publish_batch` is the run date minus 14 days. The small pair rule is decided once
     per ride, at the first weekly run where it is due and rides are released, by counting the undecided due
-    rides of its own batch (received ISO week) on its pair. A held ride goes out after
-    its batch month with the month as period; the decision is never recounted.
+    rides of its own batch (received ISO week) on its pair. A held ride goes out in the
+    first releasing run where every week of its batch month is due, with the month as
+    period, so all held rides of a month leave together (ticket 0029, W24 fix round:
+    `batch_month(today - 7) > batch_month(received_date)`). The decision is never
+    recounted.
 
 W06 fix round (docs/reviews/W06-review.md, findings 2 and 6; docs/reports/W06.md, "Fix
 round"):

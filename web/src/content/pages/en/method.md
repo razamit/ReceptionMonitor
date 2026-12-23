@@ -60,7 +60,7 @@ Anyone could try to upload made-up rides to lift or sink an operator. Several th
 New rides are released once a week, in batches. All rides received in one week (Monday to Sunday) form a batch, and it goes out in the first weekly release after the following week has ended: 7 to 14 days after upload. Two rules can hold a ride back longer, and early on most rides will wait:
 
 - A batch with fewer than 20 rides waits and joins the next release.
-- A ride on a station pair with fewer than 5 rides in its batch waits for the first release after the calendar month it was received in has ended.
+- A ride on a station pair with fewer than 5 rides in its batch waits until every batch of that month can be released. All the waiting rides of a month go out together, marked with the month and not the week.
 
 A ride deleted before its batch is never published. Releasing in weekly batches makes it harder to tie a ride to a specific trip.
 
