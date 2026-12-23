@@ -19,11 +19,16 @@ into `data/raw/` and checks its MD5. The extract is pinned to a dated file
 is refused. The manifest records the extract, `lines.yaml` and `routes.yaml` hashes and
 the code commit. `data/` and `.venv/` are not in git. The build
 takes about 30 s and writes `schema/geometry/<version>/`, where the version is the
-extract date plus `.N` (for example `2026-12-20.2`). A published version is never
+extract date plus `.N` (for example `2026-12-20.3`). A published version is never
 overwritten: when the output differs from the files already in that folder, the build
-stops and asks for the next `.N` (`build.py --version 2026-12-20.3`). `schema/geometry/LATEST` names the
-newest version. A new extract date gives a new version; rides are then snapped again
-from the archive (plan section 6).
+stops and asks for the next `.N` (`build.py --version 2026-12-20.4`). A new extract date
+gives a new version; rides are then snapped again from the archive (plan section 6).
+
+`schema/geometry/LATEST` names the version in use: the model, the fixture generators, the
+Android build and the site all read it. **`build.py` always rewrites `LATEST`** with the
+version it built. When you build a version that is not to be used yet, put the old value
+back before you commit. Moving `LATEST` is an adoption: `docs/reports/W02.md`, "Adoption
+steps for a geometry version", lists what goes with it.
 
 ## Inputs written by hand
 
@@ -50,6 +55,20 @@ from the archive (plan section 6).
 
 Coordinates are WGS84 longitude, latitude. Chainage is measured in metres in EPSG:2039
 along each line from its first stop.
+
+**Rounding.** Station chainage, platform ranges and zones are in whole metres; a line's
+length and its vertices are in 0.1 m. From 2026-12-20.3 a station value at the end of a line is
+the line's length to 0.1 m, and none lies past it (`chainage_km` in `rmgeo/writers.py`). A
+fix past the end is placed at the line's length, so a zone rounded to a whole metre could
+miss it. `junctions.json` still gives a line's end in whole metres.
+
+**The underground flag** (`underground: true` in `lines.yaml`, by hand) says that phones have no
+fix at the platform, so the privacy filter may carry a ride's end from the last fix to that
+station (F7 in `schema/privacy/SPEC.md`). It is not a description of the building. Set it only
+where that is safe: at a station in the middle of a line it can publish the fixes of a car
+beside the track. Flagged: Ben Gurion Airport, Jerusalem Navon and Modiin Center. Raanana
+South lies in a tunnel and is not flagged, on purpose (`docs/reports/W02.md`, finding 8).
+`tests/test_underground_flags.py` fails when a station lies in a tunnel without a decision.
 
 ## License
 

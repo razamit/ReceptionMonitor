@@ -2,7 +2,7 @@
 -- data contract forbids even if an RPC has a bug.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(41);
 
 -- Geometry: every imported version matches its manifest and W02's chainage.
 select is_empty($$
@@ -58,9 +58,21 @@ select has_index('app', 'rides', 'rides_status_batch', 'rides index on (status, 
 
 select ok((select value from app.config where key = 'accepted_geom_versions') ? '2026-12-20.1',
           'config accepts geometry 2026-12-20.1');
-select ok((select value from app.config where key = 'accepted_geom_versions') ? '2026-12-20.2'
-          and (select value #>> '{}' from app.config where key = 'current_geom_version') = '2026-12-20.2',
-          'config accepts geometry 2026-12-20.2 and makes it current');
+select ok((select value from app.config where key = 'accepted_geom_versions') ? '2026-12-20.2',
+          'config still accepts geometry 2026-12-20.2, which older apps hold');
+select ok((select value from app.config where key = 'accepted_geom_versions') ? '2026-12-20.3'
+          and (select value #>> '{}' from app.config where key = 'current_geom_version') = '2026-12-20.3',
+          'config accepts geometry 2026-12-20.3 and makes it current');
+-- Kilometres times 1000 is not exact in double precision, so "at the end" means within 1 mm.
+select is_empty($$
+  select sl.station_id, sl.line_id, sl.zone_km_end * 1000, extensions.st_m(extensions.st_endpoint(t.geom))
+  from app.station_lines sl join app.track t using (geom_version, line_id)
+  where sl.geom_version = '2026-12-20.3'
+    and abs(sl.zone_km_end * 1000 - extensions.st_m(extensions.st_endpoint(t.geom))) between 0.001 and 1
+$$, 'geometry 2026-12-20.3: a zone that runs to a line end stops at the end, not up to 1 m beside it');
+select ok(app.zone_distance('2026-12-20.3', 'east', 42466.3, 'rosh-haayin-north') < 0.001
+          and app.zone_distance('2026-12-20.2', 'east', 42466.3, 'rosh-haayin-north') between 0.29 and 0.31,
+          'the end of the east line lies in the zone of Rosh HaAyin North, 0.3 m outside it before 2026-12-20.3');
 select ok((select count(*) from app.junctions where geom_version = '2026-12-20.2')
           > (select count(*) from app.junctions where geom_version = '2026-12-20.1'),
           'geometry 2026-12-20.2 has the junction that 2026-12-20.1 missed');
