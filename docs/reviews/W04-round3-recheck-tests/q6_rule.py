@@ -209,6 +209,7 @@ def stored_work(args):
 def main(argv):
     mode = argv[0]
     if mode == "finding1":
+        sys.argv = sys.argv[:1]  # q1_attacks reads its own first argument as a geometry version
         import q1_attacks
         legs.train_stretches = make("sign")
         for fn in (q1_attacks.nahariya_turn, q1_attacks.same_fix, q1_attacks.beit_shean):

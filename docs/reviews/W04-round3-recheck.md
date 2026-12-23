@@ -292,7 +292,7 @@ brakes at 2.5 m/s2 and pulls away at 2 m/s2 ("real") or the built best case for 
 **A closing rule, tried in a copy** (`q6_rule.py`, not needed for the verdict). `sign`: a
 step advances only in the direction of the group before it, so a step back at 8 m/s is not
 a train step (the stand at a station stays). One word in SPEC.md F5 step 3 and one factor
-in `_train_step`.
+in `_train_step`. Its price is small but not nothing, see the last three points.
 
 - Against the leak (`attack`, two places 60, 150, 370 m apart, every tick, best way in,
   25 traces per row): the model publishes 300, 450, 600 and 900 s whole in 25 of 25; `sign`
@@ -304,9 +304,16 @@ in `_train_step`.
   without a speed, 10 % lost): 835 traces give a ride, 195,176 samples. **0 traces differ
   from the model under `sign`**, 0 under `budget`. A pair with a step back came up in 14
   traces, all at sigma 30 m white, and the rides did not change.
-- A second honest run with other seeds, the stored cases replayed with `sign` and the
-  traces of finding 1 under `sign` were still waiting for the machine lock when this was
-  written.
+- A second honest run with other seeds (`honest 4 50 50000`, 835 traces with a ride):
+  **1 of 900 differs under `sign`**, 0 under `budget`; a pair with a step back in 14. So
+  `sign` changed 1 honest ride of 1,800 built ones; which trace and what it lost is not
+  looked at yet.
+- The stored cases replayed with `sign` (`stored sign k 3 4`), the first third: of 261
+  cases 7 have a pair with a step back and **2 would get another expected result** (`g0030`,
+  `g0051`; not looked at why). The other two thirds were still waiting for the machine lock.
+- By the way, the traces of finding 1 with `sign` in place (`finding1`): all eight rows
+  publish 0 s of the stay, the Nahariya, repeated fix and Beit Shean rows included. The step
+  back from the turn is no train step under `sign`. Not a review of the fix of finding 1.
 
 ## Question 3: do SPEC.md, the model and the port list say the same thing?
 
