@@ -14,11 +14,11 @@ data class Stretch(val line: Int, val fromM: Double, val toM: Double) {
 /**
  * A step or path from [from]. [visits] are all lines it is on in travel order, also one it
  * walks 0 m on (a fix exactly at a junction): progress P crosses a junction between each
- * two of them. [stretches] are the visits that have a length, and [length] is their sum.
+ * two of them. [stretches] are the visits that have a length, and [length] is their sum, on
+ * a graph path added up from node to node as in the model, so both have the same double.
  */
-class Step(val from: TrackPos, val visits: List<Stretch>) {
+class Step(val from: TrackPos, val visits: List<Stretch>, val length: Double) {
     val stretches: List<Stretch> = visits.filter { it.fromM != it.toM }
-    val length: Double = stretches.sumOf { it.length }
 
     /** The position at distance [s] along the step, clamped to its ends. */
     fun positionAt(s: Double): TrackPos {
@@ -56,7 +56,7 @@ class TrackGraph(private val bundle: GeometryBundle) {
      * the graph; on different lines the shortest graph path. Null when no path exists.
      */
     fun step(a: TrackPos, b: TrackPos): Step? {
-        if (a.line == b.line) return Step(a, listOf(Stretch(a.line, a.m, b.m)))
+        if (a.line == b.line) return Step(a, listOf(Stretch(a.line, a.m, b.m)), abs(b.m - a.m))
         return shortestPath(a, b, null)
     }
 
@@ -145,7 +145,7 @@ class TrackGraph(private val bundle: GeometryBundle) {
                 visits += Stretch(lineOf[u], mOf[u], mOf[u])
             }
         }
-        return Step(from, visits)
+        return Step(from, visits, dist[dst])
     }
 
     /** Length of a path that lies outside the tunnel ranges of its lines (F7 open length). */
