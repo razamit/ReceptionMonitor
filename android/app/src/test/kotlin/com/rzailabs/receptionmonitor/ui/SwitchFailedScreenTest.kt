@@ -37,6 +37,7 @@ class SwitchFailedScreenTest {
     @After fun close() {
         disk.free()
         scenario?.close()
+        disk.end()
     }
 
     private fun text(id: Int) = app.getString(id)

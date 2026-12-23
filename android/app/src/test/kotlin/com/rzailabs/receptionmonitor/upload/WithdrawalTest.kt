@@ -38,7 +38,8 @@ class WithdrawalTest {
         return UploadCoordinator(
             service = app.service, settings = UploadSettings(settings), rides = rides,
             privacy = { app.container.privacy }, recording = { false }, consent = { true }, appVersionCode = 1,
-            header = { HeaderContext("0.2.0", "16", "samsung", "SM-S921B", consentVersion = consentNow) }, schedule = {},
+            header = { HeaderContext("0.2.0", "16", "samsung", "SM-S921B", consentVersion = consentNow) },
+            scope = app.container.scope, schedule = {},
         )
     }
 

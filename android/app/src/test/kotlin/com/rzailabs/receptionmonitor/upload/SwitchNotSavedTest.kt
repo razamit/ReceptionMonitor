@@ -30,7 +30,7 @@ class SwitchNotSavedTest {
     private val upload get() = container.upload!!
     private val disk = PhoneDisk(app)
 
-    @After fun makeWritable() = disk.free()
+    @After fun endDisk() = disk.end()
 
     private fun agreeAndSwitchOn() {
         container.consent.accept()
@@ -203,6 +203,18 @@ class SwitchNotSavedTest {
         assertFalse(disk.uploadsOn || disk.consentGiven)
         waitUntil { !disk.withdrawalNoted && !upload.switchOffUnsaved }
         assertTrue(app.transport.started.isEmpty())
+    }
+
+    /** "The app will try to save it again", also when the process ends: the job outlives it. */
+    @Test
+    fun aSwitchOffThatIsNotSavedAsksForABackgroundRun() = runBlocking<Unit> {
+        agreeAndSwitchOn()
+        // One run asked for by the switch, one by the start of the app.
+        waitUntil { app.runsAskedFor() >= 2 }
+        val before = app.runsAskedFor()
+        disk.full()
+        switchFails(on = false)
+        assertEquals(before + 1, app.runsAskedFor())
     }
 
     /** The accepted limit, as with a withdrawal: the rider was told that uploads may start again. */

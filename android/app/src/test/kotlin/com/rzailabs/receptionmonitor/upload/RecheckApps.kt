@@ -1,5 +1,6 @@
 package com.rzailabs.receptionmonitor.upload
 
+import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.rzailabs.receptionmonitor.AppContainer
 import com.rzailabs.receptionmonitor.ReceptionMonitorApp
@@ -9,6 +10,7 @@ import com.rzailabs.receptionmonitor.upload.queue.RideBodies
 import com.rzailabs.receptionmonitor.upload.queue.RideStatus
 import com.rzailabs.receptionmonitor.upload.queue.Transport
 import com.rzailabs.receptionmonitor.upload.queue.TransportResult
+import com.rzailabs.receptionmonitor.upload.work.UploadWorker
 import java.util.Collections
 import kotlinx.coroutines.CompletableDeferred
 
@@ -40,6 +42,9 @@ open class RecheckApp : ReceptionMonitorApp() {
     }
 
     override fun createContainer() = AppContainer(this) { c -> UploadService.create(c, transport).also { service = it } }
+
+    /** How many background runs were asked for. None of them runs by itself in a test. */
+    fun runsAskedFor(): Int = WorkManager.getInstance(this).getWorkInfosForUniqueWork(UploadWorker.TAG_NOW).get().size
 
     suspend fun addRide(n: Int, status: RideStatus, change: (QueuedRide) -> QueuedRide = { it }): QueuedRide {
         checkNotNull(container.upload)

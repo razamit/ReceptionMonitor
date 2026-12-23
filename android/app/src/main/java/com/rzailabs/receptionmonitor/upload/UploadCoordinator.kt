@@ -9,6 +9,7 @@ import com.rzailabs.receptionmonitor.upload.queue.QueuedRide
 import com.rzailabs.receptionmonitor.upload.work.UploadCycle
 import com.rzailabs.receptionmonitor.upload.work.UploadGate
 import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -26,6 +27,9 @@ import kotlinx.coroutines.withContext
  *
  * A delete or a withdrawal runs to its end once started, also when the screen that asked
  * for it goes away.
+ *
+ * What a full disk did not take is tried again in two ways: [UnsavedRetry] in [scope], and
+ * the background run, which outlives the process but needs a network.
  */
 class UploadCoordinator(
     private val service: UploadService,
@@ -36,6 +40,8 @@ class UploadCoordinator(
     private val consent: () -> Boolean,
     private val appVersionCode: Int,
     private val header: () -> HeaderContext,
+    /** Lives as long as the process, and is not the main thread. */
+    scope: CoroutineScope,
     private val schedule: () -> Unit,
 ) {
     private val manager get() = service.manager
@@ -55,9 +61,22 @@ class UploadCoordinator(
         prepareFinished = ::prepareFinished,
     )
 
+    private val retry = UnsavedRetry(
+        scope = scope,
+        unsaved = { settings.switchOffUnsaved || settings.withdrawalPending },
+        save = {
+            finishSwitchingOff()
+            // For the owed deletes: a full disk may not have taken the job asked for then.
+            schedule()
+        },
+    )
+
+    /** The app comes to the foreground or leaves it: a good moment to save what is not saved. */
+    fun retryUnsaved() = retry.ask()
+
     val enabled get() = settings.enabled
 
-    /** The rider switched uploads off and it is not on the disk. The background run tries again. */
+    /** The rider switched uploads off and it is not on the disk. It is tried again, see the class. */
     val switchOffUnsaved: Boolean get() = settings.switchOffUnsaved
 
     fun observe(): Flow<List<QueuedRide>> = service.store.observe()
@@ -67,6 +86,7 @@ class UploadCoordinator(
         try {
             settings.setEnabled(on)
         } finally {
+            retry.ask()
             schedule()
         }
     }
@@ -83,7 +103,8 @@ class UploadCoordinator(
         try {
             finishSwitchingOff()
         } finally {
-            // Sends the owed deletes, and tries again when the step above failed.
+            // Sends the owed deletes, and both try again when the step above failed.
+            retry.ask()
             schedule()
         }
     }

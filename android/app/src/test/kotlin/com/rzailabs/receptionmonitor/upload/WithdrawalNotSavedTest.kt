@@ -30,7 +30,7 @@ class WithdrawalNotSavedTest {
     private val upload get() = container.upload!!
     private val disk = PhoneDisk(app)
 
-    @After fun makeWritable() = disk.free()
+    @After fun endDisk() = disk.end()
 
     private fun agreeAndSwitchOn() {
         container.consent.accept()
@@ -127,6 +127,29 @@ class WithdrawalNotSavedTest {
         PrefsUploadSettingsStore(app).setEnabledSince(0)
         next.upload!!.cycle.runOnce()
         assertTrue("a recording from before the withdrawal", app.transport.started.isEmpty())
+    }
+
+    /**
+     * The mirror of the case above. The withdrawal must not go on to the consent file: a next
+     * process without consent, with the switch on and without the note would send the old
+     * rides once the rider agrees again.
+     */
+    @Test
+    fun whenOnlyTheNoteCannotBeWrittenTheConsentFileIsLeftAlone() = runBlocking<Unit> {
+        agreeAndSwitchOn()
+        val waiting = addFreshRide(1, RideStatus.QUEUED)
+        disk.settingsFileStuck()
+        withdrawFails()
+        assertTrue("the consent file is as it was", disk.consentGiven)
+        waitUntil { status(waiting.order).final }
+        assertTrue("the worker has to try again", runCatching { upload.cycle.runOnce() }.exceptionOrNull() is IOException)
+        assertTrue(app.transport.started.isEmpty())
+
+        disk.settingsFileFreed()
+        container.withdrawConsent()
+        assertFalse(container.consent.isGranted())
+        waitForNoteCleared()
+        assertFalse(disk.consentGiven || disk.uploadsOn)
     }
 
     @Test

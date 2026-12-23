@@ -152,6 +152,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        container.upload?.retryUnsaved()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        container.upload?.retryUnsaved()
+    }
+
     private fun export(id: String) {
         val exporter = container.exporter ?: return
         lifecycleScope.launch {

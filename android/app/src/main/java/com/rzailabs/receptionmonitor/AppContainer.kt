@@ -134,6 +134,7 @@ class AppContainer(
             consent = { consent.maySend() },
             appVersionCode = BuildConfig.VERSION_CODE,
             header = ::headerContext,
+            scope = scope,
             schedule = { UploadScheduler.now(appContext) },
         )
     }
