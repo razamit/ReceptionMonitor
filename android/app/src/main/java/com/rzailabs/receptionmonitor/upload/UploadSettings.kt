@@ -1,6 +1,8 @@
 package com.rzailabs.receptionmonitor.upload
 
 import android.content.Context
+import com.rzailabs.receptionmonitor.commitOrThrow
+import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,8 +16,12 @@ interface UploadSettingsStore {
     fun setLastVersionCode(code: Int)
     /** Consent was withdrawn and its rides are still to be dropped from the queue. */
     fun withdrawalPending(): Boolean
-    /** Switches uploads off and sets [withdrawalPending], in one write. */
+    /**
+     * Switches uploads off and sets [withdrawalPending], in one write. Throws IOException
+     * when that is not on the disk; for this process it holds all the same.
+     */
     fun setWithdrawn()
+    /** Throws IOException when that is not on the disk. [withdrawalPending] then stays set. */
     fun clearWithdrawal()
 }
 
@@ -37,11 +43,18 @@ class PrefsUploadSettingsStore(context: Context) : UploadSettingsStore {
     override fun withdrawalPending(): Boolean = prefs.getBoolean(KEY_WITHDRAWN, false)
 
     override fun setWithdrawn() {
-        prefs.edit().remove(KEY).putBoolean(KEY_WITHDRAWN, true).commit()
+        prefs.edit().remove(KEY).putBoolean(KEY_WITHDRAWN, true).commitOrThrow()
     }
 
     override fun clearWithdrawal() {
-        prefs.edit().remove(KEY_WITHDRAWN).commit()
+        try {
+            prefs.edit().remove(KEY_WITHDRAWN).commitOrThrow()
+        } catch (e: IOException) {
+            // Back in memory, so the next run tries again. Until a write works the disk may
+            // still say that uploads are on.
+            prefs.edit().putBoolean(KEY_WITHDRAWN, true).commit()
+            throw e
+        }
     }
 
     private companion object {
@@ -76,10 +89,13 @@ class UploadSettings(private val store: UploadSettingsStore, private val wallMs:
      */
     val withdrawalPending: Boolean get() = store.withdrawalPending()
 
-    /** Agreeing again later does not switch uploads back on. */
+    /**
+     * Agreeing again later does not switch uploads back on. Throws IOException when it is
+     * not on the disk; uploads are off in this process all the same.
+     */
     fun markWithdrawn() {
-        store.setWithdrawn()
         _enabled.value = false
+        store.setWithdrawn()
     }
 
     fun withdrawalFinished() = store.clearWithdrawal()

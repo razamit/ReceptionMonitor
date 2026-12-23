@@ -24,6 +24,7 @@ import com.rzailabs.receptionmonitor.ui.screens.AppActions
 import com.rzailabs.receptionmonitor.ui.screens.AppRoot
 import com.rzailabs.receptionmonitor.ui.screens.ConsentScreen
 import com.rzailabs.receptionmonitor.ui.screens.DeleteFailedDialog
+import com.rzailabs.receptionmonitor.ui.screens.WithdrawFailedDialog
 import com.rzailabs.receptionmonitor.ui.theme.AppTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -75,7 +76,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val consentViewModel: ConsentViewModel by viewModels {
-        viewModelFactory { initializer { ConsentViewModel(container.texts.consent(), container.consent) } }
+        viewModelFactory { initializer { ConsentViewModel(container.texts.consent(), container.consent, container::withdrawConsent) } }
     }
 
     private lateinit var startRide: StartRideCoordinator
@@ -101,9 +102,9 @@ class MainActivity : ComponentActivity() {
             onExport = ::export,
             onDelete = rideListViewModel::delete,
             onDeleteUpload = uploadsViewModel::delete,
-            onToggleUpload = uploadsViewModel::setEnabled,
+            onToggleUpload = { on -> if (!on || consentViewModel.mayEnableUploads()) uploadsViewModel.setEnabled(on) },
             onWithdraw = {
-                container.withdrawConsent()
+                consentViewModel.withdraw()
                 RecorderLauncher.stop(this)
             },
         )
@@ -139,6 +140,8 @@ class MainActivity : ComponentActivity() {
                         rideListViewModel.dismissDeleteFailed()
                     })
                 }
+                val withdrawFailed by consentViewModel.withdrawFailed.collectAsStateWithLifecycle()
+                if (withdrawFailed) WithdrawFailedDialog(onDismiss = consentViewModel::dismissWithdrawFailed)
             }
         }
     }

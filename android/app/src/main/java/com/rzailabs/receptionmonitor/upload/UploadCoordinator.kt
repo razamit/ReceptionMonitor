@@ -65,7 +65,8 @@ class UploadCoordinator(
 
     /**
      * The rider withdraws consent (decision 28), first half: uploads are off when this
-     * returns, also after an app kill. [finishWithdrawal] drops the rides.
+     * returns, also after an app kill. When it throws they are off in this process only.
+     * [finishWithdrawal] drops the rides.
      */
     fun markWithdrawn() = settings.markWithdrawn()
 

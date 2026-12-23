@@ -1,6 +1,8 @@
 package com.rzailabs.receptionmonitor.consent
 
 import android.content.Context
+import com.rzailabs.receptionmonitor.commitOrThrow
+import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 interface ConsentStore {
     /** The consent version the rider accepted, or null. */
     fun acceptedVersion(): Int?
+    /** Throws IOException when it is not on the disk, so the next process reads the old value. */
     fun setAcceptedVersion(version: Int?)
 }
 
@@ -19,7 +22,7 @@ class PrefsConsentStore(context: Context) : ConsentStore {
     override fun acceptedVersion(): Int? = prefs.getInt(KEY, NONE).takeIf { it != NONE }
 
     override fun setAcceptedVersion(version: Int?) {
-        prefs.edit().apply { if (version == null) remove(KEY) else putInt(KEY, version) }.commit()
+        prefs.edit().apply { if (version == null) remove(KEY) else putInt(KEY, version) }.commitOrThrow()
     }
 
     private companion object {
@@ -40,15 +43,36 @@ class ConsentManager(private val store: ConsentStore, val currentVersion: Int) {
 
     fun isGranted(): Boolean = _granted.value
 
+    /**
+     * True while a withdrawal the rider asked for is not on the disk. [granted] still holds
+     * then, since that is what the next process will read, but nothing may be sent for the
+     * rest of this process. Only a withdrawal that is saved ends it.
+     */
+    @Volatile var withdrawalUnsaved: Boolean = false
+        private set
+
+    fun maySend(): Boolean = isGranted() && !withdrawalUnsaved
+
     /** Called only from the consent screen, after the rider ticked the box. */
     fun accept() {
-        store.setAcceptedVersion(currentVersion)
+        try {
+            store.setAcceptedVersion(currentVersion)
+        } catch (e: IOException) {
+            // Consent that is not on the disk only means that the next process asks again.
+        }
         _granted.value = true
     }
 
-    /** Withdraws consent. The caller stops a running recording. */
-    fun withdraw() {
+    /**
+     * Withdraws consent, after [first]. When either throws, the withdrawal is not saved:
+     * consent still shows as given and [withdrawalUnsaved] is set, so the rider can try
+     * again. The caller stops a running recording either way.
+     */
+    fun withdraw(first: () -> Unit = {}) {
+        withdrawalUnsaved = true
+        first()
         store.setAcceptedVersion(null)
         _granted.value = false
+        withdrawalUnsaved = false
     }
 }

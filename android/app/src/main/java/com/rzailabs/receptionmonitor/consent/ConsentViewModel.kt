@@ -17,10 +17,11 @@ data class ConsentUiState(
     val canContinue: Boolean get() = checked && text != null
 }
 
-/** The consent screen. Continue does nothing until the box is ticked. */
+/** Giving consent and withdrawing it. Continue does nothing until the box is ticked. */
 class ConsentViewModel(
     text: ConsentText?,
     private val manager: ConsentManager,
+    private val onWithdraw: () -> Unit = { manager.withdraw() },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ConsentUiState(text))
@@ -41,5 +42,34 @@ class ConsentViewModel(
         // Untick again, so a later withdrawal shows the box unticked.
         _state.update { it.copy(checked = false) }
         return true
+    }
+
+    private val _withdrawFailed = MutableStateFlow(false)
+
+    /** The withdrawal is not saved (a full disk) and consent still stands; shown until dismissed. */
+    val withdrawFailed: StateFlow<Boolean> = _withdrawFailed.asStateFlow()
+
+    fun dismissWithdrawFailed() {
+        _withdrawFailed.value = false
+    }
+
+    /** Never throws: the caller still has to stop a running recording. */
+    fun withdraw() {
+        _withdrawFailed.value = try {
+            onWithdraw()
+            false
+        } catch (e: Exception) {
+            true
+        }
+    }
+
+    /**
+     * Asked before the upload switch goes on. While a withdrawal is not saved nothing is
+     * sent, so the switch stays off and the rider is told why.
+     */
+    fun mayEnableUploads(): Boolean {
+        if (!manager.withdrawalUnsaved) return true
+        _withdrawFailed.value = true
+        return false
     }
 }

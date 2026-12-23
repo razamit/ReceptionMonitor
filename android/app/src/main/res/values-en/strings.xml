@@ -109,6 +109,7 @@
     <string name="language_hint">Language: Hebrew or English, in Android settings, Apps, ReceptionMonitor, Language.</string>
     <string name="withdraw">Withdraw consent</string>
     <string name="withdraw_confirm">Recording and uploading stop until you agree again. Rides that were not fully uploaded will not be sent, and any part of them already on the server will be deleted. Rides you already uploaded stay on the server until you delete them. You can do that after withdrawing too, from the consent screen. Recordings stay on this phone.</string>
+    <string name="withdraw_not_saved">Your withdrawal was not saved, so your consent still stands. Please try again. If this happens again, the phone may be out of storage and need some space freed. For now no new upload starts, but if the app closes before the withdrawal is saved, uploads may start again.</string>
     <string name="versions_title">Versions</string>
     <string name="version_app">App %1$s</string>
     <string name="version_consent">Consent text %1$d</string>

@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.rzailabs.receptionmonitor.R
 import com.rzailabs.receptionmonitor.ui.UploadsUiState
@@ -58,12 +59,25 @@ fun SettingsScreen(
             onDismissRequest = { confirm = false },
             text = { Text(stringResource(R.string.withdraw_confirm)) },
             confirmButton = {
-                TextButton(onClick = {
-                    confirm = false
-                    onWithdraw()
-                }) { Text(stringResource(R.string.withdraw)) }
+                TextButton(
+                    onClick = {
+                        confirm = false
+                        onWithdraw()
+                    },
+                    modifier = Modifier.testTag("confirm_withdraw"),
+                ) { Text(stringResource(R.string.withdraw)) }
             },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+/** A withdrawal that is not on the disk: consent still stands, the rider tries again. */
+@Composable
+fun WithdrawFailedDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Text(stringResource(R.string.withdraw_not_saved)) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+    )
 }
