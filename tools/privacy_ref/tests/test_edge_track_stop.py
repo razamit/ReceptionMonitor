@@ -2,6 +2,8 @@
 published whole, and walks along the track are not. make_fixtures runs every walk; this
 is a slice the stored fixtures do not hold (every 23rd trace from trace 12)."""
 
+import copy
+
 import pytest
 
 from gen import edge_track_stop, edge_track_walk
@@ -72,6 +74,48 @@ def test_slow_stretch_reference():
     assert slow_stretch_s(open_track, BUNDLE, p) == 10  # 5 to 15; 40 m in 5 s is not slow
     at_station = [{"line": "coast", "m": 70688.0, "t_offset_s": t} for t in (0, 5, 10)]
     assert slow_stretch_s(at_station, BUNDLE, p) == 0
+
+
+def _crawl(speeds, seconds):
+    """Atlit to Binyamina: 30 m/s, a crawl of 7.9 m/s by position whose fixes say `speeds`,
+    one after the other, then 30 m/s."""
+    tr, m = Trace(BUNDLE), 50100.0
+    tr.at(COAST, m, 3, "platform", 60)
+
+    def fast_to(end):
+        nonlocal m
+        while m < end:
+            m += 150.0
+            tr.at(COAST, m, 3, "train", 5, speed=30.0)
+    fast_to(56000.0)
+    for k in range(seconds // 5):
+        m += 7.9 * 5
+        tr.at(COAST, m, 3, "train", 5, speed=speeds[k % len(speeds)])
+    fast_to(70590.0)
+    tr.at(COAST, 70740.0, 3, "platform", 60)
+    return tr.recording(GEOM)[0]
+
+
+@pytest.mark.parametrize("speeds", [(8.2,), (8.2, 8.2, 8.2, 7.9)])
+def test_a_kept_ride_can_fail_c7_but_not_invariant_7(speeds, params):
+    """The speed field says 8 m/s or more, the positions 7.9 (ticket 0032): the filter keeps
+    the ride, the server's C7 refuses it, and the filter has made no mistake."""
+    rec = _crawl(speeds, 900)
+    r = filter_recording(rec, BUNDLE, params)
+    assert [(x["from_station"], x["to_station"]) for x in r["rides"]] == [("atlit", BIN)]
+    assert slow_stretch_s(r["rides"][0]["samples"], BUNDLE, params["filter"]) > 600
+    assert check_invariants(rec, BUNDLE, params, r) == []
+
+
+def test_invariant_7_sees_a_track_stop_without_a_limit(params):
+    """A filter that allows a track stop of 700 s breaks invariant 7."""
+    rec = _crawl((7.5,), 700)
+    assert filter_recording(rec, BUNDLE, params)["rides"] == []
+    wrong = copy.deepcopy(params)
+    wrong["filter"]["f5_track_stop_max_s"] = 900
+    r = filter_recording(rec, BUNDLE, wrong)
+    assert len(r["rides"]) == 1
+    assert any("slow stretch" in x for x in check_invariants(rec, BUNDLE, params, r))
 
 
 def test_same_place_is_harmless_when_the_bundle_has_one_id(params):

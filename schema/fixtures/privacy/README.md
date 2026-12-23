@@ -30,6 +30,9 @@ cd tools/privacy_ref
   (F5 rule 2): the moving fix before or after it lies outside the zone, fixes that jump, a
   walk between two platforms, a car that stands several times. `residual-*` and
   `break-120s-*` hold the stay in the ride on purpose.
+- `cases/e-mutant-<name>.json`: rides that a filter with one small mistake gets wrong while it
+  passes every other case (`tools/privacy_ref/gen/edge_mutants.py` says which mistake each one
+  shows). Three of them, `e-mutant-airport-*`, differ only in `f7_start` and `f7_end`.
 - `cases/e-junction-*.json`: rides over junctions where two lines run side by side (ticket
   0028): clean rides on whole routes and the three seeds that failed NI-4.
 - `cases/e-trackwalk-<NNN>-<station>-<kind>-v<speed>-<seconds>s-<metres>m.json`: a train to

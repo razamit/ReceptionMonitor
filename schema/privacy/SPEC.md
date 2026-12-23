@@ -91,7 +91,18 @@ within 0.001 m, and distances of points up to about 900 m from a segment within 
 Nodes are positions. On each line, consecutive nodes in `m` order are joined by an edge
 of length equal to their `m` difference. Each junction joins `(a, a_m)` and `(b, b_m)`
 by an edge of length 0. Line ends are nodes. To find a path between two positions, add
-them as nodes and take the shortest path (Dijkstra). Fixtures avoid ties between paths.
+them as nodes and take the shortest path (Dijkstra).
+
+**Two paths of equal length**: take the one that goes over a junction first, counted in
+metres from the start of the path. This is not a rare chance: two pairs of lines of the real
+bundle are joined at two places, the same distance apart on both lines (east 42398 and 42466
+with petah-tikva 0 and 68; ayalon 54218 and 54222 with negev-west 0 and 4), so every step
+from before the first place on one line to past the second on the other has two shortest
+paths. P does not depend on the choice, but the points in between do: the two lines are up
+to 21.5 m apart there. The model adds up the edges from node to node from the start, which
+gives both paths the same double; it settles the nearer node first and replaces a path only
+by a shorter one. An implementation that adds up in another way must not let the rounding
+decide: count lengths within 0.001 m of each other as equal.
 
 - **Step** between two positions: on the same line, the straight stretch along that line
   (length `|m2 - m1|`, never through the graph); on different lines, the shortest graph
@@ -193,7 +204,8 @@ train leaves line K before the junction and joins line L some way along the side
 both lines leave the junction together, and the step goes to the junction and back. The
 junction's sign would make that a turn-around. For a step that walks K from `k0` to the junction at `kj`
 and then L from the junction at `lj` to `l1`, the opposite of the junction's sign s is used
-when all of these hold:
+when all of these hold (on a step over more than two lines `k0` and `l1` are not both places
+of fixes, see below):
 
 - `sign(k0 - kj) * sign(l1 - lj) = s`: both ends lie on the side where the lines run
   together (a sign of 0 never holds);
@@ -202,6 +214,13 @@ when all of these hold:
 - a train can have made it: the straight distance between the two points (section 2, with
   `kx` and `ky` at their mean latitude) is at most `f7_max_fit_speed_mps` [50] times the
   seconds between the two fixes.
+
+A step over three or more lines crosses several junctions, and each is tested by itself with
+the two lines that meet there: `k0` is where the step enters line K (the first fix's position
+only on the first line, else the junction it came over), `l1` is where the step leaves line L
+(the second fix's position only on the last line, else the next junction), and the time is
+that of the whole step. All of these are positions on the lines, never the raw coordinates
+of the fixes.
 
 Without a fix near the junction a real turn-around there looks the same and is not seen.
 F5 step 3 still asks that the whole step, there and back, advances at 8 m/s or more, so a
@@ -284,14 +303,20 @@ at its last on fix.
    example, and goes on. Let a and b be the two moving fixes. All of these hold:
    - time: `t(b) - t(a)`, plus the same time of every earlier track stop of this leg
      since the leg's last on fix placed in a station zone, is at most
-     `f5_track_stop_max_s` [480] s;
+     `f5_track_stop_max_s` [480] s. Only track stops add to this sum: two moving fixes that
+     stay together because every step is a train step add nothing, also when they meet all
+     conditions here (a fix without a speed on open track does). The sum starts again at 0
+     at every on fix placed in a station zone, whether it is a moving fix or not, lies
+     between a and b or inside a moving group (a train that passes a station), and after
+     every cut;
    - direction: the moving group that ends at a and the one that starts at b have the
      same direction;
    - in sight: consecutive on fixes from a to b are at most `f4_max_fix_gap_s` [15] s
      apart, each step, also a fast one;
    - on the track: every usable fix (F1) from a to b, both included, is an on fix placed
      on a's line, with F2 distance `d <= min(f5_track_stop_d_m + acc_m,
-     f5_track_stop_max_d_m)` [20, 40]. One usable fix that is off, or F2 classes "no
+     f5_track_stop_max_d_m)` [20, 40]. `d` is the distance to the nearest track, also when
+     F8a keeps the fix on a's line and another line is nearer. One usable fix that is off, or F2 classes "no
      fix", ends it. Rejected fixes do not count;
    - no station: the stretch of that line from the smallest to the largest `m` of the on
      fixes from a to b touches no zone of any station (a shared end counts as touching).
@@ -571,7 +596,11 @@ The rider's summary screen is built from `legs` and `rides`.
    after a reversal split lies inside that leg's range, before its first on fix.)
 5. A recording with no moving group gives no ride.
 6. Determinism: the same recording gives the same result, byte for byte.
-7. No ride has a slow stretch longer than the server's C7 accepts (below).
+7. No ride has a slow stretch longer than `c7_max_slow_stretch_s` [600] s, when a slow
+   stretch is measured as in C7 (below) but also ends at every `gps` sample whose
+   `speed_mps` is at least `f4_min_speed_mps` [8]. The next one can start at that sample.
+   The addition is needed because the filter goes by the speed field of the fixes and C7 by
+   their positions. Do not test plain C7 on random traces: a correct filter can fail it.
 
 ### Server check C7: the longest slow stretch
 
@@ -581,10 +610,14 @@ placed on the track as for C1 and C3. A step between two consecutive samples is 
 the track distance between them is less than `f4_min_speed_mps` [8] times the difference
 of their `t_offset_s`, and both samples lie outside every station zone. A slow stretch is
 a run of consecutive slow steps; its length is the last `t_offset_s` minus the first. A
-ride with a slow stretch of more than `c7_max_slow_stretch_s` fails. An honest phone never
-sends one: the filter's own limit is 480 s, and the 120 s above it cover slow steps just
-before a and after b, whole second offsets and rounded positions. The reference is
-`slow_stretch_s` in `tools/privacy_ref/privacy_ref/properties.py`.
+ride with a slow stretch of more than `c7_max_slow_stretch_s` fails. A phone whose speed
+field agrees with its positions never sends one: the filter's own limit is 480 s, and the
+120 s above it cover slow steps just before a and after b, whole second offsets and rounded
+positions. When the speed field reads 8 m/s or more while the positions advance slower than
+that for more than 600 s, the filter keeps the ride and the server refuses it. Nothing is
+published then, but an honest ride is lost (ticket 0032). The reference is
+`slow_stretch_s` in `tools/privacy_ref/privacy_ref/properties.py`; invariant 7 is the same
+function with `fast_fix_ends`.
 
 The plan also listed "filtering twice changes nothing". That cannot hold: F6 drops every
 tick inside the end stations, so a recording rebuilt from a ride's samples touches only
@@ -732,3 +765,13 @@ From `docs/reviews/W04-round3-review.md`. `filter_version` stays 1.
 
 1. F5 rule 2, station stop: the time counts from the first to the last on fix placed in one
    station, wherever the moving fixes before and after the stop lie (findings 1 and 2).
+
+From `docs/reviews/W04-round3-mutants.md`: text only, the model did all of this before.
+
+2. Track graph: the rule for two paths of equal length (M2). The text said fixtures avoid
+   ties; on the real bundle they cannot.
+3. F5 step 3, track stop: what adds to the 480 s and where the sum starts again (M3); `d` is
+   the distance to the nearest track (M4).
+4. Turn-off without a track: which positions count on a step over three lines (M5).
+5. Invariant 7 no longer asks for plain C7, and the C7 section says when an honest ride can
+   fail it (M1). A platform that tests invariant 7 with plain C7 must change that test.
