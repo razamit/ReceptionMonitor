@@ -36,5 +36,9 @@ extension ticks stay. SPEC.md F7 step 6 also says what happens on a run shorter 
 distance, on a fit and on a departure. Invariant 8 and `f7_profile` now check the shape of every run.
 
 ## Left
-- Android `UndergroundExtension.kt` and iOS `UndergroundExtender.swift` still have the old formula.
-- The port list item, the mutants, the generator's long runs and the fresh seeds (W04 report).
+- Android `UndergroundExtension.kt` (W11) and iOS `UndergroundExtender.swift` (W19) still have the old
+  formula. What to change: item 12 of the third round port list in `docs/reports/W04.md`.
+
+Done since: the mutants (all of `profile_s` killed by stored cases), 20 stored cases with random journeys
+to and from Navon, and every 10th case of `gen/platform_cases.py`; eight fresh seed bases, 4,000 cases with 270
+long runs, no failure.

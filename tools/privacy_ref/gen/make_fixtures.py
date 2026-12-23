@@ -9,7 +9,8 @@ against the invariants and the generator's ground truth (no sample from a tick l
 walk, home or indoors), every case with a ride against NI-1 to NI-4, and the set must
 hit every rule F1 to F11 on both outcomes in at least 10 traces. Every 20th case (from
 case 3) is the "left the train near an underground station" part, every 10th (from case
-5) has a stop on open track. The 5,940 traces of gen/edge_grid.py, the 888 of
+5) has a stop on open track. After the --count cases come LONG_RUNS more, journeys to or from
+Navon with a long F7 run (gen/long_run.py). The 5,940 traces of gen/edge_grid.py, the 888 of
 gen/edge_grid_more.py and the walks along the track of gen/edge_track_walk.py run every
 time; every 67th, 20th and 23rd are stored as edge cases. --check
 regenerates in memory and compares with the files on disk."""
@@ -34,6 +35,7 @@ from .codec import encode_case
 from .scenarios import World, build_trace
 
 OUT = SCHEMA / "fixtures" / "privacy"
+LONG_RUNS = 20
 MARGINS = {"f1_max_accuracy_m": 0.05, "f1_max_fix_age_s": 0.002, "f2_corridor_m": 0.05,
            "f2_tunnel_portal_m": 0.05, "f3_max_on_gap_s": 0.002, "f4_max_fix_gap_s": 0.002,
            "f4_min_speed_mps": 0.002, "f4_min_advance_m": 0.05, "f5_station_stop_split_s": 0.002,
@@ -84,13 +86,17 @@ def corrupt(rec, rng, kind):
 def generated(world, bundle, params, count, log):
     loose, strict = shifted(params, 1), shifted(params, -1)
     cases, coverage, redrawn = [], {r: [0, 0] for r in COVERAGE}, 0
-    for i in range(count):
+    for i in range(count + LONG_RUNS):
+        far = i >= count  # added after the others, so that those stay as they were
         for attempt in range(10):
             seed = 1000 * i + attempt
             truth = {}
-            rec, parts = build_trace(world, seed, long=(i % 100 == 7), truth=truth, special=(i % 20 == 3),
-                                     signal=(i % 10 == 5))
-            if i % 25 == 11:
+            if far:
+                rec, parts = build_trace(world, seed, truth=truth, long_run=True)
+            else:
+                rec, parts = build_trace(world, seed, long=(i % 100 == 7), truth=truth, special=(i % 20 == 3),
+                                         signal=(i % 10 == 5))
+            if not far and i % 25 == 11:
                 kind = CORRUPTIONS[(i // 25) % len(CORRUPTIONS)]
                 corrupt(rec, random.Random(seed), kind)
                 parts.append(f"corrupt:{kind}")

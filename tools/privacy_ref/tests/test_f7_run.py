@@ -105,7 +105,7 @@ def _stored():
 
 
 def test_every_stored_run(params):
-    bundles, runs, long_runs = {}, 0, 0
+    bundles, runs, long_runs, drawn = {}, 0, 0, 0
     for c in _stored():
         name = c["case"]["geometry"]
         if name not in bundles:
@@ -114,8 +114,10 @@ def test_every_stored_run(params):
         filter_recording(c["recording"], bundles[name], params, None, debug)
         assert f7_failures(debug) == [], c["case"]["case_id"]
         runs += sum(len(cut["f7"]) for cut in debug)
-        long_runs += sum(run["dist"] > 10000 for cut in debug for run in cut["f7"])
-    assert runs > 50 and long_runs >= 10
+        n = sum(run["dist"] > 10000 for cut in debug for run in cut["f7"])
+        long_runs += n
+        drawn += n if any(x.startswith("long_run:") for x in c["case"].get("parts", [])) else 0
+    assert runs > 50 and long_runs >= 20 and drawn >= 10  # drawn: by gen/long_run.py
 
 
 @pytest.mark.parametrize("name", ["zone-end-herzliya-kiryat-arye-28mps", "zone-end-herzliya-kiryat-arye-33mps"])

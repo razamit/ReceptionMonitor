@@ -23,5 +23,10 @@ like this for 8 minutes, and no real recording has been looked at yet.
 - Look in the first real recordings for runs of steps of 40 m or more that change direction at every
   tick, above all indoors and between high buildings.
 - If they exist, adopt the closing rule that was tried in a copy: a step back is not a train step. It
-  publishes 0 s in all 300 leaking traces, and changes 1 of 1,800 built honest rides and a few stored
-  cases. It changes F5 step 3 in SPEC.md, the model, both apps and the fixtures.
+  publishes 0 s in all 300 leaking traces. It changes F5 step 3 in SPEC.md, the model, both apps and
+  the fixtures.
+- Its price, measured: 1 of 1,800 built honest rides is lost whole (one fix 77 m behind the last one
+  and 54 m from the track). Of 781 stored cases 10 change: nine only gain a leg and lose no ride, and
+  `e-f5-line_sign_after_fix_past_junction-over` loses an honest ride of 221 samples, because a fix
+  snapped 300 m past a junction makes the next step a step back. So the rule needs an exception for a
+  step over a junction first.
