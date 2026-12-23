@@ -32,7 +32,7 @@ class PropertyTest {
     @Test
     fun fixturesKeepInvariantsAndNonInterference() {
         val cases = fixtureCases()
-        assertEquals(826, cases.size)
+        assertEquals(836, cases.size)
         assertTrue(runProperties(cases, "fixtures") >= 100)
     }
 

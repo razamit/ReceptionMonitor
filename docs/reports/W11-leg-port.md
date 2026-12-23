@@ -4,7 +4,7 @@ Branch port-legs-android, from 7510af9 (2026-12-23). Source: SPEC.md, the port l
 docs/reports/W04.md ("third round", items 1 to 12) and the adoption steps in
 docs/reports/W02.md. How the filter and its tests are built: docs/reports/W11.md.
 
-Status: S1 done. S2: @@STATUS@@
+Status: S1 done. S2: done.
 
 ## Items
 
@@ -19,7 +19,7 @@ Paths are under `android/core-privacy/src/main/kotlin/com/rzailabs/receptionmoni
 | 5 progress | `ProgressCounter` (new), `RunBuilder.follow`, `TrackGraph.shortestPath`, `Step.visits` | orientation per fix (`OnFix.orientation`); the junction table is made once per filter; `Step.visits` holds the 0 m lines, `Step.stretches` does not. F7's heading is the orientation of F (`UndergroundExtension.extend`) |
 | 6 same place | `GeometryBundle.samePlace`, called by `PrivacyFilter` | every rule gets the merged bundle. The invariant tests merge too |
 | 7 invariant 7 | test `RideMotion.slowStretch` | with the end at a fast gps fix, not plain C7 |
-| 8 fixtures | tests | 826 cases; no change to the loader |
+| 8 fixtures | tests | 826 cases, 836 after the merge of main in S2; no change to the loader |
 | 9 NI-4 span | none | as the list says |
 | 10 time of a fix | none | every rule but F1 already used the tick's `t_ms` (`OnFix.tMs`) |
 | 11 past a line's end | `GeometryBundle.pointAt` | the point was already clamped and the position not; now stated in the comment |
@@ -124,4 +124,83 @@ The model needs a change for 1 (the latitude) and for the first two rows of 2. i
 Not run: the app module, core-model (its `Sample` tests are red here for ticket 0027), the end to end
 test against a local stack.
 
-@@S2@@
+## S2 results
+
+**Generated sets.** All eight, 5,710 cases: 5,710 match the model, 3,433 with rides, 0 property failures
+(725, 698, 716, 713, 716, 716, 719 and 707 cases for the bases 102300000 to 179500000). They ran in one
+Gradle run in a copy in /tmp with the filter source of this branch plus the switches of the mutants, all off,
+through the same `CaseComparison`, `Invariants` and `NonInterference` as `PropertyTest`.
+
+**The ten new stored cases** of main (F5 rule 1, F4 and F7 gaps, the F7 profile over a junction): all pass
+without a change to the port, 836 of 836.
+
+**Mutants.** 41, each against the 836 stored cases and the unit tests. The number is the count of stored
+cases that fail. 7a, 7b and 8 are the three readings of the section above.
+
+| Mutant | Mistake | Stored cases | Unit test that fails |
+|---|---|---|---|
+| 2a | every pair of the leg adds to the track stop sum, train steps too | 1 |  |
+| 2b | the sum is not reset at a station | 2 |  |
+| 2c | the sum is reset only between two groups, not inside one | 1 |  |
+| 2d | d to the line of F8a, not to the nearest track | 1 |  |
+| 2e | no 40 m ceiling | 1 |  |
+| 2f | each stop alone against the limit, no sum | 2 |  |
+| 2g | a no fix tick with an accepted fix does not end the stop | 1 |  |
+| 2h | the zones against a and b only, not all fixes between | 1 |  |
+| 3a | no tick before when the turn is a fix of H | 5 |  |
+| 3b | no max with G's last fix | 10 | `ReversalTieTest` |
+| 3c | the latest of tied fixes | 2 | `ReversalTieTest` |
+| 3d | tick before also for a fix that both groups hold | 0 | none: the same function, see below |
+| 4a | the station met last | 1 |  |
+| 4b | the middle tick by index | 0 | `StationStopTest` (new) |
+| 4c | the later of two nearest ticks | 1 |  |
+| 4d | >= 180 s | 5 |  |
+| 4e | one unbroken visit only: a fix elsewhere starts it again | 6 |  |
+| 4f | without G's last and H's first fix | 7 |  |
+| 5a | no turn-off without a track | 14 |  |
+| 5b | the turn-off without its speed test | 3 |  |
+| 5c | the turn-off with only the first end off the other line | 2 |  |
+| 5d | lines walked 0 m on are left out | 1 | `ReversalTieTest` |
+| 5e | F7's heading with the orientation of G | 1 |  |
+| 5f | every junction sign +1 | 30 | `ReversalTieTest` |
+| 5g | the sign from the first 50 m of the two lines, not both sides | 0 | `JunctionSignTest` (new) |
+| 5h | a step on the turn-off side test uses the wrong sign | 4 |  |
+| 6a | no merge | 8 |  |
+| 6b | the merged station has the zones of its first member only | 9 | `SamePlaceTest` |
+| 6c | the merged station stands at the place of its first id | 0 | `SamePlaceTest` |
+| 6d | underground only when the first member is | 0 | `SamePlaceTest` (new line) |
+| 11a | the position clamped to its line's end, not only the point | 1 |  |
+| 11b | an error for a position past the end | 1 | `ReversalTieTest`, `F7StationTest` |
+| 11c | the zone against whole metres | 5 |  |
+| 12a | the lesser of the two formulas | 85 |  |
+| 12b | tau from the stretch's first tick | 103 |  |
+| 12c | no 0 for the train that stands at F | 2 |  |
+| 12d | departure: s counted from the station | 40 |  |
+| 12e | v of step 4 in the profile of a fit | 11 |  |
+| 7a | F7 sets no station when any tick of the leg lies in it (the port before) | 0 | `F7StationTest` |
+| 7b | F7 sets the station and the cut by the extension ticks alone (the model) | 0 | `F7StationTest` |
+| 8 | the length of a step is the sum of its stretches | 0 | `StepLengthTest` |
+
+Five of the 38 for the items pass all stored cases. Four are caught by a unit test (4b, 5g and 6d by one
+written for it now). 3d is the same function: a fix that G and H both hold is G's last fix, so "the tick before"
+is raised to G's last fix by the maximum in the same rule. For 5g no junction of any stored bundle gives another sign.
+
+**Timing** on this server (JVM 21, one thread, other work running), after the bundle was parsed; the filter
+itself is made in 32 ms. No phone was measured.
+
+| Recording | Ticks | First call | Median of the next 14 |
+|---|---|---|---|
+| `g0007`, real bundle, the longest there | 3,600 | 432 ms | 405 ms |
+| `e-f10-max_ticks_3600-over`, synthetic bundle, the longest stored | 3,632 | 37 ms | 28 ms |
+| made, 6 hours, params as shipped | 4,321 | 1 ms | under 1 ms |
+| made, 6 hours, limit raised to 21,600 s | 4,321 | 506 ms | 490 ms |
+
+A recording of 6 hours is over `max_recording_s` (18,000 s), so the shipped filter answers
+`too_long_recording` and publishes nothing. With the limit raised in the test only it gives 6 rides, equal to
+the model's.
+
+**Last run**, on the merge of main: `:core-privacy:test :core-upload:test --continue`: BUILD SUCCESSFUL.
+core-privacy 19 tests, 0 failures, 1 skipped (generated cases, no `PRIVACY_CASES_DIR`): 836 of 836 stored cases
+match, 0 property failures on them (592 with rides). core-upload 74 tests, 0 failures, 2 skipped.
+
+Not run in S2: the app module, core-model, the end to end test against a local stack, the model's own tests.

@@ -30,6 +30,8 @@ class SamePlaceTest {
         assertEquals(listOf(300.0, 700.0), merged[1].on.map { it.m })
         assertTrue(merged[1].underground)
         assertFalse(merged[0].underground)
+        // Also when the member under ground is not the earliest of the group.
+        assertTrue(bundle.samePlace(listOf(listOf("a", "b"))).stations[0].underground)
     }
 
     @Test
