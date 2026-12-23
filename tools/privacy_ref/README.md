@@ -26,6 +26,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 - `privacy_ref/properties.py`: invariants, ground truth, NI-1 to NI-4.
 - `gen/`: the seeded trace generator and the fixture writer; `gen/edge_real.py` holds
   hand-made cases on the real bundle, `gen/near_underground.py` the "left the train near
-  an underground station" part.
+  an underground station" part, `gen/long_run.py` the journeys to and from Navon with a long
+  F7 run.
 
 The geometry version is a parameter: `RM_GEOM_VERSION`, else `schema/geometry/LATEST`.

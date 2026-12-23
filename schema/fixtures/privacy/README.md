@@ -13,7 +13,9 @@ cd tools/privacy_ref
 - `manifest.json`: filter, params and geometry versions, the case list, and the rule
   coverage of the generated cases (traces that hit each rule's pass and fail outcome).
 - `cases/gNNNN.json`: seeded random traces on the phone bundle of the geometry version
-  in the manifest (`schema/geometry/<geom_version>/phone_bundle.json`).
+  in the manifest (`schema/geometry/<geom_version>/phone_bundle.json`). The last 20, from
+  `g0300`, are journeys to or from Jerusalem Navon with no fix for the last (or first) 16 to
+  17 km, most of them with a long F7 run (part `long_run:arrive` or `long_run:leave`).
 - `cases/e-<rule>-<name>-<under|over>.json`: exact threshold cases, one just under and
   one just over each threshold, on a synthetic track.
 - `cases/e-<rule>-<name>-at.json`: cases exactly on a threshold, on the equator bundles

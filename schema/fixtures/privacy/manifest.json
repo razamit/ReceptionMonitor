@@ -2,52 +2,52 @@
  "filter_version": 1,
  "params_version": 1,
  "geom_version": "2026-12-20.3",
- "generated": 300,
+ "generated": 320,
  "edge": 506,
  "redrawn_for_margin": 3,
  "coverage": {
   "F1": {
-   "pass": 282,
-   "fail": 253
+   "pass": 302,
+   "fail": 273
   },
   "F2": {
-   "pass": 280,
-   "fail": 188
+   "pass": 300,
+   "fail": 199
   },
   "F3": {
-   "pass": 279,
-   "fail": 55
+   "pass": 299,
+   "fail": 60
   },
   "F4": {
-   "pass": 261,
-   "fail": 280
+   "pass": 280,
+   "fail": 300
   },
   "F5": {
-   "pass": 244,
-   "fail": 77
+   "pass": 263,
+   "fail": 79
   },
   "F6": {
-   "pass": 182,
-   "fail": 86
+   "pass": 197,
+   "fail": 93
   },
   "F7": {
-   "pass": 32,
-   "fail": 244
+   "pass": 49,
+   "fail": 263
   },
   "F8": {
-   "pass": 169,
-   "fail": 38
+   "pass": 188,
+   "fail": 40
   },
   "F9": {
-   "pass": 126,
-   "fail": 162
+   "pass": 140,
+   "fail": 168
   },
   "F10": {
-   "pass": 126,
-   "fail": 66
+   "pass": 140,
+   "fail": 67
   },
   "F11": {
-   "pass": 288,
+   "pass": 308,
    "fail": 12
   }
  },
@@ -352,6 +352,26 @@
   "g0297",
   "g0298",
   "g0299",
+  "g0300",
+  "g0301",
+  "g0302",
+  "g0303",
+  "g0304",
+  "g0305",
+  "g0306",
+  "g0307",
+  "g0308",
+  "g0309",
+  "g0310",
+  "g0311",
+  "g0312",
+  "g0313",
+  "g0314",
+  "g0315",
+  "g0316",
+  "g0317",
+  "g0318",
+  "g0319",
   "e-real-pm-walk-900m",
   "e-real-pm-walk-300m",
   "e-real-pm-walk-150m",
