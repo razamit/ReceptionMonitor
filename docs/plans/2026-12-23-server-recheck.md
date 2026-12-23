@@ -21,10 +21,11 @@ F7 step 6 to "cruise at v, then brake". It is merged into this branch before S1 
 - Rule A5 (a run keeps train speed) is true only with the new profile.
 - C7 needs no exception for runs, so rule G is SPEC.md section 5 as written, and both apps keep invariant 7. A fitted
   run under 480 m can be slower than 8 m/s, but only for its own length, under 70 s. Checked: 53 such rides (v' down to
-  6.98 m/s), 52 track stops of 460 s in front of them, none refused, longest C7 stretch 465 s.
+  6.98 m/s), 52 of them with a track stop of 460 s before the run. None refused, longest C7 stretch 465 s.
 
-The numbers marked **[again]** were measured on a snapshot of that branch (74e6cf2). It has moved on since (7881c32: F5
-rule 1 changed, 806 stored cases); no rule here depends on that change. S3 measures them again after the merge.
+The numbers marked **[again]** were measured on snapshots of that branch: the stored rides and the slow fits at 7881c32
+(F5 rule 1 changed, 806 stored cases), the rest at 74e6cf2. No rule here depends on the change between the two, but the
+branch is still open. S3 measures them again after the merge.
 
 ## 1. The checks
 **Notation.** Samples in upload order. `D` is the difference of two `t_offset_s`. `L` is the track distance of two
@@ -188,9 +189,9 @@ in it). S2 and S3 write the real model from this text, not from it. All rules we
 
 | Set | Rides |
 |---|---|
-| stored expected rides, new F7 profile (74e6cf2) | 479, 63 with a run |
+| stored expected rides, new F7 profile (7881c32) | 488, 63 with a run |
 | stored expected rides of this branch (fb443a9), A5 off because of the old profile | 465, 51 with a run |
-| fresh recordings, 700 seeds from 97000000 | 358, 62 with a run |
+| fresh recordings, 700 seeds from 97000000 and 700 from 99500000 | 693, 121 with a run |
 | the generator's `special` (near an underground station) and `signal` kinds, 300 seeds each | 346 |
 | F7 sweep to and from Ben Gurion Airport and Navon: F, speeds of 8.1 to 60 m/s, stretch lengths, late ticks | 1,435, 1,091 with a run |
 | fitted runs with v' below 8 m/s (section 0) | 53 |
@@ -349,7 +350,7 @@ they fail when it is switched off:
 
 | Mode | Runs | Passes when |
 |---|---|---|
-| `expected` | all expected rides on real geometries (479 today **[again]**) | none is refused |
+| `expected` | all expected rides on real geometries (488 today **[again]**) | none is refused |
 | `raw` | unchanged | far traces are refused |
 | `prefix` | three older filters, each with the `params.json` of its commit | see below |
 | `config` | all keys of `filter_recheck` | equal to `params.json` |
