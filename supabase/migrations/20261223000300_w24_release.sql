@@ -6,9 +6,10 @@
 -- publish_filter_versions, and the run's date is at least the Monday of its received
 -- ISO week plus 14 days. Small pair rule (ticket 0020): the undecided due rides of one
 -- batch (received ISO week) on one station pair (direction ignored) are counted; under
--- small_pair_rides they are held until the month of their batch (the month of the batch
--- week's Thursday) has ended and then carry that month, otherwise they go out with the
--- ISO week of their start. Fewer than min_batch_rides releasable rides: nothing is
+-- small_pair_rides they are held until every week of their batch month (the month of the
+-- batch week's Thursday) is due and then carry that month, so all held rides of a month
+-- leave in one run and none shows its week by the run it left in (ticket 0029). The others
+-- go out with the ISO week of their start. Fewer than min_batch_rides releasable rides: nothing is
 -- released and nothing is decided, so a deletion before the releasing run counts (W30
 -- re-check). In a releasing run every undecided due ride keeps its decision for good.
 
@@ -71,7 +72,9 @@ begin
          then 'month' else 'week' end);
   update pg_temp.w24_due d set period = case
     when d.rule = 'week' then app.week_label(app.started_local(d.started_hour)::date)
-    when today >= (app.batch_month(d.received_date) + interval '1 month')::date
+    -- today - 7 lies in the week after the newest due week. Once that week belongs to a
+    -- later month, every week of the batch month is due.
+    when app.batch_month(today - 7) > app.batch_month(d.received_date)
       then app.month_label(app.batch_month(d.received_date)) end;
 
   select count(*) into n from pg_temp.w24_due d where d.period is not null;

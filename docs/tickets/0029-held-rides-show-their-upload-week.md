@@ -1,7 +1,25 @@
 # 0029: a held ride can show the week it was uploaded
 
-Status: open. Owner or conductor call before `EXPORT_ENABLED`. Found in the W24 fix round
-(docs/reports/W24.md, "The other public files").
+Status: closed 2026-12-23, done as proposed (conductor's decision). Found in the W24 fix
+round (docs/reports/W24.md, "The other public files").
+
+## Result
+
+`app.weekly_release` and the reference model release a held ride when
+`batch_month(today - 7) > batch_month(received_date)`. Checked over 30 years of the real
+calendar with Monday runs, runs that are late on every other weekday, and irregular runs:
+the held rides of a month always leave in one run, never before the old rule would have
+released them, and at most one weekly run later. With the old rule 206 of 360 months were
+split with Monday runs. The rule is the same at the end of a year, also in an ISO year of
+53 weeks.
+
+Tests: pgTAP 13 (January 2027, and December 2027 with a run three days late), the model test
+`test_held_rides_of_a_month_leave_in_one_run`, and the publication fixtures p000 to p005,
+written again by their generator. The plan (section 4) has a dated note, and the method page
+of the website says it in both languages.
+
+What stays: a held ride that is staged late, whose filter version returns to the allowlist,
+or that is decided after its month went out, can still come out alone.
 
 ## Symptom
 

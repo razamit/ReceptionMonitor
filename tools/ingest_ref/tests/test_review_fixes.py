@@ -6,6 +6,7 @@ import copy
 import datetime as dt
 import random
 
+import pytest
 from conftest import NOW, status, upload
 from ingest_gen import histories as H
 from ingest_gen import rides as R
@@ -146,16 +147,16 @@ def _small_pair_history(g, cfg, weeks, skip_runs=(), late_filter=0, n_big=22):
 
 def test_held_rides_never_go_out_in_week_cells(g, cfg):
     """Reviewer's probe with the real thresholds: 3 rides on one pair in week 1 are held;
-    2 more arrive in week 2. All 5 must carry a month, none a week label. Week 3 fills
-    the month-end run."""
-    pub, small_ids = _small_pair_history(g, cfg, (3, 2, 0))
+    2 more arrive in week 2. All 5 must carry a month, none a week label. Weeks 3 and 4
+    fill the runs up to 8 February, the first one where all of January is due."""
+    pub, small_ids = _small_pair_history(g, cfg, (3, 2, 0, 0))
     _assert_held(pub, small_ids)
 
 
 def test_a_missed_weekly_run_counts_each_batch_alone(g, cfg):
     """No run on 18 January: both batches are first due on 25 January, yet each is
     counted in its own batch (3 and 2), so neither makes a week cell."""
-    pub, small_ids = _small_pair_history(g, cfg, (3, 2, 0), skip_runs=("2027-01-18",))
+    pub, small_ids = _small_pair_history(g, cfg, (3, 2, 0, 0), skip_runs=("2027-01-18",))
     _assert_held(pub, small_ids)
 
 
@@ -164,7 +165,7 @@ def test_a_ride_due_later_does_not_recount_held_rides(g, cfg):
     version is allowed on 20 January. The held 4 stay held and the 5th counts alone.
     40 rides a week on the busy pairs, so the first due run (18 January) releases and
     decides (since W24 a run under the minimum batch decides nothing)."""
-    pub, small_ids = _small_pair_history(g, cfg, (5, 0, 0), late_filter=1, n_big=40)
+    pub, small_ids = _small_pair_history(g, cfg, (5, 0, 0, 0), late_filter=1, n_big=40)
     _assert_held(pub, small_ids)
 
 
@@ -178,7 +179,7 @@ def test_a_run_under_the_minimum_decides_nothing(g, cfg):
     pairs = R.station_pairs(g, 6000, 15000)
     small, big = pairs[0], pairs[1:5]
     plan, small_rides = [], []
-    for week, (n_small, n_big) in enumerate(((5, 0), (0, 22), (0, 22))):
+    for week, (n_small, n_big) in enumerate(((5, 0), (0, 22), (0, 22), (0, 22))):
         base = clock.from_local(2027, 1, 4) + week * 7 * clock.DAY_S
         for k in range(n_small + n_big):
             on = small if k < n_small else big[k % len(big)]
@@ -233,13 +234,45 @@ def test_held_ride_received_before_the_month_waits_for_the_thursday_month(g, cfg
     rng = random.Random(14)
     t = clock.from_local(2027, 3, 29, 10)  # Monday; Thursday is 1 April
     r = R.make_ride(rng, g, start_epoch=t - 3 * 3600, lean=True, step_s=30)
-    timeline = sorted([_upload_at(t, r)] + _runs(dt.date(2027, 3, 29), 40), key=lambda x: (x[0], x[1]))
+    timeline = sorted([_upload_at(t, r)] + _runs(dt.date(2027, 3, 29), 50), key=lambda x: (x[0], x[1]))
     seen = []
     H.run_history(cfg, timeline, publication={"min_batch_rides": 1, "small_pair_rides": 5},
                   on_weekly=lambda m: seen.append((clock.local_date(m.now).isoformat(),
                                                    dict(m.publication.public["rides"]))))
     released = [(day, recs[r["ride_id"]]["period"]) for day, recs in seen if r["ride_id"] in recs]
-    assert released[0] == ("2027-05-03", "2027-M04")
+    assert released[0] == ("2027-05-10", "2027-M04")  # 3 May: the week of 26 April is not due
+
+
+# ---- ticket 0029: all held rides of a month leave in the same weekly run --------------
+@pytest.mark.parametrize("weekday", [1, 4, 7])  # the Monday run, and a run that is late
+def test_held_rides_of_a_month_leave_in_one_run(g, cfg, weekday):
+    """One rare ride a week over the ends of 2026 (an ISO year of 53 weeks) and of January
+    2027. The run a held ride leaves in must not tell its week."""
+    rng = random.Random(29)
+    first, plan, month_of = dt.date(2026, 11, 30), [], {}
+    for week in range(10):
+        day = first + dt.timedelta(days=7 * week + rng.randrange(7))
+        t = clock.from_local(day.year, day.month, day.day, 10)
+        r = R.make_ride(rng, g, start_epoch=t - 3 * 3600, lean=True, step_s=30)
+        plan.append(_upload_at(t, r))
+        month_of[r["ride_id"]] = clock.month_label(clock.batch_month(day))
+    runs = [(clock.from_local(d.year, d.month, d.day, h), 0, -1, {"kind": k})
+            for d in (first + dt.timedelta(days=n) for n in range(90))
+            for h, k in ((2, "nightly"), (4, "weekly")) if k == "nightly" or d.isoweekday() == weekday]
+    left = {}
+
+    def check(m):
+        for rid, rec in m.publication.public["rides"].items():
+            left.setdefault(rid, (rec["period"], clock.date_str(m.now)))
+
+    H.run_history(cfg, sorted(plan + runs, key=lambda x: (x[0], x[1])), on_weekly=check,
+                  publication={"min_batch_rides": 1, "small_pair_rides": 5})
+    late = weekday - 1
+    days = {"2026-M12": dt.date(2027, 1, 11), "2027-M01": dt.date(2027, 2, 8)}
+    expected = {rid: (month, (days[month] + dt.timedelta(days=late)).isoformat())
+                for rid, month in month_of.items() if month in days}
+    assert len(expected) == 9
+    assert {rid: left[rid] for rid in expected} == expected
 
 
 # ---- finding 6, M30: the nightly job removes a deleted ride's file -------------------

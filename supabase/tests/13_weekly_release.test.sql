@@ -1,9 +1,9 @@
 -- W24 S1/S2: app.weekly_release (plan section 4, ticket 0020) with the production
 -- publication config: a batch needs 20 releasable rides, a pair cell under 5 rides is held
--- for the month.
+-- until every week of its month is due.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(33);
 
 create function pg_temp.at(t timestamptz) returns void language sql as $f$
   delete from app.test_clock;
@@ -67,26 +67,53 @@ select is(pg_temp.rule_of(6), '-/processed/-', 'a ride whose filter version is o
 select is(pg_temp.rule_of(7), '-/processed/-', 'an unstaged ride is not due');
 select is(pg_temp.rule_of(201), '-/processed/-', 'a later batch is not due yet');
 
+-- Rides 8-10: batch 2027-W01 on the pair of rides 4 and 5, staged late. With the 2 decided
+-- rides they would make 5. Ride 330: a rare pair in the last week of January.
+select pg_temp.ride(n, '2027-01-05', 'nahariya', 'akko') from generate_series(8, 10) n;
+select pg_temp.ride(n, '2027-01-26', 'akko', 'haifa-center') from generate_series(301, 320) n;
+select pg_temp.ride(330, '2027-01-28', 'nahariya', 'haifa-center');
 select pg_temp.at('2027-02-01 04:00+02');
-select is(app.weekly_release(), '{"released": 22, "batch": "2027-W03"}'::jsonb,
-  'after the month ends the held rides go out with batch W03');
-select is(pg_temp.rule_of(4), 'month/published/2027-M01', 'a held ride carries the month of its batch');
+select is(app.weekly_release(), '{"released": 20, "batch": "2027-W03"}'::jsonb,
+  'January has ended but its last week is not due: the held rides wait (ticket 0029)');
+select is(pg_temp.rule_of(4), 'month/processed/-', 'a held ride is still held on 1 February');
+select is((select array_agg(distinct pg_temp.rule_of(n)) from generate_series(8, 10) n), array['month/processed/-'],
+  'rides staged late are counted without the decided rides of their cell: 3, so held');
 select is(pg_temp.rule_of(6), '-/processed/-', 'still not due while its filter version is off the list');
 
 update app.config set value = '[1, 2]' where key = 'publish_filter_versions';
-select pg_temp.ride(n, '2027-01-26', 'akko', 'haifa-center') from generate_series(301, 320) n;
 select pg_temp.at('2027-02-08 04:00+02');
-select is(app.weekly_release(), '{"released": 21, "batch": "2027-W04"}'::jsonb,
-  'allowing filter 2 makes ride 6 due; it is counted alone in its batch');
-select is(pg_temp.rule_of(6), 'month/published/2027-M01', 'and goes out held, as a month (its month has ended)');
+select is(app.weekly_release(), '{"released": 27, "batch": "2027-W04"}'::jsonb,
+  'the last week of January is due: its 20 week rides and all 7 held rides of the month go out');
+select is(pg_temp.rule_of(6), 'month/published/2027-M01',
+  'allowing filter 2 made ride 6 due; it is counted alone in its batch and goes out as a month');
+select is((select array_agg(distinct pg_temp.rule_of(n) || '/' || (select r.published_on from app.rides r where r.ride_id = pg_temp.rid(n)))
+           from unnest(array[4, 5, 8, 9, 10, 330]) n), array['month/published/2027-M01/2027-02-08'],
+  'held rides of the first and of the last week of a month leave in the same run with the same month');
 select is((select array_agg(batch || ':' || released_on || ':' || rides order by batch) from app.releases),
-  array['2027-W02:2027-01-25:22', '2027-W03:2027-02-01:22', '2027-W04:2027-02-08:21'],
+  array['2027-W02:2027-01-25:22', '2027-W03:2027-02-01:20', '2027-W04:2027-02-08:27'],
   'one release row per releasing run');
 select is(app.weekly_release(), '{"released": 0}'::jsonb, 'a second run on the same day finds nothing due');
 
+-- ---- the end of a year, and a run that is late (ticket 0029) ------------------------------
+-- Batch of 20 December 2027 and batch of 27 December (its Thursday is 30 December, its last
+-- two days are in 2028): 20 rides on a busy pair and 1 on a rare one each.
+select pg_temp.ride(n, '2027-12-21', 'akko', 'haifa-center') from generate_series(501, 520) n;
+select pg_temp.ride(530, '2027-12-21', 'akko', 'nahariya');
+select pg_temp.ride(n, '2027-12-28', 'akko', 'haifa-center') from generate_series(601, 620) n;
+select pg_temp.ride(630, '2028-01-02', 'akko', 'nahariya');
+select pg_temp.at('2028-01-03 04:00+02');
+select is(app.weekly_release(), '{"released": 20, "batch": "2027-W51"}'::jsonb,
+  'the first run of 2028: December has ended, its last week is not due');
+select is(pg_temp.rule_of(530), 'month/processed/-', 'so its held ride waits');
+select pg_temp.at('2028-01-13 04:00+02');
+select is(app.weekly_release(), '{"released": 22, "batch": "2027-W52"}'::jsonb,
+  'the next run comes three days late, on a Thursday');
+select is(pg_temp.rule_of(530) || ' ' || pg_temp.rule_of(630), 'month/published/2027-M12 month/published/2027-M12',
+  'both held rides leave in it, the one received on 2 January too, with the month 2027-M12');
+
 -- ---- a missing threshold stops the run (W24 review, finding 3) --------------------------
-select pg_temp.ride(n, '2027-02-02', 'akko', 'nahariya') from generate_series(401, 403) n;
-select pg_temp.at('2027-02-15 04:00+02');
+select pg_temp.ride(n, '2028-01-11', 'akko', 'nahariya') from generate_series(401, 403) n;
+select pg_temp.at('2028-01-31 04:00+02');
 create function pg_temp.with_publication(v jsonb) returns text language plpgsql as $f$
 declare
   answer text;

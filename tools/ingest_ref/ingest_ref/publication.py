@@ -19,7 +19,9 @@ Model definitions where the plan is silent (see INTERFACE.md):
   due rides of its own batch (received ISO week) on the same pair. A run under the
   minimum batch decides nothing, so deletions before the releasing run count (W30
   re-check, ticket 0020; changed by W24). Under small_pair_rides, it is held: it waits
-  until the month of its batch has ended, then goes out with that month as its period.
+  until every week of its batch month is due, then goes out with that month as its
+  period. So all held rides of a month leave in one run, and the run a ride left in does
+  not tell its week (ticket 0029, changed in the W24 fix round).
   Otherwise it goes out with its week. The decision (ride["period_rule"], a column for
   W24) never changes, so held rides cannot later be counted into a week cell. The month
   of a batch is the month of its ISO week's Thursday, so every upload of one week gets
@@ -98,7 +100,7 @@ class Publication:
         for rid, r in due:
             if rule[id(r)] == "month":
                 month = clock.batch_month(dt.date.fromisoformat(r["received_date"]))
-                if today >= clock.next_month(month):
+                if clock.batch_month(today - dt.timedelta(days=7)) > month:
                     release.append((rid, r, clock.month_label(month)))
             else:
                 release.append((rid, r, clock.week_label(started_local(r).date())))

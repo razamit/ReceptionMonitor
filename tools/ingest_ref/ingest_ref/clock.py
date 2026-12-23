@@ -63,10 +63,6 @@ def month_label(first: dt.date) -> str:
     return f"{first.year}-M{first.month:02d}"
 
 
-def next_month(first: dt.date) -> dt.date:
-    return dt.date(first.year + (first.month == 12), first.month % 12 + 1, 1)
-
-
 def parse_started_hour(text: str):
     """(epoch, ok) for a started_hour string that already matches the schema pattern.
     ok is False for an impossible date or an offset other than Israel's at that moment."""
