@@ -7,8 +7,12 @@ the platforms' pass rule (replay_fixtures.port_equal). A case tests its name whe
 filter of that name fails it.
 
   flock /tmp/rm-heavy.lock <python> q5_cases.py <k> <of> [processes]
-replays the wrong filters k, k + of, ... (0 1 for all). Prints, per wrong filter, the cases
-it fails. `base` is the model itself and must fail none.
+replays the wrong filters k, k + of, ... (0 1 for all) of the first 20. Prints, per wrong
+filter, the cases it fails. `base` is the model itself and must fail none.
+  flock /tmp/rm-heavy.lock <python> q5_cases.py names <name,name,...> [processes]
+replays the named ones; the last six (after "second batch" below) were added for the cases
+that none of the first 20 failed. A fourth argument replays other stored cases than the 60
+new ones, chosen by the start of their id (e-trackstop,e-f5-track).
 """
 from __future__ import annotations
 
@@ -64,6 +68,45 @@ def junction_plus():
     geo.Bundle.junction_sign = junction_sign
 
 
+def runs_only():
+    """Rule 2 counts a run of fixes in one station: a fix placed elsewhere starts the span again."""
+    def stop(run, g, h, infos, bundle, p):
+        cur, s1 = None, None
+        for k in run.fixes:
+            if g.fixes[-1] <= k <= h.fixes[0]:
+                st = legs.station_at(bundle, infos[k].pos)
+                if st is None or st != cur:
+                    cur, s1 = st, k
+                elif infos[k].t_ms - infos[s1].t_ms > p["f5_station_stop_split_s"] * 1000:
+                    s2 = k
+                    for j in run.fixes:  # the run's last fix
+                        if j > k and j <= h.fixes[0]:
+                            if legs.station_at(bundle, infos[j].pos) != cur:
+                                break
+                            s2 = j
+                    t1, t2 = infos[s1].t_ms, infos[s2].t_ms
+                    return min(range(s1, s2 + 1), key=lambda i: (abs(2 * infos[i].t_ms - (t1 + t2)), i))
+        return None
+    legs._station_stop = stop
+
+
+def no_rule_2():
+    legs._station_stop = lambda run, g, h, infos, bundle, p: None
+
+
+ALL_STEPS = "if all(_train_step(x, y, run, infos, bundle, p) for x, y in zip(between, between[1:])):"
+
+
+def old_rule_and_no_cut():
+    old_rule()
+    swap(legs, "train_stretches", ALL_STEPS, "if True:")
+
+
+def no_rule_2_and_no_cut():
+    no_rule_2()
+    swap(legs, "train_stretches", ALL_STEPS, "if True:")
+
+
 STOP = (legs, "_station_stop")
 LIMIT = 'if t2 - t1 > p["f5_station_stop_split_s"] * 1000:'
 MUTANTS = {
@@ -97,11 +140,21 @@ MUTANTS = {
     "no_turn_off_over_3_lines": lambda: swap(classify_mod, "_advance", "o *= crossing_sign(bundle, before, visit, seconds, p)",
                                              "o *= crossing_sign(bundle, before, visit, seconds, p) if len(step[2]) == 2 "
                                              "else bundle.junction_sign(before[0], before[2], visit[0], visit[1])"),
+    # second batch
+    "no_rule_2": no_rule_2,  # rule 2 never splits
+    "first_station_only": lambda: swap(*STOP, "for s1, s2 in spans.values():", "for s1, s2 in list(spans.values())[:1]:"),
+    "runs_only": runs_only,
+    "stand_step_anywhere": lambda: swap(legs, "_train_step", "    return st is not None and st == station_at(bundle, infos[y].pos)",
+                                        "    return True"),
+    # two mistakes at once: do the cases that every single one passes fail at all?
+    "old_rule_and_no_cut": old_rule_and_no_cut,
+    "no_rule_2_and_no_cut": no_rule_2_and_no_cut,
 }
 
 
-def work(name):
-    ids = [i for i in json.loads((q3.FIX / "manifest.json").read_text())["cases"] if i.startswith(NEW)]
+def work(job):
+    name, prefixes = job
+    ids = [i for i in json.loads((q3.FIX / "manifest.json").read_text())["cases"] if i.startswith(prefixes)]
     cases = [(i, q3.decode_case((q3.FIX / "cases" / f"{i}.json").read_text())) for i in ids]
     MUTANTS[name]()
     q3._bundles.clear()
@@ -118,11 +171,16 @@ def work(name):
 
 
 def main(argv):
-    k, of = int(argv[0]), int(argv[1])
     procs = int(argv[2]) if len(argv) > 2 else 4
-    names = list(MUTANTS)[k::of]
+    prefixes = NEW
+    if argv[0] == "names":
+        names = argv[1].split(",")
+        if len(argv) > 3:  # other stored cases than the 60 new ones, by the start of their id
+            prefixes = tuple(argv[3].split(","))
+    else:
+        names = list(MUTANTS)[:20][int(argv[0])::int(argv[1])]
     with multiprocessing.Pool(procs, maxtasksperchild=1) as pool:
-        for name, n, fail in pool.imap(work, names, chunksize=1):
+        for name, n, fail in pool.imap(work, [(n, prefixes) for n in names], chunksize=1):
             print(json.dumps({"wrong_filter": name, "cases": n, "fails": len(fail), "which": fail}), flush=True)
 
 
