@@ -14,6 +14,24 @@ const omit = (obj, ...keys) => {
   for (const k of keys) delete copy[k];
   return copy;
 };
+// Ticket 0027: every partial radio group, named by the fields it still has.
+const partialRadioGroups = () => {
+  const out = [];
+  for (let mask = 1; mask < 2 ** B.RADIO_GROUP.length - 1; mask++) {
+    const kept = B.RADIO_GROUP.filter((_, i) => mask & (1 << i));
+    const missing = B.RADIO_GROUP.filter((k) => !kept.includes(k));
+    out.push([`radio-only-${kept.join('-').replaceAll('_', '-')}`, omit(B.sampleIos(), ...missing), 'dependentRequired', '']);
+  }
+  return out;
+};
+// Every other radio field comes from the same reading, so it needs the group too.
+const RADIO_DETAILS = {
+  display_override: 'NONE', rsrp: -104, rsrq: -13, rssi: -75, sinr: 4, cqi: 9, timing_advance: 12,
+  nr_ss_rsrp: -98, nr_ss_rsrq: -11, nr_ss_sinr: 7, pci: 211, tac: 31042, arfcn: 1850, band: 3,
+  bandwidth_khz: 20000, neighbour_count: 0, cell_info_age_ms: 900, cell_id: 123456789,
+};
+const detailsWithoutGroup = () => Object.entries(RADIO_DETAILS).map(([k, v]) => [
+  `no-radio-with-${k.replaceAll('_', '-')}`, { ...B.sampleNoRadio(), [k]: v }, 'dependentRequired', '']);
 const chunk0 = (ride = B.rideAndroid(), samples = [B.sampleAndroidFull()]) => ({
   ride_id: B.RIDE_ID, ride_secret: B.SECRET, seq: 0, ride, samples,
 });
@@ -41,11 +59,26 @@ export function buildFixtures() {
       'tunnel-no-service': B.sampleTunnel(),
       'extrapolated-endpoint-error': B.sampleExtrapolated(),
       'minimal': { t_offset_s: 10, lat: 32.0, lon: 34.8, loc_source: 'interpolated', rat: 'LTE', in_service: true, data_state: 'unknown', transport: 'other' },
+      // The radio was read, the data state was not: service, and no missing data.
+      'data-state-unread': { ...B.sampleIos(), data_state: 'unknown' },
+      'no-radio': B.sampleNoRadio(),
+      'no-radio-with-tests': B.sampleNoRadioTests(),
+      'no-radio-probe-failed': { ...B.sampleNoRadio(), probe_ok: false, probe_err: 'timeout', down_bytes: 0, down_ms: 5000, test_err: 'timeout' },
+      'no-radio-minimal': { t_offset_s: 0, lat: 32.0, lon: 34.8, loc_source: 'interpolated' },
       'edge-values': { ...B.sampleAndroidFull(), t_offset_s: 18000, lat: 29.4, lon: 35.95, accuracy_m: 50, rsrp: -156, rsrq: 20, sinr: -23, pci: 1007, cell_id: 68719476735, battery_pct: 0 },
     },
     chunk: {
       'seq0-android': chunk0(),
       'seq0-ios': chunk0(B.rideIos(), [B.sampleIos()]),
+      // A dropout with one tick of no reading inside it, then service again.
+      'seq0-android-radio-gap': chunk0(B.rideAndroid(), [
+        { ...B.sampleAndroidFull(), t_offset_s: 0 },
+        { ...omit(B.sampleNoRadio(), 'speed_mps'), t_offset_s: 5, rat: 'NONE', in_service: false, data_state: 'disconnected', transport: 'none' },
+        { ...B.sampleNoRadio(), t_offset_s: 10 },
+        { ...B.sampleNoRadio(), t_offset_s: 15, rat: 'NONE', in_service: false, data_state: 'disconnected', transport: 'none' },
+        { ...B.sampleAndroidFull(), t_offset_s: 20 },
+      ]),
+      'seq0-ios-no-radio': chunk0(B.rideIos(), [B.sampleNoRadio(), { ...B.sampleNoRadioTests(), t_offset_s: 20 }]),
       'seq1': chunk1(),
       'seq7-500-samples': { ...chunk1(), seq: 7, samples: B.samplesSeries(500, 3100) },
     },
@@ -126,7 +159,10 @@ export function buildFixtures() {
       ['pci-too-high', { ...S(), pci: 1008 }, 'maximum', '/pci'],
       ['battery-over-100', { ...S(), battery_pct: 101 }, 'maximum', '/battery_pct'],
       ['null-rsrp', { ...S(), rsrp: null }, 'type', '/rsrp'],
-      ['missing-rat', omit(S(), 'rat'), 'required', ''],
+      ['missing-rat', omit(S(), 'rat'), 'dependentRequired', ''],
+      ...partialRadioGroups(),
+      ...detailsWithoutGroup(),
+      ['null-radio-group', { ...B.sampleNoRadio(), rat: null, in_service: null, data_state: null, transport: null }, 'enum', '/data_state'],
     ],
     chunk: [
       ['seq0-without-ride', omit(chunk0(), 'ride'), 'required', ''],
@@ -141,6 +177,7 @@ export function buildFixtures() {
       ['secret-bad-last-char', { ...chunk1(), ride_secret: `${B.SECRET.slice(0, 42)}B` }, 'pattern', '/ride_secret'],
       ['unknown-field', { ...chunk1(), device_id: 'abc' }, 'additionalProperties', ''],
       ['bad-sample-inside', { ...chunk1(), samples: [{ ...B.sampleIos(), rat: 'LTE+' }] }, 'enum', '/samples/0/rat'],
+      ['partial-radio-inside', { ...chunk1(), samples: [B.sampleNoRadio(), { ...omit(B.sampleIos(), 'transport'), t_offset_s: 20 }] }, 'dependentRequired', '/samples/1'],
       ['ios-with-android-sample', chunk0(B.rideIos(), [B.sampleAndroidFull()]), 'not', '/samples/0'],
       ['bad-header-inside', chunk0({ ...B.rideAndroid(), status: 'published' }), 'additionalProperties', '/ride'],
     ],

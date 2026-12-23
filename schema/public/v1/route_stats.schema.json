@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:receptionmonitor:public:v1:route_stats",
   "title": "route_stats.json: per route, period, network group, platform and trust",
-  "description": "Medians over rides of each ride's own median. connected_share is the share of samples with working data; nr_share the share on 5G. Each <metric>_n counts the rides that measured that metric; the site shows a value only when its own count reaches 5, whatever the rides column says. <metric>_p50 is null when <metric>_n is 0.",
+  "description": "Medians over rides of each ride's own median. connected_share is the share of time with a connected data state, of the time whose data state was read; nr_share the share of time on 5G, of the time whose radio was read. dropouts_per_100km counts dropout events (the phone reported no service) on the distance where the radio was read, when that is at least 1 km. Each <metric>_n counts the rides that measured that metric; the site shows a value only when its own count reaches 5, whatever the rides column says. <metric>_p50 is null when <metric>_n is 0.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

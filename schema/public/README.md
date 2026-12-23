@@ -26,5 +26,9 @@ Rules from the plan that the format carries:
   metric: `segment_stats` and `route_stats` carry a `<metric>_n` column beside every
   median (the rides that measured it), and the site gates each value on its own count,
   not on `rides`. An iPhone ride counts in `rides` but never in `rsrp_n`.
+- A sample whose radio was not read has null in `rat`, `in_service`, `data_state` and
+  `transport` (ticket 0027). It is unknown: no dropout, in no radio class, and its time is
+  in no share. `data_state` `unknown` in service means that only the data state was not
+  read: it is service, and its time is left out of `connected_share`.
 - `rat_class` `all` aggregates every sample of a ride on the segment; `4G`, `5G` and the
   others only the samples on that radio type.

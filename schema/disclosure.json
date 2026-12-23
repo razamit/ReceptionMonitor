@@ -763,7 +763,7 @@
         "ios"
       ],
       "consent_line": "tick.network",
-      "purpose": "Whether mobile data was connected; counts dropouts.",
+      "purpose": "Whether mobile data was connected.",
       "destination": "public",
       "public": "yes",
       "play_data_type": "App info and performance: Diagnostics",

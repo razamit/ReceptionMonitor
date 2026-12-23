@@ -324,6 +324,34 @@ round"):
     `ctx.attested`. The finish-time content hash re-check (W28) is not modelled; W28
     extends the model first.
 
+13. Samples without a radio reading (decision 27, ticket 0027). `rat`, `in_service`,
+    `data_state` and `transport` are one group: all present or all absent. The other radio
+    fields (`display_override` to `cell_id`) need the group. A partial group, or a radio
+    value without it, is a schema error, so the whole ride gets 422. Position, tests,
+    battery and screen are free of it. What an unknown sample does to a ride's events,
+    seconds, shares and distance is in the docstring of `ingest_ref/summaries.py`, and
+    `tests/test_summaries.py` has one case per rule. An all unknown ride is accepted and
+    released like any other. The SQL refuses a bad group only when it inserts the samples,
+    because pg_jsonschema ignores `dependentRequired`, so a chunk that also fails a later
+    check or an admission limit gets that answer from the RPC (for example `C2` or 429)
+    and `schema` from the model.
+14. An unread data state (ticket 0027, addition). `in_service: true` with `data_state:
+    unknown` is service: no `no_data` event, its seconds go to `data_unknown_s` and not to
+    `no_data_s`, and `connected_share` leaves them out of its total. A `no_data` run looks
+    past it; a dropout ends at it. Out of service, `data_state` changes nothing.
+
+`ingest_ref/summaries.py` is the reference for what `process_ride` and staging compute
+from the samples of a ride: `events`, `class_rows`, `all_rows`, `ride_values`,
+`dropouts_per_100km` and `cap_counts`. It takes snapped samples (`line_id`, `track_km` and
+`segment_id` set) and is not wired into `Model`: the summary cap stays a callable there.
+`supabase/harness/run_summary_cases.py` compares it with the SQL on random rides.
+
+About a third of the generated rides have stretches without a reading, one in 40 has none
+at all (`rides.radio_gaps`, drawn from the ride ID). As many have stretches in service with
+a data state that is unread or not connected (`rides.data_gaps`). `validation` streams add the named
+mutations `partial_radio`, `radio_stretches`, `no_radio` and `data_unread`; the committed ones are
+`validation/named-*.json`.
+
 ## 6. Stability
 
 Event names, snapshot keys and case formats change only with a new fixture set and a

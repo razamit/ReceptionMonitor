@@ -1,0 +1,22 @@
+{
+  "t_offset_s": 15,
+  "lat": 32.79291,
+  "lon": 35.00198,
+  "loc_source": "gps",
+  "accuracy_m": 9,
+  "speed_mps": 24.8,
+  "battery_pct": 70,
+  "charging": false,
+  "screen_on": true,
+  "latency_ms": 96,
+  "probe_ok": true,
+  "conn_reused": true,
+  "colo": "TLV",
+  "asn_group": "cellcom",
+  "down_kbps": 9120,
+  "down_bytes": 1048576,
+  "down_ms": 920,
+  "up_kbps": 2210,
+  "up_bytes": 262144,
+  "up_ms": 949
+}

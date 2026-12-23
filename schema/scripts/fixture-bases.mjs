@@ -148,6 +148,38 @@ export const sampleExtrapolated = () => ({
   test_err: 'cut',
 });
 
+// Ticket 0027: the radio was not read at this tick, so rat, in_service, data_state and
+// transport are all absent, and with them every other radio field.
+export const RADIO_GROUP = ['rat', 'in_service', 'data_state', 'transport'];
+
+export const sampleNoRadio = () => ({
+  t_offset_s: 15,
+  lat: 32.79291,
+  lon: 35.00198,
+  loc_source: 'gps',
+  accuracy_m: 9,
+  speed_mps: 24.8,
+  battery_pct: 70,
+  charging: false,
+  screen_on: true,
+});
+
+// The tests run without the radio reading, so their results are still sent.
+export const sampleNoRadioTests = () => ({
+  ...sampleNoRadio(),
+  latency_ms: 96,
+  probe_ok: true,
+  conn_reused: true,
+  colo: 'TLV',
+  asn_group: 'cellcom',
+  down_kbps: 9120,
+  down_bytes: 1048576,
+  down_ms: 920,
+  up_kbps: 2210,
+  up_bytes: 262144,
+  up_ms: 949,
+});
+
 export const samplesSeries = (n, start = 0) =>
   Array.from({ length: n }, (_, i) => ({
     t_offset_s: (start + i) * 5,

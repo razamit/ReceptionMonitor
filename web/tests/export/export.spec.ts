@@ -17,6 +17,20 @@ const shownRoute: string = routeStats.rows
   .filter((r: any[]) => r[col('period')] === 'all' && r[col('trust')] === 'attested' && r[col('platform')] === 'all')
   .sort((a: any[], b: any[]) => b[col('rides')] - a[col('rides')])[0][col('route_id')];
 
+/** A ride with samples whose radio was not read, and its share of time with data in percent
+ *  of the samples whose data state is known (ticket 0027). */
+const partlyRead = rides.map((r: any) => {
+  const { columns, rows } = read(`rides/${r.ride_id}.json`).samples;
+  const at = (row: any[], c: string) => row[columns.indexOf(c)] ?? null;
+  const known = rows.filter((row: any[]) => at(row, 'in_service') === false || (at(row, 'in_service') && at(row, 'data_state') !== 'unknown'));
+  const connected = known.filter((row: any[]) => at(row, 'in_service') && at(row, 'data_state') === 'connected');
+  return {
+    id: r.ride_id,
+    unread: rows.filter((row: any[]) => at(row, 'in_service') === null).length,
+    share: known.length ? `${Math.round((connected.length / known.length) * 100)}%` : '-',
+  };
+}).find((r: any) => r.unread > 0 && r.share !== '-' && r.share !== '100%');
+
 test('the build carries no sample data', () => {
   expect(index.fake).toBe(false);
   expect(existsSync('dist/data/v1')).toBe(false);
@@ -78,6 +92,10 @@ for (const lang of ['he', 'en'] as const) {
       await expect(page.getByTestId('ride-page')).toHaveAttribute('data-ride', 'ready');
       await expect(page.getByTestId('ride-chart').first()).toBeVisible();
     }
+    expect(partlyRead, 'the export has a ride with unread samples').toBeTruthy();
+    await page.goto(`${prefix}/ride?id=${partlyRead.id}`);
+    const label = lang === 'he' ? 'זמן עם חיבור נתונים' : 'Time with data';
+    await expect(page.locator('dl > div', { hasText: label }).locator('dd')).toHaveText(partlyRead.share);
     await page.goto(`${prefix}/ride?id=${tomb[0]}`);
     await expect(page.getByTestId('ride-page')).toHaveAttribute('data-ride', 'deleted');
     expect(errors).toEqual([]);

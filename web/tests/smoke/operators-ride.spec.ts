@@ -63,3 +63,21 @@ test('ride page states: invalid, deleted, not found, lookup form', async ({ page
   expect(page.url()).toContain(android.ride_id);
   expect(errors.filter((e) => !e.includes('404'))).toEqual([]);
 });
+
+test('ride page of a ride whose radio was never read: a sentence instead of the radio bar', async ({ page }) => {
+  const errors = collectErrors(page);
+  await isolate(page);
+  const ride = JSON.parse(readFileSync(`public/data/v1/rides/${ios.ride_id}.json`, 'utf8'));
+  const radio = ['rat', 'display_override', 'in_service', 'data_state'].map((c) => ride.samples.columns.indexOf(c));
+  for (const row of ride.samples.rows) for (const c of radio) row[c] = null;
+  ride.events = [];
+  await page.route(`**/rides/${ios.ride_id}.json`, (r) => r.fulfill({ json: ride }));
+  for (const [prefix, text] of [['', 'הטלפון לא קרא את סוג הרשת בנסיעה הזו.'], ['/en', 'The phone did not read the radio type on this ride.']]) {
+    await page.goto(`${prefix}/ride?id=${ios.ride_id}`);
+    await expect(page.getByTestId('ride-details')).toContainText(text);
+    await expect(page.getByTestId('radio-mix')).toHaveCount(0);
+    // The tests ran, so their charts stay.
+    await expect(page.getByTestId('ride-chart').first()).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});

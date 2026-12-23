@@ -27,7 +27,9 @@ The app also runs active tests against our own test endpoint:
 
 The tests always go over the cellular network, even when the phone has joined the train Wi-Fi. They run on schedule in bad coverage too. A test that fails or is cut short counts as a result. Skipping tests when the signal is weak would make every network look better than it is. When our own endpoint fails, that result is marked and never counted against the network.
 
-A dropout is counted on the server, the same way for both platforms: no service, service without data, or two or more failed latency probes in a row while the phone says data is connected.
+A dropout is counted on the server, the same way for both platforms. It is a stretch of the ride in which the phone reports no service. Service without data is not a dropout: it lowers the "Time with data" value instead.
+
+Sometimes the phone cannot read the state of the network. We treat that time as unknown. It never counts as no service, and it is left out when we work out the shares of time.
 
 ## Privacy filter on the phone
 

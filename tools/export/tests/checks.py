@@ -86,7 +86,7 @@ def _cells(rec):
 
 
 # ---- both statistics tables recomputed from the public ride files -------------------------
-RAT_CLASS = {"NR": "5G", "LTE": "4G", "3G": "3G", "2G": "2G"}
+RAT_CLASS = {"NR": "5G", "LTE": "4G", "3G": "3G", "2G": "2G", "NONE": "none"}
 SEGMENT_METRICS = ("rsrp", "latency_ms", "down_kbps", "up_kbps", "connected_share")
 ROUTE_METRICS = (*SEGMENT_METRICS, "nr_share", "dropouts_per_100km")
 
@@ -110,8 +110,15 @@ def _tests(rows) -> dict:
             "down_kbps": [r.get("down_kbps") for r in rows], "up_kbps": [r.get("up_kbps") for r in rows]}
 
 
-def _connected(rows) -> float:
-    return sum(r["secs"] for r in rows if r.get("in_service") and r.get("data_state") == "connected")
+def _seconds(rows, hit=lambda r: True) -> int:
+    """Seconds of the samples whose radio was read (rat is not null, ticket 0027)."""
+    return sum(r["secs"] for r in rows if r.get("rat") is not None and hit(r))
+
+
+def _connected_share(rows):
+    """Connected seconds over those whose data state is known: "unknown" in service is not."""
+    total = _seconds(rows, lambda r: not (r["in_service"] and r["data_state"] == "unknown"))
+    return _seconds(rows, lambda r: r["in_service"] and r["data_state"] == "connected") / total if total else None
 
 
 def segment_values(rows) -> dict:
@@ -120,19 +127,19 @@ def segment_values(rows) -> dict:
     nr = out.pop("nr", None)
     if "rsrp" not in out and nr is not None:
         out["rsrp"] = nr
-    secs = sum(r["secs"] for r in rows)
-    if secs:
-        out["connected_share"] = _connected(rows) / secs
+    if (share := _connected_share(rows)) is not None:
+        out["connected_share"] = share
     return out
 
 
 def route_values(rows, events) -> dict:
     out = _medians({"rsrp": [r["rsrp"] if r.get("rsrp") is not None else r.get("nr_ss_rsrp") for r in rows], **_tests(rows)})
-    secs = sum(r["secs"] for r in rows)
-    if secs:
-        out["connected_share"] = _connected(rows) / secs
-        out["nr_share"] = sum(r["secs"] for r in rows if r.get("rat") == "NR") / secs
-    km = sum(abs(b["track_km"] - a["track_km"]) for a, b in zip(rows, rows[1:]) if a["line_id"] == b["line_id"])
+    if (share := _connected_share(rows)) is not None:
+        out["connected_share"] = share
+    if secs := _seconds(rows):
+        out["nr_share"] = _seconds(rows, lambda r: r["rat"] == "NR") / secs
+    km = sum(abs(b["track_km"] - a["track_km"]) for a, b in zip(rows, rows[1:])
+             if a.get("rat") is not None and a["line_id"] == b["line_id"])
     if km >= 1:
         out["dropouts_per_100km"] = 100 * sum(e["kind"] == "dropout_start" for e in events) / km
     return out
@@ -173,11 +180,14 @@ def statistics(rp, records):
         rows = [dict(zip(f["samples"]["columns"], x)) for x in f["samples"]["rows"]]
         for a, b in zip(rows, rows[1:] + rows[-1:]):
             a["secs"] = min(b["t_offset_s"] - a["t_offset_s"], 60)
+        # a dropout starts at a sample that was read and out of service
+        off = {x["t_offset_s"] for x in rows if x.get("in_service") is False}
+        assert {e["t_offset_s"] for e in f["events"] if e["kind"] == "dropout_start"} <= off
         groups = {}
         if r["geom_version"] == index["geom_version"]:
             for x in rows:
                 if x.get("segment_id") is not None:
-                    for rat in ("all", RAT_CLASS.get(x.get("rat"), "none")):
+                    for rat in ("all", RAT_CLASS[x["rat"]]) if x.get("rat") is not None else ("all",):
                         groups.setdefault((x["segment_id"], rat), []).append(x)
         whole = route_values(rows, f["events"])
         parts = {k: segment_values(xs) for k, xs in groups.items()}

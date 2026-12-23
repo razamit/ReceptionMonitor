@@ -116,6 +116,7 @@
       "$ref": "#/$defs/public_ride"
     },
     "samples": {
+      "description": "Columnar. rat, in_service, data_state and transport are null together in a sample whose radio was not read, and so is every other radio column: that is unknown, not no service. data_state unknown means that the radio was read and the data state was not. A column that is null in every sample is left out.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -196,6 +197,7 @@
       ]
     },
     "events": {
+      "description": "A dropout runs over samples with in_service false. Samples whose radio was not read may lie inside it, when the phone was out of service on both sides. It ends at the sample after its last one out of service, also when that sample was not read, or at the last sample of the ride when none follows.",
       "type": "array",
       "items": {
         "type": "object",
