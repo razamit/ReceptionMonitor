@@ -4,7 +4,8 @@ Ticket 0027, decision 27, the rules in `T0027.md`, "For the apps". Branch `w0027
 from c9071c2.
 
 Status: S1 (ticket 0027) and S2 (finding R1 of `docs/reviews/W12-recheck.md`, a failed
-`commit()` when the rider withdraws consent) are done. S2 has not had its review yet.
+`commit()` when the rider withdraws consent) are done. S3 (findings 1, 5 and 6 of `docs/reviews/T0027-apps-review.md`, and the
+upload switch on a full disk) is done. S2 and S3 have not had their review yet.
 
 # S1: ticket 0027
 
@@ -91,10 +92,7 @@ stack (`LocalStackE2eTest`, skipped).
   they are not sent: `UploadCoordinator.eligible` takes only recordings that started after the
   upload switch went on, and the field build had no uploads. The debug export still shows
   them as no service.
-- Android 10 only: `PlatformTelephonyMapper.service` can read just the voice registration
-  there. A phone with data and no voice registration would report no service with
-  `data_state: connected`. That is as before and follows the table, but it would be a false
-  dropout. Not changed.
+- Android 10 and its voice-only service state: fixed in S3.
 - `transport` is `none` when the system call fails, as `T0027.md` notes. Not changed.
 
 ## What a device still has to show
@@ -204,10 +202,111 @@ The preference tests need a user that is not root, since root can write to any f
 
 ## Open after S2
 
-- `setEnabledSince(null)` (the rider switches uploads off) still drops the result of its write.
-  On a full disk the next process has uploads on again. Same class of hole, outside R1.
+- `setEnabledSince(null)` dropped the result of its write: fixed in S3.
 - R5 of the re-check is a little wider: a removal of the note that fails is now tried again, and
   the retry marks recordings made in between as prepared, so they are never sent. Safe side, rare.
 - R2, R3 and R4 of the re-check are unchanged.
 - A full disk on a real phone was not tried. The tests use a folder that cannot be written, and a
   consent file that cannot be replaced.
+
+# S3: Android 10, the upload switch on a full disk, two notes
+
+## A. Android 10 (finding 1)
+
+`ServiceSnapshot.voiceOnly` is set below Android 11. In the builder a voice-only "out of
+service" counts as in service when data is `CONNECTED` on a mobile network type.
+
+| Android 10, voice out of service | What goes out |
+|---|---|
+| Data connected on 2G, 3G, LTE or NR | The group, `in_service: true` |
+| Data connected over Wi-Fi (IWLAN) or with an unknown type | `NONE`, `false` |
+| Data in any other state, or not known | `NONE`, `false` |
+| Any of the last two rows with a fresh serving cell | The same `NONE`, `false` |
+
+When Wi-Fi is the default network and mobile data is connected too, the phone does have mobile
+service: `in_service: true` with `transport: wifi`. From Android 11 nothing changed.
+
+`PlatformServiceStateTest` runs on the platform code of SDK 29, 30 and 36, so Robolectric loads
+two more platform files. CI has to download them too.
+
+## B. The upload switch is not saved
+
+| | Switching off fails | Switching on fails |
+|---|---|---|
+| Switch | Off | Stays off |
+| Uploads | Closed at once, before the write | Never start |
+| Rider | Dialog `upload_off_not_saved` | Dialog `upload_on_not_saved` |
+| Retry | The background run, in the same step that finishes a withdrawal. It fails until the write works, so the worker comes back | The rider taps again |
+| Queue | Kept. A switch is no withdrawal | Kept |
+| Next process, if nothing was written | Uploads on, with the old switch time | Uploads off |
+
+- **Switching on that fails:** the existing design has a case that goes the other way,
+  `ConsentManager.accept()`, which holds for this process. It was not followed here: that one is
+  followed by the consent screen in the next process, while a switch that uploads now and is off
+  after a restart has nothing to tell the rider. So on needs to be on the disk first. The failed
+  value is also taken out of memory. Otherwise the next write of the same file, such as the app
+  version, would switch uploads on behind the rider's back.
+- **Off, then on again:** on is tried. If it is saved, uploads open, and the new switch time
+  leaves out what was recorded while they were off. If not, uploads stay closed and the dialog is
+  again the one about switching off, since that is what can still go wrong.
+- **So uploads do not stay closed for the whole life of the process in every case.** They do
+  until the disk holds what the rider chose last. A withdrawal works the same way.
+- **Switch and withdrawal both not saved:** the rides are dropped, the background run saves "off",
+  and the gate stays closed until the withdrawal itself is saved, also if the switch goes on.
+- **Accepted limit, as for a withdrawal:** if the process ends before any write worked, uploads
+  are on again, and recordings made in between count as made with uploads on.
+  `theAppClosedWhileTheDiskIsStillFullComesBackWithUploadsOn` pins it.
+
+Reused from the withdrawal: `commitOrThrow()`, the step of the background run, and the dialog
+(`WithdrawFailedDialog` is now `NotSavedDialog` with the text as a parameter). New:
+`UploadSettings.switchOffUnsaved` and `saveSwitchOff()`. The withdrawal's own note could not be
+used, since it drops the rides. The writes of the upload preferences run one at a time now, so
+the worker cannot save a value that is about to be taken back.
+
+### Texts for the owner's look review
+
+Same dialog with one OK button as for `withdraw_not_saved`. The first says that the app tries
+again instead of "try again", since the switch already shows off.
+
+- `upload_off_not_saved`, Hebrew: כיבוי ההעלאות לא נשמר. האפליקציה תנסה לשמור אותו שוב. ייתכן שהאחסון בטלפון מלא וצריך לפנות מקום. בינתיים לא מתחילה אף העלאה חדשה, אבל אם האפליקציה תיסגר לפני שהכיבוי נשמר, ההעלאות עלולות להתחדש.
+- `upload_off_not_saved`, English: Switching uploads off was not saved. The app will try to save it again. The phone may be out of storage and need some space freed. For now no new upload starts, but if the app closes before this is saved, uploads may start again.
+- `upload_on_not_saved`, Hebrew: הפעלת ההעלאות לא נשמרה, ולכן ההעלאות נשארות כבויות. נסו שוב. אם זה קורה שוב, ייתכן שהאחסון בטלפון מלא וצריך לפנות מקום.
+- `upload_on_not_saved`, English: Switching uploads on was not saved, so uploads stay off. Please try again. If this happens again, the phone may be out of storage and need some space freed.
+
+## C. Findings 5 and 6
+
+Ticket 0013 has the consequence: a timeout can hide a real loss of service. The README in the
+export zip says that `false` in older recordings may also mean a missing service state.
+
+## Checks of S3
+
+In `android/`, under `flock /tmp/rm-heavy.lock`, with `--no-daemon --max-workers=2`.
+
+| Command | Result |
+|---|---|
+| `:core-recorder:testDebugUnitTest`, the three classes for A, before the fix | 4 of 35 failed, as expected: 2 in `PlatformServiceStateTest`, 1 in `RadioReadingBuilderTest`, 1 in `SampleSchemaTest` |
+| `:app:testDebugUnitTest`, the new `SwitchNotSavedTest` (9) and `SwitchFailedScreenTest` (3), before the fix | 12 of 12 failed |
+| `DebugExportTest` without the new README line, in a run of 44 tests of the app | Only that test failed |
+| The switch and withdrawal tests (19), with one part of B broken at a time | 7 of 7 breaks caught, by 1 to 9 tests each: off only after the write, a failed on not put back, on before it is saved, the flag kept after a saved on, no retry, a failed retry not reported, the rides of a withdrawal waiting for the switch |
+| `./gradlew --continue :core-model:test :core-privacy:test testDebugUnitTest assembleDebug` | BUILD SUCCESSFUL, 405 tests, 0 failed, 6 skipped |
+
+| Module | Tests | Skipped | In the last run |
+|---|---|---|---|
+| core-model | 23 | 0 | up to date |
+| core-privacy | 9 | 1 | up to date |
+| core-nettest | 71 | 3 | ran |
+| core-recorder | 124 | 0 | up to date, ran whole after the fix of A |
+| core-upload | 82 | 2 | up to date, nothing in it changed since S2 |
+| app | 96 | 0 | ran |
+
+Not run: release unit tests, `assembleRelease`, `LocalStackE2eTest` (skipped), CI on GitHub. The
+one-at-a-time lock on the preference writes has no test of its own.
+
+## Open after S3
+
+- The retry runs in WorkManager, which waits for a network and stores its own work on the same
+  disk. If that is full too, the next try is when another run is asked for, such as after a
+  recording. The withdrawal has the same limit.
+- Not tried on a device: a full disk, and an Android 10 phone. There, check that data stops being
+  `connected` soon after a real loss of service. As long as it stays `connected`, the ticks go
+  out as served.
