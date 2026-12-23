@@ -388,5 +388,39 @@ prepared. iOS compares the times in the same way.
 
 In `android/`, under `flock /tmp/rm-heavy.lock`, with `--no-daemon --max-workers=2`.
 
-In progress: the code is committed (57027dd). Left: the breaks n6 and n8 of `/tmp/t0027fix/mut.py`,
-the full suite once, and its counts here.
+| Command | Result |
+|---|---|
+| `:app:testDebugUnitTest` for `*UnsavedRetryAppTest` (5 tests then) and `*NotSavedTest`, before the fix | 23 tests, 4 failed as expected: all of `UnsavedRetryAppTest` except the one about a switch on. The tests for findings 2 and 3 passed, since they guard what is there |
+| The switch, withdrawal, settings and screen tests, plus `ReviewExploreTest` at depth 5, on the new code | 55 tests, 1 failed: several requests at once made two tries. Fixed, and it passed in every later run. The exploration: 28623 nodes, 24572 full sequences, 10259 runs that sent, not cut by time, nothing found |
+| `./gradlew --continue :core-model:test :core-privacy:test testDebugUnitTest assembleDebug`, on 57027dd | BUILD SUCCESSFUL, 422 tests, 0 failed, 6 skipped |
+
+| Module | Tests | Skipped | In the last run |
+|---|---|---|---|
+| core-model | 23 | 0 | up to date |
+| core-privacy | 9 | 1 | up to date |
+| core-nettest | 71 | 3 | up to date |
+| core-recorder | 124 | 0 | up to date |
+| core-upload | 82 | 2 | up to date |
+| app | 113 | 0 | ran |
+
+Breaks put into the code, then the tests of `*UnsavedRetry*`, `*NotSavedTest` and `*UploadSettings*` (38;
+for the last two rows only the 13 of `*UnsavedRetry*`). The first two ran alone. The rest ran in groups,
+because the lock was busy, and each is matched to the tests that cover it. All were caught:
+
+| Break | Caught by |
+|---|---|
+| The note's write result dropped | the test for finding 2, and no other |
+| A run asked for only after a saved switch | the test for finding 3, and no other |
+| Lock of `UploadSettings` removed | `aRetryThatIsStillWritingCannotUndoASwitchOnThatCameAfterIt` |
+| Lock of `PrefsUploadSettingsStore` removed | `aWriteOfTheAppVersionCannotCarryAFailedSwitchOnToTheDisk` |
+| A request during a try lost (channel without a buffer) | 5 of `UnsavedRetryTest` |
+| A failed switch off does not start the loop | 2 of `UnsavedRetryAppTest` |
+| A failed withdrawal does not start the loop | the withdrawal test of `UnsavedRetryAppTest` |
+| No try on leaving the app and on coming back | the two tests for that |
+| No run asked for after the loop saved | the reviewer's case |
+| No second look after the wait | `itDoesNotWriteWhenTheRiderSettledItMeanwhile` |
+| The loop on the main thread | 3 of `UnsavedRetryAppTest` |
+
+Not run: release unit tests, `assembleRelease`, `LocalStackE2eTest` (skipped), CI on GitHub, a device.
+That the wait stands still while the phone sleeps or the process is frozen is known from how the
+clocks work, not tried.
