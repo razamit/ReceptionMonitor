@@ -73,8 +73,7 @@ def _new_rides(rng, g, n, now):
 
 def _variant(rng, body):
     b = copy.deepcopy(body)
-    s = rng.choice(b["samples"])
-    s["rat"] = "2G" if s["rat"] != "2G" else "3G"
+    R.other_content(rng.choice(b["samples"]))
     return b
 
 

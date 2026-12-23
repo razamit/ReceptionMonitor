@@ -15,7 +15,7 @@ coverage each generator asserted.
 
 | Folder | For | Content |
 |---|---|---|
-| `validation/` | W06 S1 | one ride, one mutation (`mutation`), its calls with answers, `outcome` (accept, soft, hard, upgrade), `check`, `quarantine` reasons, final state |
+| `validation/` | W06 S1 | one ride, one mutation (`mutation`), its calls with answers, `outcome` (accept, soft, hard, upgrade), `check`, `quarantine` reasons, final state. `named-partial-radio-*`, `named-radio-stretches-*` and `named-no-radio-*` are the cases of ticket 0027 (samples without a radio reading) |
 | `sequences/` | W06 S3, W07 S2 | random calls over several rides with clock steps and housekeeping |
 | `concurrency/` | W06 S3 | `prefix`, then 2 or 3 `calls` run at once; `outcomes` lists every serial order with its answers and final state; the observed result must equal one |
 | `limits/` | W07 S3, W06 | calls with `ctx` (address, attestation verdict, sizes) through the function and admission; each call's `by` says who answered (`function` or `rpc`); W06 runs only the `rpc` calls and compares with `final_rpc`; `named-fill-unattested-share.json` is the named test |

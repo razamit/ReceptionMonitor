@@ -84,7 +84,139 @@
     "instancePath": "/rsrp"
   },
   "missing-rat.json": {
-    "keyword": "required",
+    "keyword": "dependentRequired",
     "instancePath": ""
+  },
+  "radio-only-rat.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "radio-only-in-service.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "radio-only-rat-in-service.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "radio-only-data-state.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "radio-only-rat-data-state.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "radio-only-in-service-data-state.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "radio-only-rat-in-service-data-state.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "radio-only-transport.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "radio-only-rat-transport.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "radio-only-in-service-transport.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "radio-only-rat-in-service-transport.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "radio-only-data-state-transport.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "radio-only-rat-data-state-transport.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "radio-only-in-service-data-state-transport.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-display-override.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-rsrp.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-rsrq.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-rssi.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-sinr.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-cqi.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-timing-advance.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-nr-ss-rsrp.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-nr-ss-rsrq.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-nr-ss-sinr.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-pci.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-tac.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-arfcn.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-band.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-bandwidth-khz.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-neighbour-count.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-cell-info-age-ms.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "no-radio-with-cell-id.json": {
+    "keyword": "dependentRequired",
+    "instancePath": ""
+  },
+  "null-radio-group.json": {
+    "keyword": "enum",
+    "instancePath": "/rat"
   }
 }

@@ -1,0 +1,12 @@
+{
+  "t_offset_s": 15,
+  "lat": 32.79291,
+  "lon": 35.00198,
+  "loc_source": "gps",
+  "accuracy_m": 9,
+  "speed_mps": 24.8,
+  "battery_pct": 70,
+  "charging": false,
+  "screen_on": true,
+  "neighbour_count": 0
+}

@@ -22,7 +22,7 @@ def test_happy_path_and_repeats(cfg, ride):
     assert status(s.chunk(bodies[1])) == "duplicate"
     assert s.finish(R.finish_of(ride, 2)) == fin
     other = copy.deepcopy(bodies[1])
-    other["samples"][0]["rat"] = "2G"
+    R.other_content(other["samples"][0])
     assert s.chunk(other)["body"] == {"status": "conflict", "conflict": "ride_finished"}
     extra = dict(bodies[1], seq=2)
     assert s.chunk(extra)["body"]["conflict"] == "ride_finished"
@@ -35,7 +35,7 @@ def test_open_ride_conflicts_and_counts(cfg, ride):
     b = R.chunks_of(ride, two_chunks(ride))
     assert status(s.chunk(b[0])) == "stored"
     changed = copy.deepcopy(b[0])
-    changed["samples"][1]["rat"] = "2G"
+    R.other_content(changed["samples"][1])
     assert s.chunk(changed)["body"]["conflict"] == "seq_content"
     assert s.finish(R.finish_of(ride, 2))["body"]["conflict"] == "missing_chunk"
     assert status(s.chunk(b[1])) == "stored"
@@ -166,7 +166,7 @@ def test_replay_is_quarantined(cfg, ride, rng):
     s = Server(cfg, NOW)
     upload(s, ride)
     copy_ride = dict(copy.deepcopy(ride), ride_id=R.new_id(rng), ride_secret=R.new_secret(rng))
-    copy_ride["samples"][0]["rat"] = "2G"  # other radio values, same offsets and positions
+    R.other_content(copy_ride["samples"][0])  # other radio values, same offsets and positions
     _, fin = upload(s, copy_ride)
     assert status(fin) == "quarantined"
     assert s.rides[copy_ride["ride_id"]]["quarantine"] == ["replay"]

@@ -35,6 +35,12 @@ def build():
     vs, coverage["validation"] = cases.make_validation_set(rng, g, cfg, COUNTS["validation"])
     for k, c in enumerate(vs):
         files[f"validation/v{k:03d}.json"] = c
+    named = random.Random(27)  # its own generator, so the seeded cases stay as they are
+    for name, outcome in (("partial_radio", "hard"), ("radio_stretches", "accept"), ("no_radio", "accept")):
+        for k in range(3):
+            c = cases.make_validation_case(named, g, cfg, name)
+            assert c["outcome"] == outcome, (name, k, c["outcome"], c["check"], c["quarantine"])
+            files[f"validation/named-{name.replace('_', '-')}-{k}.json"] = c
     seqs, coverage["sequences"] = sequences.make_set(rng, g, cfg, COUNTS["sequences"])
     for k, s in enumerate(seqs):
         files[f"sequences/s{k:03d}.json"] = s
