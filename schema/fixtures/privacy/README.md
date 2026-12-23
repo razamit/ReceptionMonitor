@@ -21,6 +21,9 @@ cd tools/privacy_ref
 - `cases/e-<rule>-<name>-at.json`: cases exactly on a threshold, on the equator bundles
   `synthetic.eq1` to `eq4`, where the distance formula is exact (SPEC.md section 5,
   "Exact cases"). Evaluate the formulas in the order SPEC.md writes them.
+- `cases/e-f7-profile_over_junction_<below|above>_<arrive|leave>-over.json`: an F7 run from one line
+  over a junction to an underground station on another, on `synthetic.4`
+  (`tools/privacy_ref/privacy_ref/edge_round5.py`).
 - `cases/e-real-<name>.json`: hand-made rides on the real phone bundle (`case.geometry`
   is the geometry version, `case.side` is `real`): a rider who leaves the train near an
   underground station, walks above a tunnel, or has iOS speeds missing.
@@ -42,7 +45,9 @@ cd tools/privacy_ref
   (`tools/privacy_ref/gen/edge_f7_run.py`).
 - `cases/e-turntie-*.json`: a turn-around whose last two fast fixes lie at one place, then 1,800 s
   at a home in another station's zone, none of it published (F5 rule 1); `*-one-fix-past-the-end`
-  and `*-no-repeated-fix` are the controls. `cases/e-line-end-*.json`: a tick placed past a
+  and `*-no-repeated-fix` are the controls. In `nahariya-way-back-starts-past-the-end` and
+  `nahariya-second-visit-past-the-end` the way back starts with fast fixes at the same place: a
+  filter in which the latest fix wins a tie fails them. `cases/e-line-end-*.json`: a tick placed past a
   line's end, before the junction (SPEC.md, "Position to coordinates"). Both from
   `tools/privacy_ref/gen/edge_turn_tie.py` and `edge_line_end.py`.
 - `cases/e-junction-*.json`: rides over junctions where two lines run side by side (ticket
