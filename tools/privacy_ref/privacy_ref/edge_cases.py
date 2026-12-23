@@ -6,9 +6,10 @@ assert the checks; the fixture writer stores the full results."""
 from __future__ import annotations
 
 from .geo import Bundle
-from .synth import EqTicks, Ticks, equator_bundle, straight_bundle
+from .synth import EqTicks, Ticks, equator_bundle, junction_bundle, straight_bundle
 
 VARIANTS = {"synthetic.1": 50000.0, "synthetic.2": 39000.0, "synthetic.3": 47000.0}
+JUNCTION = "synthetic.4"  # an underground station past a junction (edge_round5)
 _BUNDLES = {}
 
 
@@ -19,11 +20,13 @@ def bundle_json(name):
     if name in EQ_VARIANTS:
         tunnel_from, c_m, *extra = EQ_VARIANTS[name]
         return equator_bundle(name, tunnel_from, c_m, extra=extra[0] if extra else ())
+    if name == JUNCTION:
+        return junction_bundle(name)
     return straight_bundle(name, VARIANTS[name], c_m=C_AT.get(name, 40000.0))
 
 
 def bundle_names():
-    return list(VARIANTS) + list(EQ_VARIANTS)
+    return list(VARIANTS) + [JUNCTION] + list(EQ_VARIANTS)
 
 
 def bundle(name):
@@ -399,3 +402,4 @@ from .edge_exact import EQ as EQ_VARIANTS  # noqa: E402  registers the exact cas
 from . import edge_round2  # noqa: E402,F401  registers the second fix round cases
 from . import edge_round3  # noqa: E402,F401  registers the third fix round cases
 from . import edge_round4  # noqa: E402,F401  registers the cases of the third round's review
+from . import edge_round5  # noqa: E402,F401  registers the cases of the F7 profile and tie review

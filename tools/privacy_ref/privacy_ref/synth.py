@@ -56,6 +56,18 @@ def straight_bundle(geom_version="synthetic.1", tunnel_from=50000.0, length_km=6
     }
 
 
+def junction_bundle(geom_version):
+    """straight_bundle with an underground station V on 't', 4 km past the junction, and a tunnel
+    on 't' from 800 m to its end: a run of F7 from 's' to V goes over the junction, from either
+    side. On the real bundle no F7 path crosses one."""
+    b = straight_bundle(geom_version)
+    t = next(x for x in b["lines"] if x["id"] == "t")
+    t["tunnels_m"] = [[800.0, t["length_m"]]]
+    b["stations"].append({"id": "V", "he": "V", "en": "V", "underground": True,
+                          "on": [{"line": "t", "m": 4000.0, "zone_m": [3600.0, 4400.0]}]})
+    return b
+
+
 def beside(bundle, line_id, m, lateral_m):
     """Point at chainage m on a line, moved lateral_m to the left of the direction of
     increasing m, measured in the SPEC plane of that segment."""

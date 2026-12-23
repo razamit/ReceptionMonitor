@@ -272,7 +272,10 @@ Take each pair of consecutive moving groups G, H of a run. At most one split per
    P never falls inside a group, so an earlier fix of G can only tie with its last one: past
    the end of a line, where every fix is placed at the line's end, or when the phone delivers
    one position twice. Split at the earlier one, G's last fix would start the way back, and step
-   3 could join it to H over a stay of any length in a station zone.
+   3 could join it to H over a stay of any length in a station zone. The tie is settled first,
+   for the earliest fix, and only then is the split moved up to G's last fix. A tied fix after
+   G's last one, a fix of H or any on fix at the same P, does not move the split: do not let the
+   latest fix win a tie.
 2. **Station stop**: otherwise, look at the on fixes from G's last to H's first (both
    included). For a station S (F6 zones), let `s1` be the first and `s2` the last of them
    that is placed in S. If `t(s2) - t(s1) > f5_station_stop_split_s` [180] s for some
@@ -461,8 +464,13 @@ time order. Shown for the arrival; the departure is the mirror image.
      which is below v. D is not shortened and the braking is not made stronger.
    - **Stop pressed early** (departure: Start pressed late, or the rider seen before) is the
      fit of step 5: `D = T`, so the outermost stretch tick has `left = 0` and lies at the
-     station.
-   - In the cruise part s is below `dist` by itself; the only clamp needed is the 0 above.
+     station. A stretch of one tick (a gap in the ticks, then Stop) gives one extension tick,
+     at the station. F6 cuts it, so no extrapolated sample is published, and unless F lies at
+     most 300 m from the zone the ride ends at the station before (F6 step 2). The leg still
+     reports `f7_end` (departure: `f7_start`) with `fit`.
+   - In the cruise part s is below `dist` by itself; the only clamp needed is the 0 above. An
+     `s` past the end of the path is the station: in doubles `v * tau` can pass `dist` by
+     rounding when F lies within a millimetre of the station's `m`.
 
    So along a run the train never goes back, no step is faster than v, and it slows down
    only in the brake part. Stretch ticks after D are not part of the leg. When no stretch
@@ -632,10 +640,17 @@ The rider's summary screen is built from `legs` and `rides`.
   mirror, and walks above the Jerusalem and Tel Aviv tunnels.
 - **F7 runs** (`e-f7run-*`): 16 to 17 km without a fix to and from Jerusalem Navon at 16, 19,
   25 and 40 m/s, the fit both ways, and runs shorter than the braking distance.
+- **F7 over a junction** (`e-f7-profile_over_junction_*`): the way to and from an underground
+  station on another line, on the bundle `synthetic.4`; on the real one no F7 path crosses a
+  junction. The profile goes on over it, from either side.
 - **Zone ends** (`e-zone-end-*`): two rides past Rosh HaAyin North that come out in two parts
   when a zone end or `m` is rounded to a whole metre, or on geometry 2026-12-20.2.
 - **Turn with a tie** (`e-turntie-*`): a car that turns past a line's end, or whose last fast fix
-  comes twice, and then stands at a home in another station's zone (F5 rule 1), with controls.
+  comes twice, and then stands at a home in another station's zone (F5 rule 1), with controls. In
+  `nahariya-way-back-starts-past-the-end` and `nahariya-second-visit-past-the-end` H has tied fixes
+  as well: a filter in which the latest fix wins a tie fails them.
+- **A fix that is 3 s old beside a gap** (`e-*_fix_3s_old-*`): the gaps of F4, F7 step 1 and F5
+  rule 2 by the `t_ms` of the ticks, not by `fix_t_ms`.
 - **Past a line's end** (`e-line-end-*`): a tick without a fix that F8 places 0.05 m past the
   coast line's end, before the junction.
 
@@ -862,3 +877,15 @@ From `docs/reviews/W04-round3-recheck.md`. `filter_version` stays 1.
    this before.
 3. Position to coordinates: a position past the end of its line (finding 7). Text only.
 4. Section 5: the cases `e-turntie-*` and `e-line-end-*`.
+
+## Changes after the review of the F7 profile and tie fixes (2026-12-24)
+
+From `docs/reviews/W04-f7-tie-review.md`. Text and cases only, no rule changed. `filter_version`
+stays 1.
+
+1. F5 rule 1: the tie is settled for the earliest fix before the split moves to G's last fix, so
+   the latest fix does not win a tie (finding 1).
+2. F7 step 6: what a stretch of one tick gives (finding 4), and an `s` past the path's end
+   (finding 5).
+3. Section 5: two more `e-turntie-*`, the pairs `e-*_fix_3s_old-*` for F4 and F7, and
+   `e-f7-profile_over_junction_*`.
