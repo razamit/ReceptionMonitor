@@ -42,7 +42,7 @@ import Testing
                                 startedHour: "2027-01-05T07:00:00+02:00", durationS: max(0, (n - 1) * 5),
                                 sampleCount: n, lateralP50M: 3.5, lateralP90M: 8.0, samples: filtered)
         return PackagedRide(ride: ride, samples: samples, testBytesDown: n * 100_000, testBytesUp: n * 25_000,
-                            geomVersion: "2026-12-20.2")
+                            geomVersion: "2026-12-20.3")
     }
 
     @Test(arguments: [1, 2, 60, 499, 500, 501, 999, 1000, 1001, 1500, 3599, 3600])

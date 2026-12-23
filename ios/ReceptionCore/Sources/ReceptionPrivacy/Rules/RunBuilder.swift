@@ -8,19 +8,19 @@ struct RunFix: Sendable {
     /// The F2 nearest track (its `d` is the lateral distance of F9).
     let nearest: LineDistance
     let pos: TrackPos
-    let p: Double
+    /// Progress P and the orientation here.
+    let progress: Progress
     /// An off fix lies between the previous on fix of the run and this one.
     let offBefore: Bool
+
+    var p: Double { progress.p }
 }
 
-/// A run (F3): on fixes, the step into each one from the one before, and the run's
-/// orientation per line (SPEC.md "Progress P").
+/// A run (F3): on fixes and the step into each one from the one before.
 struct Run: Sendable {
     var fixes: [RunFix] = []
     /// `steps[k]` leads from `fixes[k - 1]` to `fixes[k]`; `steps[0]` is empty.
     var steps: [Step] = []
-    var orientation: [Int: Double] = [:]
-    var lastSign: Double = 1
 
     var firstTick: Int { fixes[0].tick }
     var lastTick: Int { fixes[fixes.count - 1].tick }
@@ -31,7 +31,8 @@ struct RunBuilder: Sendable {
     let params: FilterParams
     let geometry: TrackGeometry
 
-    func runs(ticks: [Tick], classes: [TickClass]) -> [Run] {
+    func runs(ticks: [Tick], classes: [TickClass]) throws -> [Run] {
+        let counter = ProgressCounter(params: params, geometry: geometry)
         var runs: [Run] = []
         var current: Run?
         var offsSinceOn = 0
@@ -48,9 +49,10 @@ struct RunBuilder: Sendable {
                     let prev = run.fixes[run.fixes.count - 1]
                     let pos = place(fix, near: near, previousLine: prev.pos.line)
                     if let step = geometry.graph.step(from: prev.pos, to: pos) {
-                        let p = advance(&run, prev: prev.p, step: step)
-                        run.fixes.append(RunFix(tick: i, tMs: tMs, fix: fix, nearest: near, pos: pos, p: p,
-                                                offBefore: offsSinceOn > 0))
+                        let progress = try counter.advance(prev.progress, over: step,
+                                                           seconds: Double(tMs - prev.tMs) / 1000)
+                        run.fixes.append(RunFix(tick: i, tMs: tMs, fix: fix, nearest: near, pos: pos,
+                                                progress: progress, offBefore: offsSinceOn > 0))
                         run.steps.append(step)
                         current = run
                         offsSinceOn = 0
@@ -60,8 +62,8 @@ struct RunBuilder: Sendable {
                 if let run = current { runs.append(run) }
                 var run = Run()
                 run.fixes.append(RunFix(tick: i, tMs: tMs, fix: fix, nearest: near,
-                                        pos: TrackPos(line: near.line, m: near.m), p: 0, offBefore: false))
-                run.steps.append(Step(stretches: []))
+                                        pos: TrackPos(line: near.line, m: near.m), progress: .start, offBefore: false))
+                run.steps.append(Step(visits: []))
                 current = run
                 offsSinceOn = 0
             }
@@ -76,22 +78,5 @@ struct RunBuilder: Sendable {
         let other = geometry.distance(lat: fix.lat, lon: fix.lon, line: previousLine)
         if other.d - near.d < params.f8LineSwitchM { return TrackPos(line: previousLine, m: other.m) }
         return TrackPos(line: near.line, m: near.m)
-    }
-
-    /// Adds the step's stretches to P with the run's per-line orientation.
-    private func advance(_ run: inout Run, prev: Double, step: Step) -> Double {
-        var p = prev
-        for s in step.stretches {
-            let o: Double
-            if let known = run.orientation[s.line] {
-                o = known
-            } else {
-                o = s.dir * run.lastSign
-                run.orientation[s.line] = o
-            }
-            p += o * s.dir * s.length
-            run.lastSign = o * s.dir
-        }
-        return p
     }
 }

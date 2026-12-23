@@ -1,11 +1,11 @@
 import Foundation
 @testable import ReceptionPrivacy
 
-/// The invariants of SPEC.md section 5, checked on this filter's own output, and the
+/// The invariants of SPEC.md section 5 (7 and 8 are in `RideShape.swift`), checked on this filter's own output, and the
 /// non-interference replacements NI-1 to NI-3. These are properties of the result, not
 /// a second filter: they use the filter's classifier only to pick which ticks to change.
 enum Properties {
-    /// Invariants 1 to 5; returns the failures.
+    /// Invariants 1 to 5, 7 and 8; returns the failures.
     static func invariants(_ rec: FilterRecording, _ result: FilterResult, filter: PrivacyFilter) -> [String] {
         guard result.status == .ok else { return result.rides.isEmpty && result.legs.isEmpty ? [] : ["error with output"] }
         let g = filter.geometry
@@ -50,10 +50,12 @@ enum Properties {
                 }
             }
         }
+        // 7 and 8.
+        for ride in result.rides { bad += rideShape(rec, ride, filter: filter) }
         // 5: no moving group, no ride.
         if !result.rides.isEmpty, case let .success(checked) = check(rec, filter) {
             let classes = TickClassifier(params: filter.params, geometry: g).classify(checked.ticks)
-            let runs = RunBuilder(params: filter.params, geometry: g).runs(ticks: checked.ticks, classes: classes)
+            let runs = try! RunBuilder(params: filter.params, geometry: g).runs(ticks: checked.ticks, classes: classes)
             let builder = LegBuilder(params: filter.params, geometry: g)
             if runs.allSatisfy({ builder.groups($0).isEmpty }) { bad.append("ride without a moving group") }
         }
@@ -87,7 +89,7 @@ enum Properties {
     static func protectedWindow(_ rec: FilterRecording, _ result: FilterResult, _ filter: PrivacyFilter,
                                 classes: [TickClass]) -> Set<Int> {
         guard case let .success(checked) = check(rec, filter) else { return [] }
-        let runs = RunBuilder(params: filter.params, geometry: filter.geometry).runs(ticks: checked.ticks, classes: classes)
+        let runs = try! RunBuilder(params: filter.params, geometry: filter.geometry).runs(ticks: checked.ticks, classes: classes)
         let kept = result.legs.filter { $0.outcome == .kept }
         var window = Set<Int>()
         for run in runs {

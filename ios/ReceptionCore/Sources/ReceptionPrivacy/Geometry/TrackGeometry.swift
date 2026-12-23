@@ -41,6 +41,20 @@ public struct TrackGeometry: Sendable {
         let tunnels: [(from: Double, to: Double)]
         let startM: Double
         let endM: Double
+
+        /// The point at chainage `m`: on the lowest segment with `m_k <= m <= m_(k+1)`. A
+        /// chainage outside the line gives the line's end (four junctions of the bundle lie
+        /// up to 0.4 m past the last vertex, and F8 or F7 can place a tick there).
+        func point(at m: Double) -> (lat: Double, lon: Double) {
+            var chosen = m <= segments[0].mA ? segments[0] : segments[segments.count - 1]
+            for s in segments where s.mA <= m && m <= s.mB {
+                chosen = s
+                break
+            }
+            let span = chosen.mB - chosen.mA
+            let t = span > 0 ? min(1, max(0, (m - chosen.mA) / span)) : 0
+            return (chosen.latA + t * (chosen.latB - chosen.latA), chosen.lonA + t * (chosen.lonB - chosen.lonA))
+        }
     }
 
     struct Zone: Sendable {
@@ -48,7 +62,6 @@ public struct TrackGeometry: Sendable {
         let m: Double
         let from: Double
         let to: Double
-        let carried: Bool
     }
 
     struct Station: Sendable {
@@ -67,6 +80,8 @@ public struct TrackGeometry: Sendable {
     let stations: [Station]
     let junctions: [Junction]
     let graph: TrackGraph
+    /// How the chainages of two lines run through each junction (Progress P).
+    let junctionSigns: JunctionSigns
     /// F7's near stations per target (see `nearStations(to:maxTrackM:maxOpenM:)`).
     let nearCache = NearStationCache()
 
@@ -94,7 +109,7 @@ public struct TrackGeometry: Sendable {
             let zones = try s.on.map { on -> Zone in
                 guard let line = index[on.line], on.zone_m.count == 2, on.zone_m[0] <= on.zone_m[1]
                 else { throw Failure.badBundle("station \(s.id)") }
-                return Zone(line: line, m: on.m, from: on.zone_m[0], to: on.zone_m[1], carried: on.carried ?? false)
+                return Zone(line: line, m: on.m, from: on.zone_m[0], to: on.zone_m[1])
             }
             return Station(id: s.id, underground: s.underground, zones: zones)
         }
@@ -106,18 +121,37 @@ public struct TrackGeometry: Sendable {
         self.stations = stations
         self.junctions = junctions
         graph = TrackGraph(lineEnds: lines.map { ($0.startM, $0.endM) }, junctions: junctions.map { ($0.a, $0.b) })
+        junctionSigns = JunctionSigns(lines: lines, junctions: junctions)
     }
 
-    static func segment(lonA: Double, latA: Double, mA: Double, lonB: Double, latB: Double, mB: Double) -> Segment {
+    /// The parts as they are, for a view with other stations (`samePlace`). The view gets
+    /// a near station cache of its own: the cache is keyed by station index.
+    init(geomVersion: String, lines: [Line], stations: [Station], junctions: [Junction], graph: TrackGraph,
+         junctionSigns: JunctionSigns) {
+        self.geomVersion = geomVersion
+        self.lines = lines
+        self.stations = stations
+        self.junctions = junctions
+        self.graph = graph
+        self.junctionSigns = junctionSigns
+    }
+
+    /// Metres per degree of longitude (kx) and of latitude (ky) at a latitude.
+    static func scales(lat: Double) -> (kx: Double, ky: Double) {
         let a = 6378137.0, e2 = 0.00669437999014
         // Degrees to radians as one multiplication by pi / 180, so the last bit agrees with
         // the reference model (ties at a vertex are decided by it).
-        let phi0 = ((latA + latB) / 2) * (Double.pi / 180)
+        let phi0 = lat * (Double.pi / 180)
         // pow(sin, 2) rather than sin * sin: the model squares with pow, and the two can
         // differ in the last bit.
         let w = 1 - e2 * pow(sin(phi0), 2)
         let ky = a * (1 - e2) / pow(w, 1.5) * Double.pi / 180
         let kx = a / w.squareRoot() * cos(phi0) * Double.pi / 180
+        return (kx, ky)
+    }
+
+    static func segment(lonA: Double, latA: Double, mA: Double, lonB: Double, latB: Double, mB: Double) -> Segment {
+        let (kx, ky) = scales(lat: (latA + latB) / 2)
         let bx = (lonB - lonA) * kx, by = (latB - latA) * ky
         return Segment(lonA: lonA, latA: latA, lonB: lonB, latB: latB, mA: mA, mB: mB,
                        kx: kx, ky: ky, bx: bx, by: by, len2: bx * bx + by * by)
@@ -152,17 +186,18 @@ public struct TrackGeometry: Sendable {
         return best
     }
 
-    /// Coordinates of a position: on the lowest segment with `m_k <= m <= m_(k+1)`.
+    /// Coordinates of a position. A position past an end of its line keeps its `m`; only
+    /// its point is the line's end (`Line.point`).
     func point(_ p: TrackPos) -> (lat: Double, lon: Double) {
-        let segs = lines[p.line].segments
-        var chosen = p.m <= segs[0].mA ? segs[0] : segs[segs.count - 1]
-        for s in segs where s.mA <= p.m && p.m <= s.mB {
-            chosen = s
-            break
-        }
-        let span = chosen.mB - chosen.mA
-        let t = span > 0 ? min(1, max(0, (p.m - chosen.mA) / span)) : 0
-        return (chosen.latA + t * (chosen.latB - chosen.latA), chosen.lonA + t * (chosen.lonB - chosen.lonA))
+        lines[p.line].point(at: p.m)
+    }
+
+    /// Straight distance in metres between two points, by the formula of SPEC.md section 2
+    /// at their middle latitude.
+    static func distance(_ p: (lat: Double, lon: Double), _ q: (lat: Double, lon: Double)) -> Double {
+        let (kx, ky) = scales(lat: (p.lat + q.lat) / 2)
+        let dx = (q.lon - p.lon) * kx, dy = (q.lat - p.lat) * ky
+        return (dx * dx + dy * dy).squareRoot()
     }
 
     /// Length of the tunnel ranges of `line` that lie between two chainages.

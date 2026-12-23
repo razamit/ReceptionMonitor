@@ -26,11 +26,10 @@ struct UndergroundExtender: Sendable {
 
     enum End { case arrival, departure }
 
-    /// - Parameter usable: per tick, whether F1 accepts its fix (the stretch stops there).
     /// - Parameter floor: for a departure, the last tick taken by the previous leg's
     ///   arrival extension; the stretch does not reach back to it.
-    func extend(_ leg: Leg, run: Run, end: End, ticks: [Tick], classes: [TickClass], usable: [Bool],
-                floor: Int?) -> Extension? {
+    func extend(_ leg: Leg, run: Run, end: End, classified: ClassifiedTicks, floor: Int?) -> Extension? {
+        let ticks = classified.ticks, usable = classified.usable
         // Step 1: only the last (first) train stretch of its split range. G is the leg's
         // last moving fix (departure: first); the chain runs from G outward over the run's
         // later (earlier) on fixes inside the split range to the outermost fix F.
@@ -42,10 +41,11 @@ struct UndergroundExtender: Sendable {
             ? run.fixes.indices.filter { $0 > g && run.fixes[$0].tick <= leg.splitLastTick }
             : run.fixes.indices.filter { $0 < g && run.fixes[$0].tick >= leg.splitFirstTick }.reversed()
         let chain = [g] + outward
-        guard stillMoving(chain, run: run, classes: classes) else { return nil }
+        guard stillMoving(chain, run: run, classes: classified.classes) else { return nil }
         let anchor = run.fixes[chain[chain.count - 1]]
-        guard let orientation = run.orientation[anchor.pos.line] else { return nil }
-        let heading = end == .arrival ? orientation * groupDir : -(orientation * groupDir)
+        // The orientation of F, not of G: the chain can go over a junction.
+        let forward = anchor.progress.orientation * groupDir
+        let heading = end == .arrival ? forward : -forward
         guard heading != 0, let reach = reach(from: anchor.pos, heading: heading) else { return nil }
         // Step 2, station before the target: a fix of the leg or of the chain in a zone of
         // a station near the target stops F7 (no other target is tried).
@@ -96,12 +96,21 @@ struct UndergroundExtender: Sendable {
         for i in stretch {
             let t = tau(i)
             guard t <= profileD else { continue }
-            let rest = profileD - t
-            let s = min(max(min(speed * t, dist - (a / 2) * rest * rest), 0), dist)
+            let s = Self.profileM(tau: t, dist: dist, speed: speed, brake: a, duration: profileD)
             out.append((i, reach.step.position(at: s, start: anchor.pos)))
         }
         guard !out.isEmpty, let lo = stretch.first, let hi = stretch.last else { return nil }
         return Extension(station: reach.station, mode: mode, ticks: out, stretch: lo...hi, chain: chain)
+    }
+
+    /// F7 step 6: metres from F along the path, `tau` seconds from F (always positive, also
+    /// for a departure): cruise at `speed`, then from `speed / brake` seconds before the end
+    /// brake to a stop at the station. The part is chosen by the time left. The brake part is
+    /// never above the cruise part, so the lesser of the two would be braking everywhere. On
+    /// a run shorter than the braking distance the train stands at F first: the 0.
+    static func profileM(tau: Double, dist: Double, speed: Double, brake: Double, duration: Double) -> Double {
+        let left = duration - tau
+        return left > speed / brake ? speed * tau : max(0, dist - (brake / 2) * (left * left))
     }
 
     /// F7 step 1: every on fix after G, going outward, comes at most `f4_max_fix_gap_s`
@@ -130,7 +139,7 @@ struct UndergroundExtender: Sendable {
     private func reach(from pos: TrackPos, heading: Double) -> (station: Int, step: Step)? {
         var best: (station: Int, step: Step)?
         for (i, s) in geometry.stations.enumerated() where s.underground {
-            for z in s.zones where !z.carried {
+            for z in s.zones {
                 guard let step = geometry.graph.path(from: pos, to: TrackPos(line: z.line, m: z.m), heading: heading),
                       step.length <= params.f7MaxTrackM
                 else { continue }
