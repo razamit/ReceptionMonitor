@@ -47,6 +47,10 @@
     "keyword": "enum",
     "instancePath": "/samples/0/rat"
   },
+  "partial-radio-inside.json": {
+    "keyword": "dependentRequired",
+    "instancePath": "/samples/1"
+  },
   "ios-with-android-sample.json": {
     "keyword": "not",
     "instancePath": "/samples/0"

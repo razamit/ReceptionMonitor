@@ -39,25 +39,72 @@ public struct LocationFix: Codable, Sendable, Equatable {
     }
 }
 
-/// Radio state of the data connection at a tick.
-public struct RadioSnapshot: Codable, Sendable, Equatable {
+/// The radio state the phone read at a tick. These values reach a sample together or not
+/// at all (ticket 0027), so they exist only as one value.
+public struct RadioReading: Codable, Sendable, Equatable {
+    /// `.none` means that iOS reported no service. A technology that is not known is no
+    /// reading at all.
     public var rat: RadioAccess
-    public var inService: Bool
     public var dataState: DataState
     public var transport: Transport
-    /// The platform's own technology string (on iOS a CTRadioAccessTechnology value).
-    /// Local only, kept for debugging the mapping.
-    public var rawTechnology: String?
 
-    public init(rat: RadioAccess, inService: Bool, dataState: DataState, transport: Transport, rawTechnology: String? = nil) {
+    public init(rat: RadioAccess, dataState: DataState, transport: Transport) {
         self.rat = rat
-        self.inService = inService
         self.dataState = dataState
         self.transport = transport
+    }
+
+    /// Follows from `rat`, so `NONE` with service cannot be built.
+    public var inService: Bool { rat != .none }
+}
+
+/// What the phone said about the data connection at a tick.
+public struct RadioSnapshot: Sendable, Equatable {
+    /// Nil when the radio was not read. That is unknown, never "no service".
+    public var reading: RadioReading?
+    /// The platform's own technology string (on iOS a CTRadioAccessTechnology value).
+    /// Local only, kept for debugging the mapping, also when there is no reading because
+    /// the technology is not known.
+    public var rawTechnology: String?
+
+    public init(reading: RadioReading?, rawTechnology: String? = nil) {
+        self.reading = reading
         self.rawTechnology = rawTechnology
     }
 
-    public static let unknown = RadioSnapshot(rat: .none, inService: false, dataState: .unknown, transport: .none)
+    public init(rat: RadioAccess, dataState: DataState, transport: Transport, rawTechnology: String? = nil) {
+        self.init(reading: RadioReading(rat: rat, dataState: dataState, transport: transport), rawTechnology: rawTechnology)
+    }
+}
+
+extension RadioSnapshot: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case reading, rawTechnology
+        /// Only in ticks of builds from before ticket 0027.
+        case rat, dataState, transport
+    }
+
+    /// Builds from before ticket 0027 stored the values directly in this object. They wrote
+    /// `NONE` for no service, for no data service identifier and for an unknown technology
+    /// alike, so an old `NONE` counts as not read. Any other old value is a reading.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        rawTechnology = try c.decodeIfPresent(String.self, forKey: .rawTechnology)
+        if let rat = try c.decodeIfPresent(RadioAccess.self, forKey: .rat) {
+            reading = rat == .none ? nil : RadioReading(
+                rat: rat,
+                dataState: try c.decode(DataState.self, forKey: .dataState),
+                transport: try c.decode(Transport.self, forKey: .transport))
+        } else {
+            reading = try c.decodeIfPresent(RadioReading.self, forKey: .reading)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(reading, forKey: .reading)
+        try c.encodeIfPresent(rawTechnology, forKey: .rawTechnology)
+    }
 }
 
 /// Battery and screen at a tick. Nil means the platform did not say.

@@ -14,6 +14,45 @@ from ingest_ref import checks, clock
 from . import rides as R
 
 
+def partial_radio(rng, ride, g, now):
+    """Ticket 0027: a sample with a part of the radio group, or one without the group that
+    still has a radio value. Refused with the whole ride. It is in NAMED, not in
+    MUTATIONS, where it would move every seeded fixture after it."""
+    s = rng.choice(ride["samples"])
+    s.update(rat="LTE", in_service=True, data_state="connected", transport="cellular")
+    if ride["header"]["platform"] == "android" and rng.random() < 0.5:
+        R.drop_radio(s)
+        s[rng.choice(["rsrp", "nr_ss_rsrp"])] = -100
+        return
+    for k in rng.sample(R.RADIO_GROUP, rng.randint(1, 3)):
+        del s[k]
+
+
+def radio_stretches(rng, ride, g, now):
+    """Ticket 0027: no radio reading at the start and for a stretch on the way. Valid."""
+    n = len(ride["samples"])
+    for start, length in [(0, 3), (n // 2, rng.randint(1, n // 4))]:
+        for s in ride["samples"][start:start + length]:
+            R.drop_radio(s)
+
+
+def no_radio(rng, ride, g, now):
+    """Ticket 0027: a ride whose radio was never read. Valid."""
+    for s in ride["samples"]:
+        R.drop_radio(s)
+
+
+def data_unread(rng, ride, g, now):
+    """Ticket 0027, addition: the radio was read and the data state was not, at the start,
+    for a stretch on the way, and in a sample out of service. Valid."""
+    n = len(ride["samples"])
+    read = dict(rat="LTE", in_service=True, data_state="unknown", transport="other")
+    for start, length in [(0, 3), (n // 2, rng.randint(1, n // 4))]:
+        for s in ride["samples"][start:start + length]:
+            s.update(read)
+    ride["samples"][-2].update(rat="NONE", in_service=False, data_state="unknown", transport="none")
+
+
 def _rebase(ride):
     h = ride["header"]
     h["sample_count"] = len(ride["samples"])
@@ -158,6 +197,7 @@ MUTATIONS = {f.__name__: f for f in [
     hour_date, unknown_field, bad_version, end_outside, start_outside, over_cap,
     extra_samples, duration_mismatch, six_decimals, late_android_field, speed_jump,
     long_stop, foreign_operator, asn_mismatch]}
+NAMED = {f.__name__: f for f in [partial_radio, radio_stretches, no_radio, data_unread]}
 
 
 def mutate(rng, base, g, now, name=None):
@@ -173,7 +213,7 @@ def mutate(rng, base, g, now, name=None):
             for f in ("rsrp", "sinr", "pci", "band"):
                 s.pop(f, None)
     if name != "none":
-        MUTATIONS[name](rng, ride, g, now)
+        {**MUTATIONS, **NAMED}[name](rng, ride, g, now)
     n = len(ride["samples"])
     sizes = R.split_counts(rng, n)
     if name == "late_android_field" and len(sizes) < 2:

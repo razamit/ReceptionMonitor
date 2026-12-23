@@ -8,9 +8,12 @@ struct RootView: View {
             RecordingView(model: coordinator.recording)
                 .tabItem { Label("Record", systemImage: "dot.radiowaves.left.and.right") }
                 .tag(AppCoordinator.Tab.record)
-            RidesView(model: coordinator.rides)
+            MyRidesView(model: coordinator.myRides, recordings: coordinator.rides)
                 .tabItem { Label("My rides", systemImage: "list.bullet") }
                 .tag(AppCoordinator.Tab.rides)
+            SettingsView(model: coordinator.settings)
+                .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tag(AppCoordinator.Tab.settings)
         }
     }
 }

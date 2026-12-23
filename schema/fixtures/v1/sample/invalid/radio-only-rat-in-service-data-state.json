@@ -1,0 +1,20 @@
+{
+  "t_offset_s": 5,
+  "lat": 31.78872,
+  "lon": 35.20291,
+  "loc_source": "gps",
+  "accuracy_m": 8,
+  "speed_mps": 0,
+  "rat": "LTE",
+  "in_service": true,
+  "data_state": "connected",
+  "latency_ms": 61.5,
+  "probe_ok": true,
+  "conn_reused": false,
+  "connect_ms": 140,
+  "colo": "TLV",
+  "asn_group": "pelephone",
+  "battery_pct": 54,
+  "charging": true,
+  "screen_on": true
+}

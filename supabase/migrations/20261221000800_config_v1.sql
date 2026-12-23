@@ -7,7 +7,7 @@ insert into app.config (key, value, note) values
   ('publish_filter_versions', $rm_json$[1]$rm_json$::jsonb, 'plan section 2: rides of other filter versions leave the next release'),
   ('accepted_geom_versions', $rm_json$[]$rm_json$::jsonb, 'set by each geometry migration'),
   ('current_geom_version', $rm_json$null$rm_json$::jsonb, 'set by each geometry migration'),
-  ('server_checks', $rm_json${"c1_max_track_distance_m":10,"c2_max_age_days":30,"c3_max_overshoot_m":300,"c4_max_speed_mps":60,"c4_max_stop_s":1200,"c4_min_progress_m":5000,"c5_mcc":"425"}$rm_json$::jsonb, 'params.json server_checks (C1 to C5)'),
+  ('server_checks', $rm_json${"c1_max_track_distance_m":10,"c2_max_age_days":30,"c3_max_overshoot_m":300,"c4_max_speed_mps":60,"c4_max_stop_s":1200,"c4_min_progress_m":5000,"c5_mcc":"425","c7_max_slow_stretch_s":600}$rm_json$::jsonb, 'params.json server_checks (C1 to C5)'),
   ('per_ride', $rm_json${"max_chunks":8,"max_samples_per_chunk":500,"max_samples_per_ride":3600}$rm_json$::jsonb, 'params.json upload'),
   ('payload', $rm_json${"max_chunk_gzip_bytes":102400,"max_chunk_json_bytes":614400}$rm_json$::jsonb, 'params.json upload'),
   ('per_address', $rm_json${"requests_per_hour":60,"rides_per_day_attested":30,"rides_per_day_pressure":2,"rides_per_day_unattested":6}$rm_json$::jsonb, 'plan section 5, Per address and Pressure mode'),
@@ -15,5 +15,5 @@ insert into app.config (key, value, note) values
   ('summary_cap', $rm_json${"ride_events":1000,"ride_segments":1000}$rm_json$::jsonb, 'plan section 5, Summary cap'),
   ('breaker', $rm_json${"db_attested_only_bytes":367001600,"db_closed_bytes":445644800,"storage_attested_only_bytes":734003200,"storage_closed_bytes":891289600}$rm_json$::jsonb, 'plan section 5, Breaker'),
   ('housekeeping', $rm_json${"limiter_key_hours":48,"open_ride_hours":24,"rejected_stub_hours":24}$rm_json$::jsonb, 'plan section 5, Housekeeping'),
-  ('publication', $rm_json${"count_round_to":5,"field_value_min_batches":4,"field_value_min_pairs":5,"field_value_min_rides":20,"min_batch_rides":20,"min_rides_shown":5,"small_pair_rides":5}$rm_json$::jsonb, 'plan section 4, Time, publication and identity')
+  ('publication', $rm_json${"min_batch_rides":20,"min_rides_shown":5,"small_pair_rides":5}$rm_json$::jsonb, 'plan section 4, Time, publication and identity')
 on conflict (key) do update set value = excluded.value, note = excluded.note;

@@ -49,10 +49,11 @@ class DebugRideExporter(
         val filter = ExportFilterStep.run(summary, ticks, privacy)
         val p = try { privacy() } catch (e: Exception) { null }
         val device = DeviceIdentity.current()
-        val consentVersion = (context as? ReceptionMonitorApp)?.container?.consent?.currentVersion ?: 0
+        // As the upload does: what held when the recording started, when it is known.
+        val consentVersion = summary.origin?.consentVersion ?: (context as? ReceptionMonitorApp)?.container?.consent?.currentVersion ?: 0
         val ctx = HeaderContext(
-            appVersion = BuildConfig.VERSION_NAME,
-            osVersion = device.osMajor,
+            appVersion = summary.origin?.appVersion ?: BuildConfig.VERSION_NAME,
+            osVersion = summary.origin?.osVersion ?: device.osMajor,
             deviceMaker = device.maker,
             deviceModel = device.model,
             consentVersion = consentVersion,

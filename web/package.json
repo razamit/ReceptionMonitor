@@ -15,7 +15,8 @@
     "pretest": "PUBLIC_FAKE_DATA=1 tsx scripts/make-fixtures.mjs",
     "test": "PUBLIC_FAKE_DATA=1 vitest run",
     "check": "astro check",
-    "test:smoke": "playwright test"
+    "test:smoke": "playwright test",
+    "test:export": "playwright test -c playwright.export.config.ts"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.0",

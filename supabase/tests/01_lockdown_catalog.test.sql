@@ -52,10 +52,10 @@ select set_eq($$
 $$, array['geom_versions', 'lines', 'track', 'tunnels', 'segments', 'stations',
   'station_lines', 'junctions', 'routes', 'route_parts', 'underground_reach',
   'network_groups', 'operators', 'rides', 'ride_chunks', 'samples', 'ride_segments',
-  'ride_events', 'ride_stubs', 'deletions', 'segment_stats', 'field_stats', 'config',
+  'ride_events', 'ride_stubs', 'deletions', 'segment_stats', 'config',
   'rate_limits', 'ingest_counters', 'contract_schemas', 'size_measurements',
-  'test_clock'],
-  'app holds exactly the W05 and W06 tables (W07 dropped limiter_keys)');
+  'test_clock', 'ride_summaries', 'ride_objects', 'releases', 'route_stats'],
+  'app holds exactly the W05, W06 and W24 tables (W07 dropped limiter_keys)');
 
 -- 8 no table privilege of any kind for the outsiders on any relation in app
 select is_empty($$

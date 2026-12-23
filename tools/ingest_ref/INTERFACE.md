@@ -114,8 +114,7 @@ All three views share these keys:
 - `http`: also `requests` (`"<address key>|<hour start>"` -> admitted requests, the
   function's hourly scope of `app.rate_limits`). Only with `gate=True`.
 - `publication`: also `public`: `rides` and `ride_files` (`ride_id` -> public ride
-  record), `field_stats` (field -> value -> rounded ride count), `tombstones` (sorted
-  IDs) and `releases` (`[{"batch", "rides"}]`).
+  record), `tombstones` (sorted IDs) and `releases` (`[{"batch", "rides"}]`).
 
 The snapshot holds no hashes, secrets or sample values. Secret hashes, content hashes and
 file bytes are not compared: a package checks those in its own unit tests.
@@ -251,7 +250,8 @@ tombstones must equal the case's `weekly` list. After each `nightly` event, the 
 files it removed must equal the case's `nightly` entry for that time (none when there
 is no entry), while dumps, aggregates and tombstones stay as they were. The small pair
 decision is stored per ride (a column such as `period_rule`: `week` or `month`) at the
-first weekly run where the ride is due, and never recounted. At the end, parse the written files into
+first weekly run where the ride is due and that releases rides, and never recounted. A
+run under the minimum batch decides nothing (W30 re-check, changed by W24). At the end, parse the written files into
 the `public` part of the `publication` view and compare every field. Shuffle check: a
 history re-timed with its `shuffle_seed` must give byte-identical files.
 
@@ -295,9 +295,12 @@ the changes of the W30 fix round (`docs/reports/W30.md`, "Fix round").
 10. Publication: the month of a batch is the month of its ISO week's Thursday, so 29
     March and 4 April 2027 both give `2027-M04`; station pairs ignore direction;
     `publish_batch` is the run date minus 14 days. The small pair rule is decided once
-    per ride, at the first weekly run where it is due, by counting the undecided due
-    rides of its own batch (received ISO week) on its pair. A held ride goes out after
-    its batch month with the month as period; the decision is never recounted.
+    per ride, at the first weekly run where it is due and rides are released, by counting the undecided due
+    rides of its own batch (received ISO week) on its pair. A held ride goes out in the
+    first releasing run where every week of its batch month is due, with the month as
+    period, so all held rides of a month leave together (ticket 0029, W24 fix round:
+    `batch_month(today - 7) > batch_month(received_date)`). The decision is never
+    recounted.
 
 W06 fix round (docs/reviews/W06-review.md, findings 2 and 6; docs/reports/W06.md, "Fix
 round"):
@@ -320,6 +323,34 @@ round"):
 12. Attestation: `trust = 2` needs the header token and the verifier's verdict in
     `ctx.attested`. The finish-time content hash re-check (W28) is not modelled; W28
     extends the model first.
+
+13. Samples without a radio reading (decision 27, ticket 0027). `rat`, `in_service`,
+    `data_state` and `transport` are one group: all present or all absent. The other radio
+    fields (`display_override` to `cell_id`) need the group. A partial group, or a radio
+    value without it, is a schema error, so the whole ride gets 422. Position, tests,
+    battery and screen are free of it. What an unknown sample does to a ride's events,
+    seconds, shares and distance is in the docstring of `ingest_ref/summaries.py`, and
+    `tests/test_summaries.py` has one case per rule. An all unknown ride is accepted and
+    released like any other. The SQL refuses a bad group only when it inserts the samples,
+    because pg_jsonschema ignores `dependentRequired`, so a chunk that also fails a later
+    check or an admission limit gets that answer from the RPC (for example `C2` or 429)
+    and `schema` from the model.
+14. An unread data state (ticket 0027, addition). `in_service: true` with `data_state:
+    unknown` is service: no `no_data` event, its seconds go to `data_unknown_s` and not to
+    `no_data_s`, and `connected_share` leaves them out of its total. A `no_data` run looks
+    past it; a dropout ends at it. Out of service, `data_state` changes nothing.
+
+`ingest_ref/summaries.py` is the reference for what `process_ride` and staging compute
+from the samples of a ride: `events`, `class_rows`, `all_rows`, `ride_values`,
+`dropouts_per_100km` and `cap_counts`. It takes snapped samples (`line_id`, `track_km` and
+`segment_id` set) and is not wired into `Model`: the summary cap stays a callable there.
+`supabase/harness/run_summary_cases.py` compares it with the SQL on random rides.
+
+About a third of the generated rides have stretches without a reading, one in 40 has none
+at all (`rides.radio_gaps`, drawn from the ride ID). As many have stretches in service with
+a data state that is unread or not connected (`rides.data_gaps`). `validation` streams add the named
+mutations `partial_radio`, `radio_stretches`, `no_radio` and `data_unread`; the committed ones are
+`validation/named-*.json`.
 
 ## 6. Stability
 

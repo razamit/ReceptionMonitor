@@ -2,13 +2,14 @@
 threshold cases sit on both sides of every limit."""
 
 import copy
+import random
 
 import pytest
 from privacy_ref.synth import beside
 
 from conftest import NOW, R, status, upload
-from ingest_gen.mutations import MUTATIONS, mutate, run_upload
-from ingest_ref import checks, clock
+from ingest_gen.mutations import MUTATIONS, NAMED, mutate, run_upload
+from ingest_ref import checks, clock, schema
 from ingest_ref.server import Server
 
 EXPECT = {
@@ -21,10 +22,12 @@ EXPECT = {
     "six_decimals": ("hard", "schema"), "late_android_field": ("hard", "schema"),
     "speed_jump": ("soft", None), "long_stop": ("soft", None),
     "foreign_operator": ("soft", None), "asn_mismatch": ("soft", None),
+    "partial_radio": ("hard", "schema"), "radio_stretches": ("accept", None), "no_radio": ("accept", None),
+    "data_unread": ("accept", None),
 }
 
 
-@pytest.mark.parametrize("name", sorted(set(MUTATIONS) | {"none"}))
+@pytest.mark.parametrize("name", sorted({*MUTATIONS, *NAMED, "none"}))
 def test_mutation_outcomes(name, cfg, g, ride_pool, rng):
     seen = set()
     for base in ("android", "ios"):
@@ -35,6 +38,28 @@ def test_mutation_outcomes(name, cfg, g, ride_pool, rng):
         seen.add((outcome, check))
     if name in EXPECT:
         assert seen == {EXPECT[name]}
+
+
+def test_seeded_rides_have_stretches_without_a_radio_reading(g):
+    """Ticket 0027: the shared generator reaches them, and never sends a partial group."""
+    unread = 0
+    for seed in range(20):
+        r = R.make_ride(random.Random(seed), g, start_epoch=NOW - 3 * 3600)
+        for s in r["samples"]:
+            have = sum(k in s for k in R.RADIO_GROUP)
+            assert have in (0, 4) and schema.valid("sample", s)
+            unread += have == 0
+    assert unread > 20
+
+
+def test_seeded_rides_have_unread_and_missing_data_states(g):
+    seen = {}
+    for seed in range(40):
+        for s in R.make_ride(random.Random(seed), g, start_epoch=NOW - 3 * 3600)["samples"]:
+            if s.get("in_service"):
+                assert schema.valid("sample", s)
+                seen[s["data_state"]] = seen.get(s["data_state"], 0) + 1
+    assert seen["unknown"] > 20 and seen["disconnected"] + seen["suspended"] > 5
 
 
 def test_trimmed_ends_fail_c3_unless_another_station_is_near(cfg, g, ride_pool, rng):

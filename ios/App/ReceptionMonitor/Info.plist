@@ -21,6 +21,8 @@
 	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+	<key>RMIngestEndpoint</key>
+	<string>$(RM_INGEST_ENDPOINT)</string>
 	<key>RMNetTestEndpoint</key>
 	<string>$(RM_NETTEST_ENDPOINT)</string>
 	<key>CFBundleShortVersionString</key>
@@ -31,8 +33,13 @@
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>ReceptionMonitor records where on the rail line each reception measurement was taken, from Start ride until Stop. Points away from the track are removed on your phone before upload.</string>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.rzailabs.receptionmonitor.upload-refresh</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>fetch</string>
 		<string>location</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>

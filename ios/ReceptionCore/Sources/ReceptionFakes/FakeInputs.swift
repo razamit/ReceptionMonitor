@@ -34,7 +34,7 @@ public final class FakeRadioReader: RadioReader, @unchecked Sendable {
     private let value: LockedBox<RadioSnapshot>
     private let reads = LockedBox(0)
 
-    public init(_ initial: RadioSnapshot = RadioSnapshot(rat: .lte, inService: true, dataState: .connected, transport: .cellular)) {
+    public init(_ initial: RadioSnapshot = RadioSnapshot(rat: .lte, dataState: .connected, transport: .cellular)) {
         value = LockedBox(initial)
     }
 

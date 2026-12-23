@@ -50,23 +50,29 @@ export function RideDetails({ view, lang, s, fake }: { view: View; lang: Lang; s
         <Fact label={s.metrics.connected_share}><Num>{formatMetric('connected_share', sum.connected_share, lang)}</Num></Fact>
         <Fact label={s.metrics.latency_ms}><Num>{formatMetric('latency_ms', sum.latency_ms_p50, lang)}</Num></Fact>
         <Fact label={s.metrics.down_kbps}><Num>{formatMetric('down_kbps', sum.down_kbps_p50, lang)}</Num></Fact>
-        <Fact label={s.ride.dropouts}><Num>{formatNumber(sum.dropouts, lang)}</Num></Fact>
+        <Fact label={s.ride.dropouts}><Num>{sum.dropouts === null ? '-' : formatNumber(sum.dropouts, lang)}</Num></Fact>
       </dl>
       <section className="space-y-2">
         <h3 className="text-sm font-medium">{s.ride.radioMix}</h3>
-        <div className="flex h-3 overflow-hidden rounded-full bg-muted">
-          {mix.map(([rat, share], i) => (
-            <div key={rat} style={{ width: `${share * 100}%`, background: `var(--color-data-${Math.max(0, 4 - i * 2)})` }} />
-          ))}
-        </div>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          {mix.map(([rat, share], i) => (
-            <li key={rat} className="flex items-center gap-1.5">
-              <span aria-hidden className="size-2.5 rounded-sm" style={{ background: `var(--color-data-${Math.max(0, 4 - i * 2)})` }} />
-              <bdi>{rat === 'NR' ? '5G' : rat === 'LTE' ? '4G' : rat}</bdi> <Num>{formatNumber(share * 100, lang)}%</Num>
-            </li>
-          ))}
-        </ul>
+        {mix.length > 0 ? (
+          <div className="space-y-2" data-testid="radio-mix">
+            <div className="flex h-3 overflow-hidden rounded-full bg-muted">
+              {mix.map(([rat, share], i) => (
+                <div key={rat} style={{ width: `${share * 100}%`, background: `var(--color-data-${Math.max(0, 4 - i * 2)})` }} />
+              ))}
+            </div>
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              {mix.map(([rat, share], i) => (
+                <li key={rat} className="flex items-center gap-1.5">
+                  <span aria-hidden className="size-2.5 rounded-sm" style={{ background: `var(--color-data-${Math.max(0, 4 - i * 2)})` }} />
+                  <bdi>{rat === 'NR' ? '5G' : rat === 'LTE' ? '4G' : rat}</bdi> <Num>{formatNumber(share * 100, lang)}%</Num>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">{s.ride.radioMixNone}</p>
+        )}
       </section>
       <div className="space-y-8">
         {r.platform === 'android'

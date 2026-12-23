@@ -2,7 +2,7 @@
 -- data contract forbids even if an RPC has a bug.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(41);
+select plan(38);
 
 -- Geometry: every imported version matches its manifest and W02's chainage.
 select is_empty($$
@@ -159,12 +159,6 @@ select throws_ok($$
   insert into app.ride_events (ride_id, idx, kind, t_offset_s, from_value, to_value)
   select ride_id, 0, 'rat_change', 0, repeat('x', 100000), 'NR' from app.rides where secret_hash = sha256('a'::bytea) $$,
   '23514', null, 'an event value is short, never free text');
-select throws_ok($$ insert into app.field_stats (field, value, ride_count) values ('device_model', 'SM-S921B', 5) $$,
-  '23514', null, 'field_stats names a value only with at least 20 rides');
-select throws_ok($$ insert into app.field_stats (field, value, ride_count) values ('device_model', 'SM-S921B', 21) $$,
-  '23514', null, 'field_stats counts are multiples of 5');
-select lives_ok($$ insert into app.field_stats (field, value, ride_count) values ('device_model', 'other', 5) $$,
-  'field_stats folds small values into other');
 
 select * from finish();
 rollback;

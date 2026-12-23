@@ -39,13 +39,13 @@ Not declared: Contact Info, Health and Fitness, Financial Info, Sensitive Info, 
 | Store type | Field | Schemas | Platforms | Consent line | Destination | Public |
 |---|---|---|---|---|---|---|
 | Diagnostics: Other Diagnostic Data | `platform` | ride | android,ios | ride.device | public | yes |
-| Diagnostics: Other Diagnostic Data | `app_version` | ride | android,ios | ride.device | aggregate_only | aggregate |
-| Diagnostics: Other Diagnostic Data | `os_version` | ride | android,ios | ride.device | aggregate_only | aggregate |
-| Diagnostics: Other Diagnostic Data | `device_maker` | ride | android,ios | ride.device | aggregate_only | aggregate |
-| Diagnostics: Other Diagnostic Data | `device_model` | ride | android,ios | ride.device | aggregate_only | aggregate |
-| Diagnostics: Other Diagnostic Data | `operator_mccmnc` | ride | android,ios | ride.operator | public_as | as network_group beside a ride; brand in summary tables |
-| Diagnostics: Other Diagnostic Data | `operator_name` | ride | android,ios | ride.operator | aggregate_only | aggregate |
-| Diagnostics: Other Diagnostic Data | `operator_source` | ride | android,ios | ride.operator | aggregate_only | aggregate |
+| Diagnostics: Other Diagnostic Data | `app_version` | ride | android,ios | ride.device | server | no |
+| Diagnostics: Other Diagnostic Data | `os_version` | ride | android,ios | ride.device | server | no |
+| Diagnostics: Other Diagnostic Data | `device_maker` | ride | android,ios | ride.device | server | no |
+| Diagnostics: Other Diagnostic Data | `device_model` | ride | android,ios | ride.device | server | no |
+| Diagnostics: Other Diagnostic Data | `operator_mccmnc` | ride | android,ios | ride.operator | public_as | as network_group beside a ride |
+| Diagnostics: Other Diagnostic Data | `operator_name` | ride | android,ios | ride.operator | server | no |
+| Diagnostics: Other Diagnostic Data | `operator_source` | ride | android,ios | ride.operator | server | no |
 | Diagnostics: Other Diagnostic Data | `started_hour` | ride | android,ios | ride.start_hour | public_as | as period and day_part |
 | Diagnostics: Other Diagnostic Data | `rat` | sample | android,ios | tick.network | public | yes |
 | Diagnostics: Other Diagnostic Data | `in_service` | sample | android,ios | tick.network | public | yes |
@@ -55,7 +55,7 @@ Not declared: Contact Info, Health and Fitness, Financial Info, Sensitive Info, 
 | Diagnostics: Other Diagnostic Data | `charging` | sample | android,ios | tick.battery | public | yes |
 | Diagnostics: Other Diagnostic Data | `screen_on` | sample | android,ios | tick.battery | public | yes |
 | Diagnostics: Performance Data | `sample_count` | finish,ride | android,ios | ride.length | public | yes |
-| Diagnostics: Performance Data | `budget_profile` | ride | android,ios | ride.budget | aggregate_only | aggregate |
+| Diagnostics: Performance Data | `budget_profile` | ride | android,ios | ride.budget | server | no |
 | Diagnostics: Performance Data | `duration_s` | ride | android,ios | ride.length | public | yes |
 | Diagnostics: Performance Data | `test_bytes_down` | ride | android,ios | ride.budget | public | yes |
 | Diagnostics: Performance Data | `test_bytes_up` | ride | android,ios | ride.budget | public | yes |
@@ -89,11 +89,11 @@ Not declared: Contact Info, Health and Fitness, Financial Info, Sensitive Info, 
 | none (not declared) | `chunk_count` | finish | android,ios | upload.structure | transport_only | no |
 | none (not declared) | `schema_version` | ride | android,ios | ride.technical | public | yes |
 | none (not declared) | `geom_version` | ride | android,ios | ride.technical | public | yes |
-| none (not declared) | `filter_version` | ride | android,ios | ride.technical | aggregate_only | aggregate |
-| none (not declared) | `consent_version` | ride | android,ios | ride.technical | aggregate_only | aggregate |
-| none (not declared) | `sim_mccmnc` | ride | android | ride.operator | aggregate_only | aggregate |
-| none (not declared) | `roaming` | ride | android | ride.operator | aggregate_only | aggregate |
-| none (not declared) | `multi_sim` | ride | android | ride.operator | aggregate_only | aggregate |
+| none (not declared) | `filter_version` | ride | android,ios | ride.technical | server | no |
+| none (not declared) | `consent_version` | ride | android,ios | ride.technical | server | no |
+| none (not declared) | `sim_mccmnc` | ride | android | ride.operator | server | no |
+| none (not declared) | `roaming` | ride | android | ride.operator | server | no |
+| none (not declared) | `multi_sim` | ride | android | ride.operator | server | no |
 | none (not declared) | `attestation` | ride | android,ios | ride.attestation | transport_only | no |
 | none (not declared) | `attestation.kind` | ride | android,ios | ride.attestation | server | as trust level |
 | none (not declared) | `attestation.token` | ride | android,ios | ride.attestation | transport_only | as trust level |

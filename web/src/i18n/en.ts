@@ -54,7 +54,7 @@ export const en = {
     latency_ms: 'Round trip of a small request. Lower is better.',
     down_kbps: 'Short download test. Higher is better.',
     up_kbps: 'Short upload test. Higher is better.',
-    connected_share: 'Share of the ride with a working data connection.',
+    connected_share: 'Share of the measured time with a working data connection.',
   },
   map: {
     title: 'Reception along the rail network',
@@ -82,7 +82,7 @@ export const en = {
   },
   operators: {
     title: 'Networks compared',
-    intro: 'Per route and network: the median over rides of each measure, the share of the ride with working data, and how many rides count.',
+    intro: 'Per route and network: the median over rides of each measure, the share of the measured time with working data, and how many rides count.',
     route: 'Route',
     allRoutes: 'All routes',
     platform: 'Phones',
@@ -113,6 +113,7 @@ export const en = {
     dropouts: 'Dropouts',
     probeFails: 'Failed probes',
     radioMix: 'Radio types',
+    radioMixNone: 'The phone did not read the radio type on this ride.',
     chartSignal: 'Signal along the route (dBm)',
     chartLatency: 'Latency along the route (ms)',
     chartSpeed: 'Download tests along the route',

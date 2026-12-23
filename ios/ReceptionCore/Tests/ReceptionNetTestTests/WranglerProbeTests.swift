@@ -21,7 +21,7 @@ enum Wrangler {
     /// A sample built from the result passes the contract's rules (colo, asn_group, ranges).
     static func sampleViolations(probe: ProbeRecord? = nil, throughput: ThroughputRecord? = nil) -> [ContractViolation] {
         let tick = RawTick(index: 0, monoS: 0, wallTime: Date(), fix: nil,
-                           radio: RadioSnapshot(rat: .lte, inService: true, dataState: .connected, transport: .wifi),
+                           radio: RadioSnapshot(rat: .lte, dataState: .connected, transport: .wifi),
                            device: DeviceSnapshot(), probe: probe, throughput: throughput)
         let sample = SampleAssembler.sample(from: tick, placement: Placement(lat: 32.79410, lon: 35.00230, source: .interpolated),
                                             offsetS: 0)

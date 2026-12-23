@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.rzailabs.receptionmonitor.R
+import com.rzailabs.receptionmonitor.ui.UploadsUiState
 import com.rzailabs.receptionmonitor.ui.theme.AppSpacing
 
 /** Versions shown on the settings screen. */
@@ -31,13 +32,19 @@ data class AboutInfo(
 )
 
 @Composable
-fun SettingsScreen(about: AboutInfo, onShowPolicy: () -> Unit, onWithdraw: () -> Unit) {
+fun SettingsScreen(
+    about: AboutInfo,
+    uploads: UploadsUiState,
+    onToggleUpload: (Boolean) -> Unit,
+    onShowPolicy: () -> Unit,
+    onWithdraw: () -> Unit,
+) {
     var confirm by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(AppSpacing.screen),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.block),
     ) {
-        Text(stringResource(R.string.upload_unavailable))
+        UploadSwitch(uploads, onToggleUpload)
         Text(stringResource(R.string.language_hint), style = MaterialTheme.typography.bodyMedium)
         OutlinedButton(onClick = onShowPolicy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.privacy_policy)) }
         OutlinedButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.withdraw)) }

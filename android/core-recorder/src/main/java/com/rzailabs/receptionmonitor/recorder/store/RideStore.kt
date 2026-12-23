@@ -9,7 +9,8 @@ import kotlinx.coroutines.flow.Flow
  * filter (W11) reads [ticks] of a finished recording, the UI observes [recordings].
  */
 interface RideStore {
-    suspend fun createRecording(id: String, startedWallMs: Long, startedElapsedMs: Long)
+    /** [origin] is what the ride header later says about the recording; see [RecordingOrigin]. */
+    suspend fun createRecording(id: String, startedWallMs: Long, startedElapsedMs: Long, origin: RecordingOrigin? = null)
 
     /**
      * Appends a tick to an open recording. [freshFix] says the tick's fix is at most
@@ -58,6 +59,13 @@ enum class RecordingState(val storedName: String) {
     }
 }
 
+/**
+ * What held when the recording started: the consent text the rider had agreed to, the app
+ * version and the OS major version. The upload may be prepared later, after an update of
+ * any of them, and must still say these.
+ */
+data class RecordingOrigin(val consentVersion: Int, val appVersion: String, val osVersion: String)
+
 /** A recording without its ticks, for lists. Holds no location. */
 data class RecordingSummary(
     val id: String,
@@ -72,4 +80,6 @@ data class RecordingSummary(
     val ticksPurged: Boolean,
     /** Monotonic time of Start; time 0 of the privacy filter's input. */
     val startedElapsedMs: Long = 0,
+    /** Null for a recording made before the app stored it. */
+    val origin: RecordingOrigin? = null,
 )

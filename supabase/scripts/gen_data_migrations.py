@@ -145,8 +145,6 @@ def config_rows() -> list[tuple[str, object, str]]:
         ("housekeeping", {"open_ride_hours": 24, "rejected_stub_hours": 24,
                           "limiter_key_hours": 48}, "plan section 5, Housekeeping"),
         ("publication", {"min_batch_rides": 20, "small_pair_rides": 5,
-                         "field_value_min_rides": 20, "field_value_min_pairs": 5,
-                         "field_value_min_batches": 4, "count_round_to": 5,
                          "min_rides_shown": 5}, "plan section 4, Time, publication and identity"),
     ]
 

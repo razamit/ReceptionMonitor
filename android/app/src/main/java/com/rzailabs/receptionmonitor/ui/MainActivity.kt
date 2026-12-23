@@ -23,6 +23,7 @@ import com.rzailabs.receptionmonitor.ui.screens.AboutInfo
 import com.rzailabs.receptionmonitor.ui.screens.AppActions
 import com.rzailabs.receptionmonitor.ui.screens.AppRoot
 import com.rzailabs.receptionmonitor.ui.screens.ConsentScreen
+import com.rzailabs.receptionmonitor.ui.screens.DeleteFailedDialog
 import com.rzailabs.receptionmonitor.ui.theme.AppTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -50,11 +51,26 @@ class MainActivity : ComponentActivity() {
                     recordings = container.store.recordings(),
                     summaries = container.summaries.summaries,
                     onFinished = { id -> container.scope.launch { container.summaries.summarize(id) } },
-                    deleteRide = { id ->
-                        container.store.deleteRecording(id)
-                        container.summaries.forget(id)
-                    },
+                    deleteRide = container::deleteRecording,
                 )
+            }
+        }
+    }
+    private val uploadsViewModel: UploadsViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val upload = container.upload
+                if (upload == null) {
+                    UploadsViewModel(available = false)
+                } else {
+                    UploadsViewModel(
+                        available = true,
+                        enabled = upload.enabled,
+                        rides = upload.observe(),
+                        onSetEnabled = upload::setEnabled,
+                        onDelete = upload::deleteUpload,
+                    )
+                }
             }
         }
     }
@@ -84,16 +100,19 @@ class MainActivity : ComponentActivity() {
             onDismissPrompt = startRide::dismissPrompt,
             onExport = ::export,
             onDelete = rideListViewModel::delete,
+            onDeleteUpload = uploadsViewModel::delete,
+            onToggleUpload = uploadsViewModel::setEnabled,
             onWithdraw = {
-                container.consent.withdraw()
+                container.withdrawConsent()
                 RecorderLauncher.stop(this)
             },
         )
         setContent {
             AppTheme {
                 val granted by container.consent.granted.collectAsStateWithLifecycle()
+                val uploads by uploadsViewModel.state.collectAsStateWithLifecycle()
                 if (!granted) {
-                    ConsentScreen(consentViewModel, policy, onAccepted = {})
+                    ConsentScreen(consentViewModel, policy, uploads.onServer, uploadsViewModel::delete, onAccepted = {})
                 } else {
                     val nav = remember { AppCoordinator() }
                     val recorder by recorderViewModel.uiState.collectAsStateWithLifecycle()
@@ -102,6 +121,7 @@ class MainActivity : ComponentActivity() {
                         nav = nav,
                         recorder = recorder,
                         rows = rows,
+                        uploads = uploads,
                         prompt = startRide.prompt,
                         locationMissing = startRide.locationMissing,
                         locationOff = startRide.locationOff,
@@ -110,6 +130,14 @@ class MainActivity : ComponentActivity() {
                         about = about,
                         actions = actions,
                     )
+                }
+                val uploadDeleteFailed by uploadsViewModel.deleteFailed.collectAsStateWithLifecycle()
+                val rideDeleteFailed by rideListViewModel.deleteFailed.collectAsStateWithLifecycle()
+                if (uploadDeleteFailed || rideDeleteFailed) {
+                    DeleteFailedDialog(onDismiss = {
+                        uploadsViewModel.dismissDeleteFailed()
+                        rideListViewModel.dismissDeleteFailed()
+                    })
                 }
             }
         }

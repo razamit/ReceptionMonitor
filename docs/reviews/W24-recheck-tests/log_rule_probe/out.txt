@@ -1,0 +1,24 @@
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.2.0, pluggy-1.7.0 -- <venv>/bin/python
+rootdir: <probe dir>
+collecting ... collected 10 items
+
+probe_leak.py::test_assert_value FAILED                                   [ 10%]
+probe_leak.py::test_exception_message FAILED                              [ 20%]
+probe_leak.py::test_print_then_fail FAILED                                [ 30%]
+probe_leak.py::test_warning PASSED                                        [ 40%]
+probe_leak.py::test_fixture_error ERROR                                   [ 50%]
+probe_leak.py::test_teardown_error PASSED                                 [ 60%]
+probe_leak.py::test_teardown_error ERROR                                  [ 60%]
+probe_leak.py::test_skip SKIPPED (skip 3f2b8c1e-aaaa-4bbb-8ccc-012345...) [ 70%]
+probe_leak.py::test_xfail XFAIL (xfail 3f2b8c1e-aaaa-4bbb-8ccc-012345...) [ 80%]
+probe_leak.py::test_subprocess_stderr FAILED                              [ 90%]
+probe_leak.py::test_param_id[3f2b8c1e-aaaa-4bbb-8ccc-0123456789ab] PASSED [100%]
+
+=============================== warnings summary ===============================
+probe_leak.py::test_warning
+  probe_leak.py:32: UserWarning: ride 3f2b8c1e-aaaa-4bbb-8ccc-0123456789ab
+    warnings.warn(f"ride {RID}")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+==== 4 failed, 3 passed, 1 skipped, 1 xfailed, 1 warning, 2 errors in 0.04s ====

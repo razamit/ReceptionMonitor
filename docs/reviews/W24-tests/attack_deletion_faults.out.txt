@@ -1,0 +1,11 @@
+FINDING  F1 night 1: staging failed (True); deleted released ride's public file still there: True; private objects of deleted rides left: 3 (store holds 10 of 10)
+FINDING  F1 night 2: staging failed (True); deleted released ride's public file still there: True; private objects of deleted rides left: 3 (store holds 10 of 10)
+FINDING  F1 night 3: staging failed (True); deleted released ride's public file still there: True; private objects of deleted rides left: 3 (store holds 10 of 10)
+ok       F1 control: a healthy night removes the file
+FINDING  F2: released 8; delete answered {'body': {'status': 'deleted'}, 'http': 200} during the run; the deleted ride's file was written afterwards: True; in rides/index.json: True
+ok       F2: after the next nightly run the file is still there: False
+FINDING  F2: rides/index.json still lists the deleted ride until the next weekly run (plan: allowed), but here the ride was deleted before its first file existed
+FINDING  F3: weekly died after its transaction (8 rides published in the database, 0 files); a ride deleted that week never had a public file (False) and is named in tombstones.json: True
+ok       F3: private objects of the deleted ride left: 0
+findings: 6
+exit 6

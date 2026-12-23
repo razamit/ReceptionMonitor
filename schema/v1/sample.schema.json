@@ -2,18 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:receptionmonitor:v1:sample",
   "title": "Sample, one per 5 s tick of a kept leg (plan section 2)",
-  "description": "Absent values are omitted, never null. Unknown fields are rejected. dns_ms is reserved and not measured in v1, so it is rejected too. Ranges are plausibility bounds, not expected values.",
+  "description": "Absent values are omitted, never null. Unknown fields are rejected. dns_ms is reserved and not measured in v1, so it is rejected too. Ranges are plausibility bounds, not expected values. rat, in_service, data_state and transport are one group: all present, or all absent when the radio was not read at the tick (ticket 0027). A sample without them is unknown to the server: no dropout, no radio or cell event, no seconds with or without service. Every other radio field (display_override to cell_id) needs the group. Tests, position and battery do not. Never send placeholder values such as NONE, false, unknown, none for a tick that was not read.",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "t_offset_s",
     "lat",
     "lon",
-    "loc_source",
-    "rat",
-    "in_service",
-    "data_state",
-    "transport"
+    "loc_source"
   ],
   "properties": {
     "t_offset_s": {
@@ -52,6 +48,7 @@
       "maximum": 100
     },
     "rat": {
+      "description": "NONE means the radio was read and there is no network. Not read: leave out the whole group.",
       "enum": [
         "NONE",
         "2G",
@@ -61,9 +58,11 @@
       ]
     },
     "in_service": {
+      "description": "false is a dropout on the server. Send it only when the phone reported no service.",
       "type": "boolean"
     },
     "data_state": {
+      "description": "unknown means the radio was read but the data state was not reported. With in_service true it counts as service, never as missing data.",
       "enum": [
         "connected",
         "connecting",
@@ -73,7 +72,7 @@
       ]
     },
     "transport": {
-      "description": "The phone's default network at the tick. Tests always run on cellular.",
+      "description": "The phone's default network at the tick. Tests always run on cellular. Part of the radio group, so it is left out with the others.",
       "enum": [
         "cellular",
         "wifi",
@@ -271,6 +270,80 @@
     }
   },
   "dependentRequired": {
+    "rat": [
+      "in_service",
+      "data_state",
+      "transport"
+    ],
+    "in_service": [
+      "rat",
+      "data_state",
+      "transport"
+    ],
+    "data_state": [
+      "rat",
+      "in_service",
+      "transport"
+    ],
+    "transport": [
+      "rat",
+      "in_service",
+      "data_state"
+    ],
+    "display_override": [
+      "rat"
+    ],
+    "rsrp": [
+      "rat"
+    ],
+    "rsrq": [
+      "rat"
+    ],
+    "rssi": [
+      "rat"
+    ],
+    "sinr": [
+      "rat"
+    ],
+    "cqi": [
+      "rat"
+    ],
+    "timing_advance": [
+      "rat"
+    ],
+    "nr_ss_rsrp": [
+      "rat"
+    ],
+    "nr_ss_rsrq": [
+      "rat"
+    ],
+    "nr_ss_sinr": [
+      "rat"
+    ],
+    "pci": [
+      "rat"
+    ],
+    "tac": [
+      "rat"
+    ],
+    "arfcn": [
+      "rat"
+    ],
+    "band": [
+      "rat"
+    ],
+    "bandwidth_khz": [
+      "rat"
+    ],
+    "neighbour_count": [
+      "rat"
+    ],
+    "cell_info_age_ms": [
+      "rat"
+    ],
+    "cell_id": [
+      "rat"
+    ],
     "latency_ms": [
       "probe_ok"
     ],

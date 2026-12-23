@@ -16,9 +16,12 @@ data class PlacedPosition(
  */
 object SampleAssembler {
 
-    /** Returns null when the tick has no radio reading: the sample's radio fields are required. */
-    fun assemble(tOffsetS: Int, position: PlacedPosition, readings: TickReadings): Sample? {
-        val radio = readings.radio ?: return null
+    /**
+     * A tick with no radio reading still gives a sample, with [RadioReading.NOT_READ], so
+     * the ride keeps its true first and last position for the server's checks.
+     */
+    fun assemble(tOffsetS: Int, position: PlacedPosition, readings: TickReadings): Sample {
+        val radio = readings.radio ?: RadioReading.NOT_READ
         val probe = readings.probe
         val tp = readings.throughput
         val device = readings.device

@@ -36,6 +36,10 @@ targets:
         # Test endpoint (W08 Worker). Placeholder until the owner picks the hostname;
         # override per build, such as http://192.168.1.10:8787 for a local wrangler dev.
         RM_NETTEST_ENDPOINT: "https://rm-test.rzailabs.com"
+        # Ingest function base (W07), such as https://<host>/functions/v1/ingest. Empty means
+        # this build has no upload: the app says so and makes no transport. Set it per build once
+        # the API hostname is chosen (decision 14). It must never redirect.
+        RM_INGEST_ENDPOINT: ""
     dependencies:
       - package: ReceptionCore
         product: ReceptionModel
@@ -45,3 +49,5 @@ targets:
         product: ReceptionNetTest
       - package: ReceptionCore
         product: ReceptionPrivacy
+      - package: ReceptionCore
+        product: ReceptionUpload

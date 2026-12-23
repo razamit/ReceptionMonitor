@@ -29,6 +29,10 @@ data class RecordingEntity(
     @ColumnInfo(name = "last_tick_wall_ms") val lastTickWallMs: Long? = null,
     /** True once the raw ticks were purged (plan section 2, 7 days). */
     @ColumnInfo(name = "ticks_purged") val ticksPurged: Boolean = false,
+    /** [RecordingOrigin], since version 2. Null in a recording an older version made. */
+    @ColumnInfo(name = "consent_version") val consentVersion: Int? = null,
+    @ColumnInfo(name = "app_version") val appVersion: String? = null,
+    @ColumnInfo(name = "os_version") val osVersion: String? = null,
 )
 
 /** One raw tick. Location columns are null when the tick had no fix. */

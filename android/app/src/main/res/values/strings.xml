@@ -8,6 +8,7 @@
     <string name="tab_settings">הגדרות</string>
     <string name="back">חזרה</string>
     <string name="cancel">ביטול</string>
+    <string name="ok">אישור</string>
     <string name="yes">כן</string>
     <string name="no">לא</string>
     <string name="dash">-</string>
@@ -109,7 +110,7 @@
 
     <string name="language_hint">שפה: עברית או אנגלית, בהגדרות אנדרואיד, אפליקציות, ReceptionMonitor, שפה.</string>
     <string name="withdraw">ביטול ההסכמה</string>
-    <string name="withdraw_confirm">ההקלטה תיעצר והאפליקציה לא תקליט עד שתסכימו שוב. נסיעות שכבר בטלפון נשארות עד שתמחקו אותן.</string>
+    <string name="withdraw_confirm">ההקלטה וההעלאה ייעצרו עד שתסכימו שוב. נסיעות שלא הועלו עד הסוף לא יישלחו, וחלק מהן שכבר הגיע לשרת יימחק. נסיעות שכבר הועלו נשארות בשרת עד שתמחקו אותן. אפשר למחוק אותן גם אחרי הביטול, ממסך ההסכמה. ההקלטות נשארות בטלפון.</string>
     <string name="versions_title">גרסאות</string>
     <string name="version_app">אפליקציה %1$s</string>
     <string name="version_consent">טקסט הסכמה %1$d</string>
@@ -118,4 +119,30 @@
     <string name="auto_end_hint">אם אתם עדיין ברכבת, לחצו התחלת נסיעה שוב. הנתונים שכבר נאספו נשמרו.</string>
     <string name="location_off">המיקום בטלפון כבוי. בלי מיקום אין GPS וההקלטה לא תתחיל. הפעילו את המיקום.</string>
     <string name="open_location_settings">פתיחת הגדרות מיקום</string>
+    <!-- Upload (W12) -->
+    <string name="upload_switch">העלאת נסיעות</string>
+    <string name="upload_switch_note">נסיעות שתקליטו מעכשיו יישלחו אחרי שיסתיימו. נשלח רק הקטע שעל המסילה בין תחנות, אף פעם לא המקום שבו עליתם או ירדתם. כיבוי עוצר העלאות חדשות; מחיקות עדיין נשלחות.</string>
+    <string name="upload_off">ההעלאה כבויה. הנסיעות נשארות בטלפון. אפשר להפעיל אותה בהגדרות.</string>
+    <string name="upload_on">ההעלאה פועלת. נסיעות נשלחות אחרי שהן מסתיימות, כשיש רשת.</string>
+    <string name="uploads_title">העלאות</string>
+    <string name="recordings_title">הקלטות בטלפון</string>
+    <string name="upload_route">%1$s אל %2$s</string>
+    <string name="upload_hour">התחלה: %1$s</string>
+    <string name="upload_ride_id">מזהה נסיעה: %1$s</string>
+    <string name="upload_code">קוד מחיקה: %1$s</string>
+    <string name="upload_needs_update">ממתין לעדכון של האפליקציה</string>
+    <string name="upload_queued">ממתין להעלאה</string>
+    <string name="upload_uploading">מעלה</string>
+    <string name="upload_done">הועלה</string>
+    <string name="upload_rejected">לא התקבל (%1$s)</string>
+    <string name="upload_too_short">קצר מכדי לשלוח</string>
+    <string name="upload_deleting">נמחק בטלפון, נמחק עכשיו מהשרת</string>
+    <string name="upload_deleted">נמחק</string>
+    <string name="upload_delete_failed">המחיקה נכשלה (%1$s). אפשר למחוק בטופס שבדף הפרטיות עם מזהה הנסיעה והקוד.</string>
+    <string name="upload_delete_confirm">למחוק את הנסיעה מהטלפון ומהשרת? אי אפשר לבטל.</string>
+    <string name="upload_deleting_needs_update">נמחק בטלפון. המחיקה מהשרת ממתינה לעדכון של האפליקציה</string>
+    <string name="delete_not_saved">המחיקה לא הצליחה. נסו שוב.</string>
+    <string name="uploaded_rides">נסיעות שהועלו</string>
+    <string name="uploaded_rides_note">ייתכן שנסיעות ששלחתם עדיין נמצאות בשרת. אפשר לראות ולמחוק אותן כאן בלי להסכים שוב.</string>
+    <string name="uploaded_rides_none">לא נשארו נסיעות בשרת.</string>
 </resources>

@@ -208,6 +208,18 @@ import ReceptionModel
     }
 }
 
+/// Ticket 0027: the recorder stores a tick whose radio was not read as such.
+@Suite struct UnreadRadioTests {
+    @Test func aTickWithoutARadioReadingIsStoredAndShown() async throws {
+        let unread = RadioSnapshot(reading: nil, rawTechnology: "CTRadioAccessTechnology6G")
+        let rig = Rig(radio: FakeRadioReader(unread))
+        let id = try await rig.startAndTakeFirstTick()
+        #expect(await rig.manager.currentStatus().lastTick?.radio == unread)
+        await rig.manager.stop()
+        #expect(try await rig.store.ticks(id).map(\.radio) == [unread])
+    }
+}
+
 /// A radio reader that blocks inside `snapshot()` until released.
 final class GatedRadioReader: RadioReader, @unchecked Sendable {
     private let lock = NSLock()
@@ -229,7 +241,7 @@ final class GatedRadioReader: RadioReader, @unchecked Sendable {
             lock.unlock()
             waiters.forEach { $0.resume() }
         }
-        return RadioSnapshot(rat: .nr, inService: true, dataState: .connected, transport: .cellular)
+        return RadioSnapshot(rat: .nr, dataState: .connected, transport: .cellular)
     }
 
     func waitUntilBlocked() async {

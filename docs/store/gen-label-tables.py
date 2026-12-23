@@ -12,5 +12,5 @@ print('| Store type | Field | Schemas | Platforms | Consent line | Destination |
 print('|---|---|---|---|---|---|---|')
 for t, fs in sorted(groups.items(), key=lambda x: (x[0] == 'none', x[0])):
     for f in fs:
-        pub = f['public'] + ('' if f['destination'] in ('public', 'aggregate_only', 'server', 'server_hashed', 'transport_only') else '')
+        pub = f['public']
         print(f"| {t if t != 'none' else 'none (not declared)'} | `{f['field']}` | {','.join(f['schemas'])} | {','.join(f['platforms'])} | {f['consent_line']} | {f['destination']} | {pub} |")

@@ -16,13 +16,21 @@ class RoomRideStore(private val dao: RecorderDao) : RideStore {
         fun open(context: Context): RideStore = RoomRideStore(RecorderDatabase.open(context).dao())
     }
 
-    override suspend fun createRecording(id: String, startedWallMs: Long, startedElapsedMs: Long) {
+    override suspend fun createRecording(
+        id: String,
+        startedWallMs: Long,
+        startedElapsedMs: Long,
+        origin: RecordingOrigin?,
+    ) {
         dao.insertRecording(
             RecordingEntity(
                 id = id,
                 startedWallMs = startedWallMs,
                 startedElapsedMs = startedElapsedMs,
                 state = RecordingState.RECORDING.storedName,
+                consentVersion = origin?.consentVersion,
+                appVersion = origin?.appVersion,
+                osVersion = origin?.osVersion,
             ),
         )
     }
@@ -98,4 +106,9 @@ internal fun RecordingEntity.toSummary() = RecordingSummary(
     fixCount = fixCount,
     ticksPurged = ticksPurged,
     startedElapsedMs = startedElapsedMs,
+    origin = if (consentVersion != null && appVersion != null && osVersion != null) {
+        RecordingOrigin(consentVersion, appVersion, osVersion)
+    } else {
+        null
+    },
 )
