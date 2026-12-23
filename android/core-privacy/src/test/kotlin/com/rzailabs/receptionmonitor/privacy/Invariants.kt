@@ -13,8 +13,10 @@ object Invariants {
         val (res, trace) = filter.filterTraced(case.recording)
         if (!res.ok) return bad
         trace!!
-        val bundle = CaseFiles.bundle(case.geometry)
-        val zones = StationZones(bundle, TrackGraph(bundle))
+        // The stations as the filter sees them: ids of one place merged (F6).
+        val bundle = CaseFiles.bundle(case.geometry).samePlace(CaseFiles.params.f6SamePlace)
+        val graph = TrackGraph(bundle)
+        val zones = StationZones(bundle, graph)
         val n = case.recording.ticks!!.size
 
         // 1. Ticks of the recording, rising within a ride, none in two rides.
@@ -71,6 +73,12 @@ object Invariants {
         val again = filter.filter(case.recording)
         val fresh = PrivacyFilter(bundle, CaseFiles.params).filter(case.recording)
         if (again.toString() != res.toString() || fresh.toString() != res.toString()) bad += "6: not deterministic"
+
+        // 7 and 8. Slow stretches between the stations, and the speed along F7 runs.
+        for ((ri, ride) in res.rides.withIndex()) {
+            bad += RideMotion.slowStretch(ride, bundle, graph, zones).map { "7: ride $ri $it" }
+            bad += RideMotion.f7Steps(case.recording, ride, bundle, graph).map { "8: ride $ri $it" }
+        }
         return bad
     }
 }

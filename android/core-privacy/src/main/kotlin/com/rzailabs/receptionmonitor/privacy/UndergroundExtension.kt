@@ -6,6 +6,18 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
+ * F7 step 6: metres from F along the path, [tau] seconds from F (always positive, also for a
+ * departure): cruise at [v] while more than `v / a` seconds of the profile are left, then
+ * brake at [a] to a stop at [dist]. On a run shorter than the braking distance the train
+ * stands at F first (the 0). Not the lesser of the two parts: that is always the second one.
+ */
+internal fun profileDistance(tau: Double, dist: Double, v: Double, a: Double, bigD: Double): Double {
+    val left = bigD - tau
+    if (left > v / a) return v * tau
+    return max(0.0, dist - a / 2 * (left * left))
+}
+
+/**
  * An applied F7 extension: the station, the mode, the extension ticks in tick order, and
  * the whole stretch without a usable fix it came from as a tick range (NI-4's span).
  */
@@ -123,9 +135,8 @@ internal class UndergroundExtension(
     private fun extend(
         leg: Leg, f: OnFix, chain: List<Int>, groupDir: Int, side: Int, stretch: List<Int>, speeds: List<Double>,
     ): Extension? {
-        val orient = leg.run.orientation[f.pos.line] ?: return null
-        if (groupDir == 0 || orient == 0) return null
-        val leaveDir = orient * groupDir * side
+        if (groupDir == 0) return null
+        val leaveDir = f.orientation * groupDir * side // the orientation of F, not of G
         var bestStation = -1
         var bestPath: Step? = null
         for ((si, st) in bundle.stations.withIndex()) {
@@ -170,8 +181,7 @@ internal class UndergroundExtension(
         for (t in stretch) {
             val tau = abs(infos[t].tMs - f.tMs) / 1000.0
             if (tau > bigD) break
-            val s = min(speed * tau, dist - a / 2 * ((bigD - tau) * (bigD - tau))).coerceIn(0.0, dist)
-            ticks += t to path.positionAt(s)
+            ticks += t to path.positionAt(profileDistance(tau, dist, speed, a, bigD))
         }
         if (ticks.isEmpty()) return null
         val range = if (side > 0) stretch.first()..stretch.last() else stretch.last()..stretch.first()

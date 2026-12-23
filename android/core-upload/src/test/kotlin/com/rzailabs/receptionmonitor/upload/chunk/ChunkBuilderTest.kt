@@ -3,7 +3,6 @@ package com.rzailabs.receptionmonitor.upload.chunk
 import com.rzailabs.receptionmonitor.model.TickReadings
 import com.rzailabs.receptionmonitor.privacy.KeptRides
 import com.rzailabs.receptionmonitor.privacy.PrivacyFilter
-import com.rzailabs.receptionmonitor.privacy.RawRecordingAdapter
 import com.rzailabs.receptionmonitor.upload.TestRecording
 import com.rzailabs.receptionmonitor.upload.TestRides
 import kotlinx.serialization.json.JsonObject
@@ -34,9 +33,7 @@ class ChunkBuilderTest {
     @Test
     fun chunksCarryExactlyTheFilterSamples() {
         val (filter, rec) = TestRides.fromCase(case)
-        val expected = filter.filter(
-            RawRecordingAdapter.toRecording(rec.ticks, rec.startElapsedMs, rec.startWallMs, 1, "2026-12-20.2"),
-        )
+        val expected = filter.filter(rec.toFilterInput())
         val rides = kept(filter, rec).rides
         assertEquals(2, rides.size)
         rides.forEachIndexed { i, ride ->
@@ -78,9 +75,7 @@ class ChunkBuilderTest {
     @Test
     fun readingsOutsideTheKeptLegsDoNotChangeOneByte() {
         val (filter, rec) = TestRides.fromCase(case)
-        val keptTicks = TestRides.filter("2026-12-20.2").filter(
-            RawRecordingAdapter.toRecording(rec.ticks, rec.startElapsedMs, rec.startWallMs, 1, "2026-12-20.2"),
-        ).rides.flatMap { r -> r.samples.map { it.tick } }.toSet()
+        val keptTicks = filter.filter(rec.toFilterInput()).rides.flatMap { r -> r.samples.map { it.tick } }.toSet()
         val (_, other) = TestRides.fromCase(case) { i ->
             if (i in keptTicks) TestRides.readingsFor(i) else TestRides.readingsFor(i + 1000, mccmnc = "42501")
         }
@@ -98,9 +93,7 @@ class ChunkBuilderTest {
     fun samplesWithoutARadioReadingAreSentAtTheirOwnPlaceAndTime() {
         val (filter, rec) = TestRides.fromCase(case)
         val full = kept(filter, rec).rides[0]
-        val legTicks = TestRides.filter("2026-12-20.2").filter(
-            RawRecordingAdapter.toRecording(rec.ticks, rec.startElapsedMs, rec.startWallMs, 1, "2026-12-20.2"),
-        ).rides[0].samples.map { it.tick }
+        val legTicks = filter.filter(rec.toFilterInput()).rides[0].samples.map { it.tick }
         // No radio on the first three samples, one in the middle and the last.
         val silent = (legTicks.take(3) + legTicks[legTicks.size / 2] + legTicks.last()).toSet()
         val (_, cut) = TestRides.fromCase(case) { i -> if (i in silent) TickReadings() else TestRides.readingsFor(i) }

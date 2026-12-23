@@ -31,10 +31,13 @@ class FilterTrace(
  * the caller.
  */
 class PrivacyFilter(
-    private val bundle: GeometryBundle?,
+    geometry: GeometryBundle?,
     private val params: FilterParams,
 ) {
+    /** Every rule works on the bundle with its same place stations merged (F6). */
+    private val bundle = geometry?.samePlace(params.f6SamePlace)
     private val graph = bundle?.let { TrackGraph(it) }
+    private val progress = bundle?.let { ProgressCounter(it, params) }
     private val near = bundle?.let { NearStations(it, graph!!, params) }
 
     fun filter(rec: FilterRecording): FilterResult = filterTraced(rec).first
@@ -63,8 +66,8 @@ class PrivacyFilter(
         classifier.validate(rec)
         val infos = classifier.classify(rec.ticks!!)
         val zones = StationZones(b, g)
-        val runs = RunBuilder(b, g, params).build(infos)
-        val splitter = LegSplitter(zones, params, infos)
+        val runs = RunBuilder(b, g, progress!!, params).build(infos)
+        val splitter = LegSplitter(b, zones, params, infos)
         val legs = mutableListOf<Leg>()
         var groupCount = 0
         for (r in runs) {
@@ -142,10 +145,10 @@ class PrivacyFilter(
     /** F10. */
     private fun minimum(clip: Clip, g: TrackGraph): LegOutcome {
         val n = clip.kept.size
+        if (n > params.f10MaxTicks) return LegOutcome.TOO_LONG
         if (n < params.f10MinTicks) return LegOutcome.TOO_SHORT
         val length = g.step(clip.kept.first().pos, clip.kept.last().pos)?.length ?: return LegOutcome.TOO_SHORT
         if (length < params.f10MinLengthM) return LegOutcome.TOO_SHORT
-        if (n > params.f10MaxTicks) return LegOutcome.TOO_LONG
         return LegOutcome.KEPT
     }
 

@@ -16,7 +16,7 @@ class FixtureTest {
     fun everyFixtureMatches() {
         val manifest = Json.parseToJsonElement(File(CaseFiles.fixtureDir, "manifest.json").readText()).jsonObject
         val ids = manifest.getValue("cases").jsonArray.map { it.jsonPrimitive.content }
-        assertEquals(607, ids.size)
+        assertEquals(826, ids.size)
         val failures = mutableListOf<String>()
         for (id in ids) {
             val case = CaseFiles.read(File(CaseFiles.fixtureDir, "cases/$id.json"))

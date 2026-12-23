@@ -11,8 +11,13 @@ data class Stretch(val line: Int, val fromM: Double, val toM: Double) {
     val dir: Int get() = if (toM > fromM) 1 else -1
 }
 
-/** A step or path: stretches in travel order (none of zero length) and their sum. */
-class Step(val from: TrackPos, val stretches: List<Stretch>) {
+/**
+ * A step or path from [from]. [visits] are all lines it is on in travel order, also one it
+ * walks 0 m on (a fix exactly at a junction): progress P crosses a junction between each
+ * two of them. [stretches] are the visits that have a length, and [length] is their sum.
+ */
+class Step(val from: TrackPos, val visits: List<Stretch>) {
+    val stretches: List<Stretch> = visits.filter { it.fromM != it.toM }
     val length: Double = stretches.sumOf { it.length }
 
     /** The position at distance [s] along the step, clamped to its ends. */
@@ -51,16 +56,19 @@ class TrackGraph(private val bundle: GeometryBundle) {
      * the graph; on different lines the shortest graph path. Null when no path exists.
      */
     fun step(a: TrackPos, b: TrackPos): Step? {
-        if (a.line == b.line) {
-            val st = if (a.m == b.m) emptyList() else listOf(Stretch(a.line, a.m, b.m))
-            return Step(a, st)
-        }
+        if (a.line == b.line) return Step(a, listOf(Stretch(a.line, a.m, b.m)))
         return shortestPath(a, b, null)
     }
 
     /**
      * The shortest graph path from [from] to [to]. When [leaveDir] is given (+1 or -1),
-     * the path must leave [from] along its line in that direction of chainage (F7).
+     * the path must leave [from] along its line in that direction of chainage (F7), so a
+     * path to [from] itself does not exist.
+     *
+     * Two paths of equal length: the one that goes over a junction first (section 2). Real
+     * pairs of lines are joined at two places. The lengths are added up from node to node
+     * from the start, which gives both paths the same double; the nearer node is settled
+     * first and a path is replaced only by a shorter one.
      */
     fun shortestPath(from: TrackPos, to: TrackPos, leaveDir: Int?): Step? {
         // Node list: per line, the base chainages plus the two query positions.
@@ -126,22 +134,18 @@ class TrackGraph(private val bundle: GeometryBundle) {
             if (u == dst) break
         }
         if (dist[dst].isInfinite()) return null
-        if (src == dst) return Step(from, emptyList())
+        if (src == dst && leaveDir != null) return null
         val nodes = generateSequence(dst) { if (it == src) null else prev[it] }.toList().reversed()
-        val stretches = mutableListOf<Stretch>()
-        for (i in 0 until nodes.size - 1) {
-            val u = nodes[i]
-            val v = nodes[i + 1]
-            if (lineOf[u] != lineOf[v] || mOf[u] == mOf[v]) continue
-            val st = Stretch(lineOf[u], mOf[u], mOf[v])
-            val last = stretches.lastOrNull()
-            if (last != null && last.line == st.line && last.dir == st.dir && last.toM == st.fromM) {
-                stretches[stretches.lastIndex] = Stretch(last.line, last.fromM, st.toM)
+        val visits = mutableListOf<Stretch>()
+        for (u in nodes) {
+            val last = visits.lastOrNull()
+            if (last != null && last.line == lineOf[u]) {
+                visits[visits.lastIndex] = Stretch(last.line, last.fromM, mOf[u])
             } else {
-                stretches += st
+                visits += Stretch(lineOf[u], mOf[u], mOf[u])
             }
         }
-        return Step(from, stretches)
+        return Step(from, visits)
     }
 
     /** Length of a path that lies outside the tunnel ranges of its lines (F7 open length). */
