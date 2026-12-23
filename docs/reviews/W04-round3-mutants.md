@@ -4,8 +4,8 @@ Reviewer: Fable 5.2, high effort. Continues `docs/reviews/W04-round3-review.md` 
 attacks). Scope: `git diff 2d49a0d..1089d3f` without the generated fixtures. The code under
 review was not changed. The honest-ride measurement is another reviewer's part and is not here.
 
-Status: **M1 (spec against model against port lists against params) done. M2 (mutants) is
-running, see "M2" at the end.** Findings are numbered M1 to M9.
+Status: **M1 (spec against model against port lists against params) and M2 (mutants) done.**
+Findings are numbered M1 to M11. No blocker; M1, M2, M10 and M11 are should-fix.
 
 Scripts, all in `docs/reviews/W04-round3-tests/`, run from the repo root with the model's venv
 python: `replay_fixtures.py` (all stored fixtures, judged as a platform port is judged),
@@ -71,7 +71,8 @@ The model takes the path over the first junction on the way when going east to p
 The other way round the choice hangs on whether `(m - 68) + 68` rounds below `m`. A port with
 another Dijkstra order gives other sample positions for ticks without a fix in the overlap.
 Older than this round, but the round rewrote the path code (`_visits`) and made the list of
-lines feed P. Whether a stored fixture pins the model's choice: mutant G10, see M2 results.
+lines feed P. No stored fixture pins the model's choice: mutant G10 (the other path on a tie) passes all
+721 fixtures and every Python test, so two ports can differ here without anyone seeing it.
 The spec should state the rule (for example: of equal paths, the one that changes line at the
 first junction met).
 
@@ -125,13 +126,13 @@ whole milliseconds except the turn-off speed (`50 * seconds` as a float).
 | step inside a track stop `<= 15 s` | inclusive, ms | `e-f5-track_stop_gap_15s-at` (L01 caught by it alone) | L01 |
 | `d <= min(20 + acc, 40)` | inclusive | `track_stop_20m_plus_acc-at`, `track_stop_40m-at` | L08 |
 | zone end touches the stretch | inclusive | `e-f5-track_stop_zone_end-at` | L13 |
-| station stop `> 180 s` | strict, ms | to be confirmed by R01 | R01 |
+| station stop `> 180 s` | strict, ms | `e-f5-station_stop_180s-under` (R01 caught by it alone) | R01 |
 | turn-off: more than 100 m from each line | strict | none, only 99.5 and 100.5 m | C02, C03 |
 | turn-off: at most 50 m/s | inclusive | none, only 0.5 m each side | C04 |
-| turn-off: side test, an end exactly at the junction never holds | sign 0 | to be confirmed by C08 | C08 |
+| turn-off: side test, an end exactly at the junction never holds | sign 0 | none (C08 survives) | C08 |
 | junction sign: dot product 0 is +1 | `>= 0` | `synthetic.1` (author's mutant) | - |
-| rule 1 tie: earliest fix | `(P * dir, -k)` | to be confirmed by R10 | R10 |
-| rule 2 tie: earliest tick | `(|2t - (ta + tb)|, k)` | to be confirmed by R05 | R05 |
+| rule 1 tie: earliest fix | `(P * dir, -k)` | yes (R10 caught by 3 or more) | R10 |
+| rule 2 tie: earliest tick | `(|2t - (ta + tb)|, k)` | none (R05 survives, no effect on the output) | R05 |
 
 The turn-off limits have no exact case because the real distance formula is not exact off the
 equator bundles; a port with `>=` for `>` there passes every fixture and differs only for a
@@ -149,6 +150,25 @@ side; only F7's chain could see a difference. Mutants R07, R08, R09.
 each other and neither underground. So "its place in bundle order is that of the group's
 earliest station" and "underground when a member is" cannot change a result today. No zones
 of two different stations meet on one line after the merge. Mutants G08, G09, M01.
+
+### M10. Should-fix, fixtures. The sign of the harishonim / rehovot junction is pinned by no fixture
+
+Mutant G03 (the vector runs from m to m + 50, so a line that ends at the junction gives no
+vector and the sign is +1) flips this one junction, one of the four with sign -1. All 721
+fixtures pass; only the Python test `test_lines_meet_along_each_other` catches it. G04, which
+flips emek, karmiel and sharon against coast as well, is caught by fixtures. A port with a
+wrong sign at harishonim 2769 / rehovot 5201 passes everything it is given. One stored ride
+over that junction closes it.
+
+### M11. Should-fix, fixtures. Nothing pins which fixes F5 rule 2 asks to be in the station
+
+Mutant R04 leaves G's last and H's first fix out of the station test of rule 2. It passes all
+721 fixtures and all 644 Python tests. This is the condition behind the blocker of part 1
+(finding 1 there: a stay in a station zone has no time limit when one of those two fixes lies
+outside the zone). So today a port that is wrong here is not seen, and the fix of that blocker
+has no test to turn red first. R02 (the fixes may lie in several stations) survives too. The
+fix round for part 1's finding 1 should add stored cases with G's last or H's first fix
+outside the zone, and one with a stop over 180 s whose fixes lie in two stations.
 
 ## Checked and consistent (no finding)
 
@@ -170,27 +190,47 @@ of two different stations meet on one line after the merge. Mutants G08, G09, M0
 
 ## M2. Mutants
 
-56 mutants of my own (`mutant_list.py`), none copied from the author's 17 or 23: 16 on the
-track stop conditions, 8 on the sum and its reset, 10 on F5 rules 1 and 2, 10 on Progress P and
-the turn-off, 8 in `geo.py`, 4 in `model.py` and `ends.py`. Kinds: `rule` breaks a rule, `edge`
-moves a comparison by its equal case, `port` is a reading of the spec a port author could take.
+56 mutants of my own (`mutant_list.py`), none copied from the author's 17 or 23. Kinds: `rule`
+breaks a rule, `edge` moves a comparison by its equal case, `port` is a reading of the spec a
+port author could take. Each ran in a throwaway clone under `/tmp/r3b` (deleted), against two
+nets: the 721 stored fixtures by the platform rules, and the Python tests without
+`test_fixtures.py`. The replay ends at the third failing fixture.
 
-**Not finished when this file was committed.** The run was started in seven locked batches
-of eight; results land in `/tmp/r3b/results/<ID>.json` and `/tmp/r3b/run.log`. The replay ends
-at the third failing fixture, so "1 fixture" below means exactly one of the 721 catches it.
+**Result: 32 caught by the fixtures (all of them by the Python tests too), 1 caught by the
+Python tests only (G03, finding M10), 23 survive both.** The deep net (`mutants.py run --deep`,
+the generator with its grids) was not run on the survivors.
 
-First seven results:
+Caught by the fixtures, with how many catch it:
+- by exactly one fixture: L01 (`e-f5-track_stop_gap_15s-at`), L04
+  (`track_stop_other_direction-over`), L06 (`e-trackstop-netivot-beer-sheva-crawl-over-junction-splits`),
+  L07a (`track_stop_off_fix-over`), L07b (`track_stop_band_fix-over`), L09 (`track_stop_40m-over`),
+  L13 and L15 (`track_stop_zone_end-at`), L14 (`track_stop_zone_between_fixes-over`), R01
+  (`station_stop_180s-under`), S03 and S04 (`track_stop_sum_starts_again_at_a_station-over`), S06
+  (`track_stop_sum_starts_again_after_a_cut-over`), E03 (`e-junction-turnoff-modiin-a1-no-fix`);
+- by two: L08, L10, S01, S02, G06;
+- by three or more: L02, L16, L17, R03, R07, R10, C01, C05, C10, G04, G08, M01.
+Fourteen rules hang on one stored case each. That is enough for the ports, but each of those
+files must not be dropped or regenerated away.
 
-| Mutant | What | Fixtures | Python tests |
-|---|---|---|---|
-| L01 | a step of exactly 15 s ends the track stop | caught, 1 fixture: `e-f5-track_stop_gap_15s-at` | caught |
-| L02 | no limit on a step inside a track stop | caught, 3 or more (`e-trackwalk-*-dark-back-car*`) | caught |
-| L04 | the two groups may differ in direction | caught, 1 fixture: `e-f5-track_stop_other_direction-over` | caught |
-| L05 | direction of the first group holding a and the last holding b | **survives** | **survives** |
-| L06 | a fix placed on another line does not end it | caught, 1 fixture: `e-trackstop-netivot-beer-sheva-crawl-over-junction-splits` | caught |
-| L07a | an off fix does not end it | caught, 1 fixture: `e-f5-track_stop_off_fix-over` | caught |
-| L07b | a usable fix that F2 classes no fix does not end it | caught, 1 fixture: `e-f5-track_stop_band_fix-over` | caught |
+Survivors, 23:
 
-L05 is equal in effect: when a and b share no group, a is in one group only (see "Checked and
-consistent"). The other 49 mutants, the survivors' meaning, and the list of mutants caught by
-Python tests only are the next step.
+| Mutant | What a port would do | Verdict |
+|---|---|---|
+| R04 | rule 2: G's last and H's first fix not in the station test | matters, finding M11 |
+| R02 | rule 2: fixes in several stations count as one stop | matters a little, finding M11 |
+| G10 | the other of two equal shortest paths | matters, finding M2 |
+| L11 | track stop: d to the F8a line, not the nearest track | matters: stricter beside a second line, the two ports could differ; no case has a track stop fix held by line memory (M4) |
+| S05 | sum starts again only when a or b is in a zone | matters a little: cuts an honest ride with a stop before and after a station when the train is under 8 m/s before the zone (M3) |
+| S07 | a pair of train steps that meets the track stop conditions adds to the sum | matters a little: cuts earlier near 480 s (M3) |
+| C06, C07 | turn-off on a step over three lines: none, or by the fixes' places | not pinned; no stored step over three lines meets the turn-off conditions (M5) |
+| E01 | F7 heading from the orientation of G, not F | equal on this bundle unless the chain after G crosses a turn-off; all junctions near underground stations have sign +1 |
+| C02, C03, C04, C08 | turn-off: equal cases of 100 m, 50 m/s and an end at the junction | equal in effect except at the exact value (M7) |
+| R05, R06, R08, R09 | where the split tick falls between the two groups | equal in effect on the output; only an F7 chain could see it (M8) |
+| G02, G07 | junction sign without kx and ky; distance scaled at the first point | equal in effect on this bundle (M6) |
+| G09 | same place: underground from the first member only | equal in effect on this bundle (M9) |
+| L05, S08, C09, E02 | group choice for a; order of start again and judge; first orientation -1; F8 along visits | equal in effect, as reasoned in M1 |
+
+What the shared fixtures miss, in one list: the harishonim / rehovot sign (M10), which fixes
+rule 2 tests and that they lie in one station (M11), the path tie (M2), the track stop distance
+when F8a holds a line (L11), the start again at a slow fix in a zone (S05), the sum on a train
+step pair (S07), the turn-off over three lines (C06, C07) and its equal cases.
