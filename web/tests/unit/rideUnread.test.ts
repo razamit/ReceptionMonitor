@@ -45,6 +45,11 @@ describe('summary of a ride with unread samples', () => {
     expect(summarizeRide(FILE, [on, off('connected')]).connected_share).toBe(0.5);
   });
 
+  it('has no dropout count when the radio was never read, and 0 when it was read once', () => {
+    expect(summarizeRide(FILE, samples(['unread', 'unread'])).dropouts).toBeNull();
+    expect(summarizeRide(FILE, samples(['unread', 'on'])).dropouts).toBe(0);
+  });
+
   it('takes the radio mix from the samples that were read, and has none without them', () => {
     expect(summarizeRide(FILE, samples(['on', 'off', 'unread', 'unread'])).rat_share).toEqual({ LTE: 0.5, NONE: 0.5 });
     expect(summarizeRide(FILE, samples(['unread', 'unread'])).rat_share).toEqual({});

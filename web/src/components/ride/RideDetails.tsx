@@ -50,7 +50,7 @@ export function RideDetails({ view, lang, s, fake }: { view: View; lang: Lang; s
         <Fact label={s.metrics.connected_share}><Num>{formatMetric('connected_share', sum.connected_share, lang)}</Num></Fact>
         <Fact label={s.metrics.latency_ms}><Num>{formatMetric('latency_ms', sum.latency_ms_p50, lang)}</Num></Fact>
         <Fact label={s.metrics.down_kbps}><Num>{formatMetric('down_kbps', sum.down_kbps_p50, lang)}</Num></Fact>
-        <Fact label={s.ride.dropouts}><Num>{formatNumber(sum.dropouts, lang)}</Num></Fact>
+        <Fact label={s.ride.dropouts}><Num>{sum.dropouts === null ? '-' : formatNumber(sum.dropouts, lang)}</Num></Fact>
       </dl>
       <section className="space-y-2">
         <h3 className="text-sm font-medium">{s.ride.radioMix}</h3>

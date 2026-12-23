@@ -42,7 +42,8 @@ export interface RideSummary {
   down_kbps_p50: number | null;
   up_kbps_p50: number | null;
   probe_fail_share: number | null;
-  dropouts: number;
+  /** Null when the radio was never read: the number is unknown, not 0. */
+  dropouts: number | null;
   /** Shares of the samples whose radio was read. Empty when there are none. */
   rat_share: Record<string, number>;
 }
@@ -67,7 +68,9 @@ export function summarizeRide(file: RideFile, samples: RideSample[]): RideSummar
     down_kbps_p50: median(nums('down_kbps')),
     up_kbps_p50: median(nums('up_kbps')),
     probe_fail_share: probes.length ? failed / probes.length : null,
-    dropouts: file.events.filter((e) => e.kind === 'dropout_start').length,
+    dropouts: samples.some((s) => typeof s.in_service === 'boolean')
+      ? file.events.filter((e) => e.kind === 'dropout_start').length
+      : null,
     rat_share: rats,
   };
 }
