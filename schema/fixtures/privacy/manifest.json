@@ -2,52 +2,52 @@
  "filter_version": 1,
  "params_version": 1,
  "geom_version": "2026-12-20.3",
- "generated": 300,
- "edge": 481,
+ "generated": 320,
+ "edge": 506,
  "redrawn_for_margin": 3,
  "coverage": {
   "F1": {
-   "pass": 282,
-   "fail": 253
+   "pass": 302,
+   "fail": 273
   },
   "F2": {
-   "pass": 280,
-   "fail": 188
+   "pass": 300,
+   "fail": 199
   },
   "F3": {
-   "pass": 279,
-   "fail": 55
+   "pass": 299,
+   "fail": 60
   },
   "F4": {
-   "pass": 261,
-   "fail": 280
+   "pass": 280,
+   "fail": 300
   },
   "F5": {
-   "pass": 245,
-   "fail": 77
+   "pass": 263,
+   "fail": 79
   },
   "F6": {
-   "pass": 182,
-   "fail": 87
+   "pass": 197,
+   "fail": 93
   },
   "F7": {
-   "pass": 32,
-   "fail": 245
+   "pass": 49,
+   "fail": 263
   },
   "F8": {
-   "pass": 170,
-   "fail": 39
+   "pass": 188,
+   "fail": 40
   },
   "F9": {
-   "pass": 126,
-   "fail": 162
+   "pass": 140,
+   "fail": 168
   },
   "F10": {
-   "pass": 126,
-   "fail": 66
+   "pass": 140,
+   "fail": 67
   },
   "F11": {
-   "pass": 288,
+   "pass": 308,
    "fail": 12
   }
  },
@@ -352,6 +352,26 @@
   "g0297",
   "g0298",
   "g0299",
+  "g0300",
+  "g0301",
+  "g0302",
+  "g0303",
+  "g0304",
+  "g0305",
+  "g0306",
+  "g0307",
+  "g0308",
+  "g0309",
+  "g0310",
+  "g0311",
+  "g0312",
+  "g0313",
+  "g0314",
+  "g0315",
+  "g0316",
+  "g0317",
+  "g0318",
+  "g0319",
   "e-real-pm-walk-900m",
   "e-real-pm-walk-300m",
   "e-real-pm-walk-150m",
@@ -481,6 +501,29 @@
   "e-mutant-junction-harishonim-rehovot",
   "e-mutant-turn-off-before-the-airport",
   "e-mutant-turn-off-over-three-lines",
+  "e-f7run-navon-arrive-16mps",
+  "e-f7run-navon-leave-16mps",
+  "e-f7run-navon-arrive-19mps",
+  "e-f7run-navon-leave-19mps",
+  "e-f7run-navon-arrive-25mps",
+  "e-f7run-navon-leave-25mps",
+  "e-f7run-navon-arrive-40mps",
+  "e-f7run-navon-leave-40mps",
+  "e-f7run-navon-arrive-stop-at-once",
+  "e-f7run-navon-leave-start-at-once",
+  "e-f7run-shorter-than-braking-arrive",
+  "e-f7run-shorter-than-braking-leave",
+  "e-zone-end-herzliya-kiryat-arye-28mps",
+  "e-zone-end-herzliya-kiryat-arye-33mps",
+  "e-turntie-nahariya",
+  "e-turntie-nahariya-one-fix-past-the-end",
+  "e-turntie-nahariya-no-fix-on-the-way-back",
+  "e-turntie-kiryat-motzkin",
+  "e-turntie-kiryat-motzkin-no-repeated-fix",
+  "e-turntie-beit-shean",
+  "e-turntie-beit-shean-no-fix-on-the-way-back",
+  "e-turntie-beit-shean-one-fix-past-the-end",
+  "e-line-end-tick-before-the-junction",
   "e-grid-0000-w0-v1p4-in60-normal-stop-known",
   "e-grid-0067-w0-v1p4-in915-dark-off-every2",
   "e-grid-0134-w0-v3-in630-normal-home-none_after",
@@ -829,6 +872,8 @@
   "e-f5-station_stay_180s_no_speed_leave-over",
   "e-f5-station_stay_180s_no_speed_both-at",
   "e-f5-station_stay_180s_no_speed_both-over",
+  "e-f5-station_stay_180s_last_fix_3s_old-at",
+  "e-f5-station_stay_180s_last_fix_3s_old-over",
   "e-f5-station_stay_two_stations_100s_each-under",
   "e-f5-station_stay_only_the_second_station-over",
   "e-f5-station_stay_two_stations_200s_each-over",

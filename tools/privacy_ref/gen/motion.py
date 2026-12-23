@@ -75,15 +75,16 @@ def route_paths(bundle, geom_version):
 
 def train_profile(rng, length, stop_at, cruise, crawl_m=0.0, accel=0.6, brake=0.5):
     """Distance and speed every second from 0 to length. stop_at: distances where the
-    train stops, with dwell seconds. Returns a list of (s, v) per second."""
+    train stops, with dwell seconds. cruise: metres per second, or a function of the
+    distance. Returns a list of (s, v) per second."""
     stops = sorted(stop_at) + [(length, 0)]
     s, v, out = 0.0, 0.0, []
     for target, dwell in stops:
         while target - s > 0.5:
             to_go = target - s
-            limit = cruise
+            limit = cruise(s) if callable(cruise) else cruise
             if crawl_m and length - s < crawl_m:
-                limit = min(cruise, rng.uniform(3.5, 6.0))
+                limit = min(limit, rng.uniform(3.5, 6.0))
             if v * v / (2 * brake) >= to_go - v:
                 v = max(1.0, v - brake)
             elif v < limit:

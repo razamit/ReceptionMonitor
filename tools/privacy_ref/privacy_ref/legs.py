@@ -115,6 +115,9 @@ def split_legs(run, groups, infos, bundle, p, hits):
             best = max(span, key=lambda k: (run.P[k] * g.direction, -k))
             if best in h.fixes and best not in g.fixes:
                 best -= 1  # the turn lies before H's fix (a terminus without a fix: Navon)
+            # On a tie of G's last fixes (past a line's end, a repeated fix) the last one, or G's
+            # last fix starts the way back and step 3 can join it to H over a stay.
+            best = max(best, g.fixes[-1])
             splits.append(best)
             hits.add("F5-reversal")
             continue

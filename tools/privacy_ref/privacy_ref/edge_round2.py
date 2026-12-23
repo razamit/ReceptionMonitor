@@ -3,8 +3,9 @@ SPEC.md "Changes in the second W04 fix round").
 
 - The five mutants the re-check found alive: F7's tail check on the last chain fix
   only, the arrival heading from the group that starts at G, the departure heading from
-  the group that ends at G, the zone rule on F only (not the path), and the derived
-  speed over 5 s instead of the real gap.
+  the group that ends at G (no leg can start there any more, see _turn_departure), the
+  zone rule on F only (not the path), and the derived speed over 5 s instead of the
+  real gap.
 - The round's own rules: the train step at 8 m/s and the station step of 15 s (F5 step
   3), two stations at the clipped meeting point, F6 touches by a real fix only, the F7
   chain gap of 15 s and an off fix in it, the near station rule at 3,000 m open and at
@@ -80,15 +81,17 @@ _register("F7", "over", "synthetic.eq10", "arrival_heading_at_turn", _turn_arriv
 
 def _turn_departure(tk):
     """1,494 m towards W (too little progress for a leg), a tick without a fix, the same
-    position again, then back to A. The split falls on the first of the two equal fixes,
-    so the second leg's G ends the forward group and starts the reversed one; its
-    departure heading comes from the reversed group, so F7 fits W."""
+    position again, then back to A. Both groups hold the second of the two equal fixes. F5
+    rule 1 splits there, not at the first, so the second leg starts at the next fix. That
+    leg has a usable fix before it and no F7 at its start. Until the re-check of the third
+    round the split fell on the first one and F7 fitted W into the one tick without a fix;
+    the ride and its samples were the same."""
     _to(tk, 18500, 19994, 150, 30.0)
     tk.none(1)
     tk.on("s", 19994, 8.0, speed=30.0)
     go(tk, [19994 - 150 * k for k in range(1, 129)], 30.0)
     tk.dwell("s", 1000, 12, lateral=10)
-    return None, lambda r: _f7(r, 1, "f7_start") == {"station": "W", "mode": "fit"}
+    return None, lambda r: rides(r) == [("W", "A")] and r["legs"][1]["first_tick"] == 13 and _f7(r, 1, "f7_start") is None
 
 
 _register("F7", "over", "synthetic.eq10", "departure_heading_at_turn", _turn_departure)

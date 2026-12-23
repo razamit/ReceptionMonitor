@@ -29,12 +29,15 @@ class Timeline:
         del self.lab[n:]
 
     # ---- motion parts ----------------------------------------------------------
-    def train(self, path, stop_at, cruise, sigma, bias, crawl_m=0.0, dead_reckon=False):
+    def train(self, path, stop_at, cruise, sigma, bias, crawl_m=0.0, dead_reckon=False,
+              fix_in_tunnel_m=0.0, dark=None):
+        """fix_in_tunnel_m: the fix lasts this far into a tunnel; dark: a function of the distance,
+        true where the phone has no fix at all."""
         rng = self.rng
         for s, v in train_profile(rng, path.length, stop_at, cruise, crawl_m):
             line, m = path.pos(s)
-            in_tunnel = path.tunnel_at(s)
-            if in_tunnel and not (dead_reckon and not path.tunnel_at(s, -100.0)):
+            in_tunnel = path.tunnel_at(s, -fix_in_tunnel_m)
+            if (dark and dark(s)) or in_tunnel and not (dead_reckon and not path.tunnel_at(s, -100.0)):
                 self._add(None, "tunnel")
                 continue
             lat, lon = beside(self.bundle, line, m, gauss_lateral(rng, sigma, bias))

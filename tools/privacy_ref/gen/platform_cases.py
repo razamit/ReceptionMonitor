@@ -5,7 +5,9 @@
 Writes DIR/manifest.json and DIR/cases/*.json in the fixture format of
 schema/fixtures/privacy/README.md, on the phone bundle of the latest geometry. The
 traces come from the same seeded generator and margin redraw as the shared fixtures,
-from another seed range, so every run can test new traces. For every `ni_every`-th case
+from another seed range, so every run can test new traces. Every 10th case (from case 9) is a
+journey to or from Navon made for a long F7 run (gen/long_run.py); `long_f7_runs` in the
+manifest counts the runs over 10 km that the kept rides have. For every `ni_every`-th case
 with a ride it also writes the NI-1, NI-2 and NI-3 replacements of that case as
 `<id>-ni1` and so on, with `case.ni` and `case.of` naming the rule and the original.
 The platforms run only their own filter on these files: they compare with `expected`,
@@ -27,7 +29,7 @@ import sys
 from privacy_ref.geo import Bundle
 from privacy_ref.model import filter_recording
 from privacy_ref.paths import bundle_path, latest_geom_version, load_params
-from privacy_ref.properties import check_invariants, ground_truth, ni1, ni2, ni3, ni4
+from privacy_ref.properties import check_invariants, f7_failures, ground_truth, ni1, ni2, ni3, ni4
 
 from .codec import encode_case
 from .make_fixtures import CORRUPTIONS, corrupt, dumps, shifted
@@ -40,7 +42,7 @@ def draw(world, bundle, params, loose, strict, i, seed_base):
         seed = seed_base + 1000 * i + attempt
         truth = {}
         rec, parts = build_trace(world, seed, long=(i % 100 == 7), truth=truth, special=(i % 20 == 3),
-                                 signal=(i % 10 == 5))
+                                 signal=(i % 10 == 5), long_run=(i % 10 == 9))
         if i % 25 == 11:
             kind = CORRUPTIONS[(i // 25) % len(CORRUPTIONS)]
             corrupt(rec, random.Random(seed), kind)
@@ -67,7 +69,7 @@ def main(argv=None):
     loose, strict = shifted(params, 1), shifted(params, -1)
     out = pathlib.Path(a.out)
     (out / "cases").mkdir(parents=True, exist_ok=True)
-    ids, skipped, with_rides = [], 0, 0
+    ids, skipped, with_rides, long_f7 = [], 0, 0, 0
     for i in range(a.count):
         drawn = draw(world, bundle, params, loose, strict, i, a.seed_base)
         if drawn is None:
@@ -76,11 +78,12 @@ def main(argv=None):
         seed, rec, parts, res, truth, debug = drawn
         # the generator's ground truth and NI-4 run on every case, as in make_fixtures:
         # W04 re-check R2 found a published off-train stretch that only NI-4 showed here
-        bad = check_invariants(rec, bundle, params, res) + ground_truth(res, truth)
+        bad = check_invariants(rec, bundle, params, res) + ground_truth(res, truth) + f7_failures(debug)
         if res["rides"]:
             bad += ni4(rec, bundle, params, res, debug)
         if bad:
             raise SystemExit(f"case {i} seed {seed}: model invariants, ground truth or NI-4 {bad[:5]}")
+        long_f7 += sum(run["dist"] > 10000 for cut in debug for run in cut["f7"])
         cid = f"p{i:05d}"
         case = {"case_id": cid, "kind": "generated", "seed": seed, "parts": parts, "geometry": geom,
                 "recording": rec, "expected": res}
@@ -107,7 +110,7 @@ def main(argv=None):
             print(f"  {i}/{a.count}", file=sys.stderr, flush=True)
     manifest = {"geom_version": geom, "filter_version": params["filter"]["filter_version"],
                 "count": a.count, "seed_base": a.seed_base, "skipped_no_clear_draw": skipped,
-                "with_rides": with_rides, "cases": ids}
+                "with_rides": with_rides, "long_f7_runs": long_f7, "cases": ids}
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
     print(json.dumps({k: v for k, v in manifest.items() if k != "cases"}))
 
