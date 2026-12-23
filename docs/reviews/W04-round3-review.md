@@ -3,8 +3,8 @@
 Reviewer: Fable 5.2, high effort, fresh. Scope: `git diff 2d49a0d..1089d3f` on branch
 fix3-w04-track-stops, without the generated fixtures. The code under review was not changed.
 
-Status: **S1 (privacy) done. S2a (honest rides): H1 and H2 done (H2: the price of fixing finding 1
-and the recommended rule, at the end of section S2a), H3 (finding 6) started. Mutants and spec against model against port list: a
+Status: **S1 (privacy) done. S2a (honest rides): H1, H2 and H3 done (H2: the price of fixing finding 1
+and the recommended rule; H3: the price of fixing finding 6, verdict ticket; both at the end of section S2a). Mutants and spec against model against port list: a
 second reviewer, not in this file yet.** No final verdict yet. Interim verdict after S1: do not merge before finding 1
 is fixed.
 
@@ -463,3 +463,94 @@ attack table would publish 900 s again), so I do not recommend it.
 
 Not done for H2: the model's own tests and `make_fixtures --check` under rule A (the rule lives
 in my script, not in the model); the Swift and Kotlin ports; real recordings.
+
+### H3, the price of fixing finding 6 (a slow way into a station zone)
+
+Ran: `h3_way_in.py entry attack leave grid`. The rules are copies outside the model, each on
+top of rule A (without A the last fast fix lies outside the zone and nothing limits the stand):
+- **in**: between two moving fixes a and b of different groups, the on fixes from a to c, the
+  first one placed in a station zone, may be slow when they meet the track stop conditions: in
+  sight (15 s), every usable fix on a's line within `min(20 + acc, 40)` m, the time from a to c
+  plus the track stops since the last station at most 480 s, no zone touched before c, the
+  same direction on both sides. From c to b every step is a train step, and rule A limits the
+  stand.
+- **in+end**: the same, and a leg whose last moving fix lies outside every zone is drawn out to
+  the first on fix in a zone after it under the same conditions (the last arrival of a ride).
+- **out**: in+end plus the mirror image for the way out, also at the start of a leg.
+
+**What comes back** (`entry`: the H1 parts `entry` and `hold`, 600 rides, 5 tick phases).
+
+| Rides | Model and A | in | in+end | out |
+|---|---|---|---|---|
+| all 600: whole / split / shortened / lost | 129 / 78 / 213 / 180 | 258 / 52 / 110 / 180 | 431 / 96 / 66 / 7 | 469 / 66 / 58 / 7 |
+| all 600: published | 43 % | 56 % | 89 % | 91 % |
+| station on the way, 7.5 m/s to the platform (60) | 0 whole, 44 % | 60 whole | 60 whole | 60 whole |
+| the same at 5 m/s (60) | 0 whole, 43 % | 58 whole | 58 whole | 58 whole |
+| the same at 3 m/s (60) | 0 whole, 41 % | 0 whole, 41 % | 56 split, 86 % | the same |
+| one stretch, Atlit to Binyamina (180) | 180 lost | 180 lost | 173 whole, 7 lost | the same |
+| a stop of 300 s 30 to 100 m before the zone (15) | 4 whole | 15 whole | 15 whole | 15 whole |
+| slow way out, 5 and 7.5 m/s (30) | 2 whole, 28 split | the same | the same | 30 whole |
+| a stop of 300 s 30 to 100 m past a zone (15) | 5 whole | 5 whole | 5 whole | 15 whole |
+
+So the way in between two fast stretches gives back the rides through a station at 5 m/s or
+more and the stop just before a zone, about a quarter of the loss. At 3 m/s the 130 s inside
+the zone plus the stand pass rule A's 180 s, so the ride is split either way. The rides that are
+lost whole today come back only with the end rule.
+
+**What is newly published** (`attack`, `leave`: seconds by ground truth label, the worst of 5
+phases; "today" is the model). Invariants of SPEC.md section 5, C7 included: 0 failures in all
+rows.
+
+| Trip | Today | in | in+end |
+|---|---|---|---|
+| a car beside the track, slower than 29 km/h from 100 m to 3 km before a zone until 100 m into it | the part after the zone | the whole trip, the slow part with it (105 to 415 s); 500 s and more is cut | the same |
+| dropped by a car 300 to 600 m before the zone, a walk along the track into it, picked up by a car inside | 0 | the walk and the wait, 255 to 570 s | the same |
+| the same, then a train from the platform, walking | 0 | 0 (the 300 m to the platform pass rule A) | the car ride and the walk up to the zone, 70 to 425 s |
+| the same, running or cycling (3.5 and 5 m/s) | 0 | the run and the wait, 190 to 580 s | the same |
+| a car stops 300 or 440 s at a home 20 m before a zone, 25 m from the track, and drives on | 0 (60 and 150 m before the zone: 300 s today, 4 and 5 of 5) | 305 and 445 s | the same |
+| a car comes home 20 m before a zone and stays; one fix drifts into the zone after 60, 300 or 460 s | 0 | 0 | **60, 300 and 460 s at the home** |
+| a car comes home 150 m before a zone; after 200 s a walk into the zone | 0 | 0 | 200 s at the home and the walk |
+| break of journey: train to Atlit, a taxi along the track, 300 s at a place 50 to 100 m before the Binyamina zone, run or cycle in, the next train | the two train rides | **one ride with the 300 s in it** | the same |
+| the same walking, 200 s | the two train rides | the same | the taxi ride with the 200 s and the walk |
+| with rule A: 400 s at 15 m before the zone, a walk in, 165 s inside it, on by car | 0 (630 s today when a fast stretch lies between the two stands) | 585 s | the same |
+
+The way out (`leave`): a train rider leaves the Binyamina zone along the track on foot or by
+bike and is picked up by a car that drives on beside the track. Today the walk is never
+published. Under `out` in 5 of 5 phases: 70 to 215 s of the walk outside the zone and 20 to
+200 s of waiting at the pick-up place, plus the car ride from there.
+
+**Reading.**
+- For a rider who stays on the train the way in publishes nothing new, by the track stop's own
+  argument: nobody leaves a train before the station.
+- Between two fast stretches (`in`) the news is of the kind residual (a) already has: slow or
+  standing for up to 480 s within 40 m of the track. New is that it may end at a zone. That
+  takes away a protection the last 50 m before a zone have today by accident, lets a walk to
+  the station after a car ride out when a car goes on from inside the zone, and adds up with a
+  stand inside the zone to 585 s at one zone edge. For the app's own users the one new case is
+  the break of journey by taxi with a run into the station, which needs a fast road vehicle
+  beside the track and a train caught within 180 s of entering the zone.
+- The end rule (`in+end`) publishes a slow tail, which SPEC.md F5 says is never published: a
+  home within 40 m of the track and within GPS error of a zone edge comes out for up to 460 s
+  after every drive home when one fix lands in the zone. It needs a narrower condition (more
+  than one fix inside the zone, steady progress toward it) and its own grid before anyone
+  adopts it.
+- The way out publishes where a train rider walks after getting off. Refuse.
+
+**Verdict: ticket, not this fix round.** Refuse the way out. The way in is sound for train
+riders and worth having, but the part that is safe enough now (`in`) returns a quarter of the
+loss, depends on rule A, and is a new rule of the privacy filter that would go through SPEC.md,
+the model, fixtures, mutants and both ports without a plan check; the part that returns the
+most (`in+end`) leaks as measured. Finding 6 is older than this round, so nothing gets worse by
+waiting. The ticket should carry the two tables above and ask for: the end rule narrowed and
+attacked again, GPS scatter and fix loss on the way in, junction and underground stations, and
+real recordings of slow arrivals.
+
+The whole H1 grid under in+end against the model (`grid`, 3,740 rides): 357 rides better off,
+20 worse off. The 20 are rule A's `nospeed` rides, and the end rule softens them (the 10
+without speed on the way in are split with 86 % published, not shortened with 44 %). Only the
+parts `entry`, `hold` and `nospeed` change; routes, junctions, tunnels, GPS and changes of train
+come out the same.
+
+Not checked for H3: any station other than Binyamina and any line other than coast; poor GPS
+on the way in; stations at a junction or with a carried zone; F7 together with the end rule;
+how often real trains crawl into a station (no recording in the repo).
