@@ -3,8 +3,9 @@
 Reviewer: Fable 5.2, high effort, fresh. Scope: `git diff 2d49a0d..1089d3f` on branch
 fix3-w04-track-stops, without the generated fixtures. The code under review was not changed.
 
-Status: **S1 (privacy) done. S2 (honest-ride loss, mutants, spec against model against port
-list) not done.** No final verdict yet. Interim verdict after S1: do not merge before finding 1
+Status: **S1 (privacy) done. S2a (honest rides): H1 done, H2 (the price of fixing finding 1)
+started, see the end of section S2a. Mutants and spec against model against port list: a
+second reviewer, not in this file yet.** No final verdict yet. Interim verdict after S1: do not merge before finding 1
 is fixed.
 
 My scripts are in `docs/reviews/W04-round3-tests/` (`rt.py` is a trace kit written for this
@@ -145,3 +146,218 @@ stopped near a junction is cut by this.
   line. Read so far without a mismatch: F5 step 3 track stop, the sum and its reset, F5
   rule 1 split tick, the junction sign and the turn-off conditions, same place, C7.
 - The exit and return grid, and `make_fixtures --check`.
+
+## S2a, honest rides
+
+Second reviewer (Fable 5.2, high effort), 2026-12-23. Scope: what the filter does to a rider
+who stays on the train. The code under review was not changed. Scripts, all in
+`docs/reviews/W04-round3-tests/`: `hr.py` (honest ride kit on top of `rt.py`),
+`h1_honest_rides.py` and `h1_trips.py` (the H1 grid, 3,740 rides in 12 parts),
+`h2_fix_price.py` (H2). Command, from the repo root, about 80 s on 4 processes:
+`flock /tmp/rm-heavy.lock tools/privacy_ref/.venv/bin/python docs/reviews/W04-round3-tests/h1_honest_rides.py [-v] [part ...]`.
+
+Words: **whole** is one ride from the first station to the last; **split** is two or more
+rides that still start and end there; **shortened** is a ride that starts or ends at another
+station; **lost** is no ride. "Published" is the share of the train's ticks outside the first
+and last station zone that came out. Trains run at 36 m/s, brake at 0.5 m/s2, stand 60 s at
+every station, one fix every 5 s in all 5 tick phases, unless a row says otherwise.
+
+How common a loss is on real Israeli trains is **my judgement, not a measurement**: the repo
+holds no real recording, and I did not look up timetables or speed limits.
+
+### What I ran (H1)
+
+| Part | Rides | Result in one line |
+|---|---|---|
+| base, clean rides on 6 lines | 30 | 28 whole, 2 split at Rosh HaAyin North (finding 7) |
+| hold, a stop on open track | 165 | whole up to 420 s, cut from 450 to 470 s on; cut within 100 m of a zone (findings 6, 9) |
+| entry, slow way into or out of a zone | 435 | every ride with less than 8 m/s outside the zone is cut (finding 6) |
+| tunnel | 120 | Raanana South cut from 120 s, other tunnels hold for minutes (finding 8) |
+| gps, scatter and fix loss in a 300 s stop | 890 | whole with good GPS, cut with 10 to 15 m error or one gap of 20 s (finding 9) |
+| slow, a slow zone | 250 | whole up to 3 km below 8 m/s, cut from 4 km (finding 10) |
+| nospeed, the honest twin of finding 1 | 60 | 50 whole, 10 split by rule 2 as meant (see H2) |
+| junction, a stop beside a junction | 1,080 | whole with up to 5 m error (719 of 720), 73 of 360 lost with 10 m (finding 11) |
+| turn, there and back | 50 | 40 of 40 right; a train that turns round with the rider aboard loses its short side |
+| change of train | 100 | every change of 180 s or more gives the two rides; shorter ones are one ride (finding 12) |
+| routes, all 10 both ways | 320 | clean and good GPS: 196 of 200 whole, the 4 others at Rosh HaAyin North; poor GPS: 81 of 120 whole |
+| dwell, 180 against 600 s | 240 | a stand of 150 s or more splits the ride (finding 12) |
+
+### 6. Should-fix, honest rides. A train that is slower than 8 m/s (29 km/h) outside a station zone on its way in or out loses the stretch beside that station; a ride of one stretch is lost whole
+
+SPEC.md F5 step 3 says it in one sentence ("a crawl that starts outside a station zone and
+ends inside it cuts the leg") and the report repeats it. Neither measured what it costs. The
+rule is older than this round; this round's track stop was the place to deal with it and
+leaves it out (its "no station" condition).
+
+Measured (`entry`), Hof HaCarmel to Netanya, the slow part at Binyamina on the way:
+- A limit of 3, 5 or 7.5 m/s from 50, 200, 400 or 800 m before the zone edge to the platform,
+  with no hold or a hold of 60 or 300 s where the limit starts: **180 of 180 rides cut**. The
+  20 km from Atlit to Binyamina are gone. 36 come out as two rides, 144 as Binyamina to
+  Netanya alone (Hof HaCarmel to Atlit is then under the 60 tick minimum of F10). Published:
+  36 to 47 %.
+- The same on a ride of one stretch, Atlit to Binyamina: **180 of 180 lost**.
+- A slow way out, 5 or 7.5 m/s until 0, 100 or 300 m past the zone: 28 of 30 split, the
+  stretch after the station gone, 78 to 81 % published.
+- A stop of 300 s and then normal speed (a signal just outside the zone): cut when the train
+  stood 30 or 60 m before the zone (10 of 10) or 30 to 60 m past it (9 of 10), 2 of 10 at
+  100 m, whole from 150 m. The first fast fix after the stop then lies inside the zone, or
+  the last one before it.
+- Controls: a limit of 8.5 or 10 m/s with speed noise 0.5, and normal stops braking at 0.15
+  to 0.8 m/s2: 30 of 30 whole. A normal stop is below 8 m/s only inside the zone.
+
+How common: I rate this the most common loss of the grid on real trains. The zone ends 300 m
+past the platform end, so it takes less than 29 km/h more than about 350 to 450 m before the
+middle of the platform: a train let into a terminus or over points to a side platform at low
+speed, a train that follows another into the Tel Aviv stations at peak hours, a signal check
+before the station. It also is the honest form of finding 1 (the last fast fix lies outside
+the zone).
+
+Not tested, an idea for the fix round or a ticket: let a track stop end at a station zone, so
+the slow fixes outside the zone fall under the track stop conditions and the ones inside under
+the station stop limit. It publishes more (a walk out of a station within 28 m of the track),
+so it needs its own privacy grid before anyone adopts it.
+
+### 7. Should-fix, honest rides, geometry. A clean train through Rosh HaAyin North toward Petah Tikva is split there in 2 of 5 tick phases
+
+The zone of Rosh HaAyin North on the east line is `[41934.0, 42466.0]`, the line is 42466.3 m
+long, and the platform point is at 42456, 10 m from the line's end. A fix just past the end
+(the train is on the petah-tikva line by then) is still placed on east while east is less than
+15 m farther (F8a), at the clamped end 42466.3. That is 0.3 m outside the zone, so the fix is
+"in no station", the slow step is no train step, and the leg is cut (`F5-cut`). Trace: tick
+238 of `base`, sharon, phase 0: true place petah-tikva m 75, placed `('east', 42466.3)`,
+`station_at` gives None. Result: two rides that meet at Rosh HaAyin North, the zone's samples
+gone (90 % published); a rider who gets off one stop later loses the ride's second part.
+Every train of that line stops there. The zone also ends 0.1 to 0.5 m before the line's end at
+Navon, Modiin Center, Bet Shemesh and Beit Shean; these are ends of the track and I saw no
+effect. Fix: the geometry pipeline should end such a zone at the line's length, not at the
+rounded-down metre (or the zone test clamps). I did not run the base commit, so I cannot say
+this round changed it; nothing in the diff touches zone lookup.
+
+### 8. Should-fix, honest rides. Raanana South lies inside the sharon tunnel without the underground flag: a train that stands there 120 s, or loses 30 s more in that tunnel, is cut
+
+`tunnel`: the bundle has the tunnel at sharon m 7308 to 9135 and the station at m 8088, not
+underground, so F7 does not apply and the only rule for the 2.1 km without a fix is "the step
+averages 8 m/s". Trains at 28 m/s: standing 30, 60 or 90 s is fine (the 2 of 5 that split do
+so at Rosh HaAyin North, finding 7); **standing 120 s or more: 20 of 20 shortened, 45 to 49 %
+published**; a stand of 60 s plus one more stop of 30 s or more in the tunnel: 25 of 25
+shortened. No fix from the portal itself and for 10 or 30 s after it changes nothing. The
+other tunnels hold: karmiel (4.6 km) whole with a stop of up to 300 s inside and cut at 420 s;
+a1 (11.6 km) whole up to 600 s, 2 of 5 lost at 900 s. Older than this round. Whether phones
+really have no fix at Raanana South I do not know (I did not check how the station is built);
+if they do, the tunnel range in the bundle is wrong there, and if they do not, a slightly late
+train on that line loses half the ride.
+
+### 9. Note. The track stop holds as the report says, inside three limits
+
+- **Time.** One stop on open track is whole up to 420 s standing, 3 of 5 at 450 s, cut from
+  470 s (the 480 s include braking and starting). Two stops between the same two stations add
+  up: 2 x 200 s whole, 2 x 240 s cut. Stops in two different stretches do not add (300 s and
+  300 s: whole). A cut costs the whole stretch between the two stations; in my ride that left
+  33 to 47 % (single track emek: 40 to 47 %). Stops of over 7 minutes away from a station are
+  rare on a normal day, and they were cut before this round too.
+- **GPS scatter** during a 300 s stop (10 rides each, limit `min(20 + acc, 40)` m). Error up
+  to 8 m: 238 of 240 whole. 10 m with a stated accuracy of 8 m: 8 of 10 (wandering error), 4
+  of 10 (jumping error); with a stated accuracy of 25 m or more: whole. 15 m: 0 to 8 of 10.
+  20 m: 0 to 3 of 10. 30 m: 0. One single fix 30 m or more from the track cuts the stop (stated
+  accuracy 8 m). The same rides without a stop are all whole.
+- **Fix loss** during the stop. One gap of 10 s: whole. A gap of 15 s or more without a fix,
+  or with a stated accuracy over 50 m: cut, 40 of 40. Random loss per fix: 5 %: 19 of 20 whole
+  (the same as without a stop); 10 %: 14 of 20 against 19 of 20 without a stop; 20 %: 6 of 20
+  against 10 of 20; 30 % and more: none whole either way.
+
+So the track stop pays for phones with good GPS. A phone with 15 m of error or a 15 s gap
+inside a stopped carriage, which I rate common, gets the cut it got before this round. No ride
+is worse off than before.
+
+### 10. Note. A slow zone below 8 m/s is whole up to 3 km and cut from 4 km
+
+`slow`: 7.0, 7.5 and 7.9 m/s over 1, 2 or 3 km: whole (up to 430 s). Over 4 or 6 km: cut, 35 to
+39 % published. At exactly 8.0 m/s with speed noise 0.5 over 6 km: 1 of 5 whole. At 8.5 m/s:
+whole. A works limit of 30 km/h is 8.3 m/s, right at the edge, so a long work site can cut
+rides. Rare, and cut before this round too.
+
+### 11. Note (follow-up of finding 5). A stop beside a junction is safe with good GPS
+
+`junction`: a stop of 180 s within 300 m of six open-track junctions, both sides of the track,
+both directions. Clean and 5 m of wandering error: 719 of 720 whole. 10 m of error (stated
+accuracy 15 m): **73 of 360 lost** (these rides are one stretch, so a cut loses them), most at
+the sharon (23 of 60), rehovot (18) and karmiel (15) junctions. Away from a junction the same
+error loses none of 10. So beside a junction a fix placed on the other line costs about one
+stop in five at 10 m of error. Less is published, never more.
+
+### 12. Note. The price of 180 s: a train that stands 150 s or more at a station is split there
+
+`dwell`, a long stand at Binyamina on Hof HaCarmel to Netanya, 180 against 600:
+- 145 s: whole. 150 s: 2 of 5 split. 155 s and more: always split (with 600: from 570 s).
+- A split drops every sample in that zone. Published against 100 % with 600: 89 % at 155 s,
+  86 % at 240 s, 83.5 % at 300 s, 79 % at 420 s.
+- When one side of the split is short, that side is lost too. 180 s at Savidor on Herzliya to
+  HaHagana (3.7 km left): 43 % published, the ride ends at Savidor. 180 s at Savidor on
+  University to Bat Yam: 75 %. 180 s at Atlit on Hof HaCarmel to Binyamina: 50 to 56 %, 4 of 5
+  lose the first side to the 60 tick minimum.
+
+So the report's "about 2 %" (5 of its 300 generated traces) is a statement about how often
+its generator makes a long stand, not about the rule. Per ride with one stand of 150 s or more
+the loss is 11 to 26 %, and 25 to 57 % when a side is short. It is 2 % overall only if about
+one ride in six to thirteen has such a stand. I rate a stand of over 2.5 minutes regular but a minority:
+timetable holds at Binyamina, Lod, Haifa and the Tel Aviv stations, crossings on single track
+at a station. The lost samples are mostly a train standing at a platform.
+
+A change of train (`change`, 100 trips at Binyamina, HaHagana, HaMifratz and Tel Aviv
+University): from 180 s on the platform always the two rides, no train sample lost. 60 and
+120 s: one ride with 12 and 24 platform samples in it; 150 s: 3 of 5. That is residual (3) of
+SPEC.md, as documented. There and back (`turn`): 40 of 40 right, Navon without a fix for up to
+900 s included. A train that turns round at Beer Sheva North with the rider aboard loses the
+5.6 km from the Center every time (under 5 km outside the zones); I do not know that such a
+train runs.
+
+### Whole routes
+
+`routes`: every route of `routes.json` there and back, the train stopping at every station or
+only at the route's own stops, each stand 40 to 130 s. The route's parts are joined at the
+bundle's junctions (as written they leave 441 m out at Lod, which my first run turned into a
+false split) and its ends moved to the platform point.
+
+| GPS | Stops | Whole | Split | Shortened | Lost | Published |
+|---|---|---|---|---|---|---|
+| clean | every station | 38 | 1 | 1 | 0 | 99.7 % |
+| clean | route stops only | 38 | 0 | 2 | 0 | 99.5 % |
+| good: 4 m wandering error, 3 % fix loss, accuracy 8 m | every station | 60 | 0 | 0 | 0 | 100 % |
+| good | route stops only | 60 | 0 | 0 | 0 | 100 % |
+| poor: 10 m wandering error, 15 % fix loss, speed noise 0.8, accuracy 20 m | every station | 33 | 21 | 6 | 0 | 96.8 % |
+| poor | route stops only | 48 | 7 | 5 | 0 | 98.2 % |
+
+- All 4 clean rides that are not whole are Hod HaSharon to Ashkelon at Rosh HaAyin North
+  (finding 7): 1 split there, 3 start only there. Of the 16 rides of that route in that
+  direction 6 are whole, the 6 with good GPS.
+- Apart from Rosh HaAyin North, no junction of any route splits or shortens a clean or
+  good-GPS ride, in either direction.
+  The junction rule of ticket 0028 costs these rides nothing.
+- Poor GPS: 39 of 120 not whole, but 97 to 98 % of the samples still come out. I did not trace
+  them one by one. The likely cause, not proven here: three fixes lost in a row (more than
+  15 s) during a stand at a station cut the ride (`gps`: a 60 s stand with 20 s without a fix is split
+  10 of 10, 93 % published). That rule is older than this round.
+- A train that passes a station without stopping costs nothing.
+
+### H2, the price of fixing finding 1: started, not finished
+
+Done so far (`h2_fix_price.py walk`, single process):
+- **Finding 2 is finding 1.** In the one missed HaMifratz walk (train stops 100 m short, the
+  next is boarded 300 m on, 105 platform samples) G's last fast fix is at emek m 381 inside
+  the station, and **H's first fast fix, tick 236, is at coast m 25423, 7 m outside the zone**
+  (it starts at 25430): the next train is boarded near the zone's north end and passes 8 m/s
+  just outside. Every other on fix of the 560 s lies in the station. One step of the walk
+  (tick 145 to 146, emek m 334 to coast m 26010) counts as 684 m along the track; it does not
+  matter here.
+- Rules written as copies outside the model (see the script's head): **A**, the review's idea
+  as F5 rule 2 widened; **B**, the same limit as a condition of step 3; **C**, the whole visit
+  to the zone with fast fixes counted, 180 or 240 s. On that walk A, B and C240 all give two
+  rides, Yokneam to HaMifratz and Hutzot HaMifratz to Akko, with 0 platform samples.
+
+Not run yet: `h2_fix_price.py stays` (every stay of `a2_station_stay.py` and the `a4` walks
+under each rule) and `h2_fix_price.py price` (the H1 grid under each rule). What I expect and
+did not measure: A and B differ from the model only where finding 1 applies. Its honest form
+is the `nospeed` part: a train that stands 240 s with fixes that carry no speed on the way in,
+or no fix until 100 m past the zone on the way out, is whole today (20 of 20, the stand
+published) and would be split with one stretch lost. No recommendation before those two parts
+have run.
