@@ -17,6 +17,7 @@ import com.rzailabs.receptionmonitor.recorder.readings.RadioSample
 import com.rzailabs.receptionmonitor.recorder.readings.RadioSampler
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -30,9 +31,14 @@ import org.junit.Test
 
 class RecordingSessionTest {
 
-    private class Rig(scope: TestScope, radio: RadioSampler = RadioSampler.NONE, netTests: NetTestFeed = NetTestFeed.NONE) {
+    private class Rig(
+        scope: TestScope,
+        radio: RadioSampler = RadioSampler.NONE,
+        netTests: NetTestFeed = NetTestFeed.NONE,
+        appendDelayMs: Long = 0,
+    ) {
         val clock = FakeClock(scope.testScheduler)
-        val store = FakeRideStore()
+        val store = FakeRideStore(appendDelayMs)
         val location = FakeLocationSource()
         val device = FakeDevice()
         val statuses = mutableListOf<RecorderStatus.Recording>()
@@ -53,6 +59,9 @@ class RecordingSessionTest {
         }
 
         val ticks get() = store.recs[id]!!.ticks
+
+        /** The stored times, from the start of the recording. */
+        val times get() = ticks.map { it.elapsedMs - store.recs[id]!!.startedElapsedMs }
     }
 
     @Test
@@ -212,6 +221,63 @@ class RecordingSessionTest {
         assertTrue(times.zipWithNext().all { (a, b) -> b - a >= 5_000 })
         assertTrue(times.all { it % 5_000 == 0L })
         assertTrue(store.violations.isEmpty())
+        run.cancel()
+    }
+
+    // Ticket 0041: two ticks in one whole second get the same t_offset_s, and the server
+    // then refuses the ride.
+
+    @Test
+    fun aStallEnding200MsBeforeASlotSkipsThatSlot() = runTest {
+        val rig = Rig(this)
+        val run = async { rig.session.run() }
+        runCurrent()
+        rig.clock.freeze(4_800)
+        advanceTimeBy(5_000); runCurrent()  // the tick of 5 s is taken at 9.8 s
+        advanceTimeBy(10_200); runCurrent()  // up to 20 s
+        assertEquals(listOf(0L, 9_800L, 15_000L, 20_000L), rig.times)
+        assertEquals(listOf(0, 1, 2, 3), rig.ticks.map { it.index })
+        run.cancel()
+    }
+
+    @Test
+    fun aStallEndingExactlyOneSecondBeforeASlotKeepsThatSlot() = runTest {
+        val rig = Rig(this)
+        val run = async { rig.session.run() }
+        runCurrent()
+        rig.clock.freeze(4_000)
+        advanceTimeBy(5_000); runCurrent()  // the tick of 5 s is taken at 9 s
+        advanceTimeBy(6_000); runCurrent()  // up to 15 s
+        assertEquals(listOf(0L, 9_000L, 10_000L, 15_000L), rig.times)
+        run.cancel()
+    }
+
+    @Test
+    fun aLateRadioSampleCountsFromTheStoredTime() = runTest {
+        val radio = object : RadioSampler {
+            var calls = 0
+            override suspend fun sample(): RadioSample? {
+                if (++calls == 2) delay(1_800)
+                return null
+            }
+        }
+        val rig = Rig(this, radio = radio)
+        val run = async { rig.session.run() }
+        runCurrent()
+        rig.clock.freeze(3_000)
+        // The tick of 5 s begins at 8 s, 2 s before the next slot, and is stored at 9.8 s.
+        advanceTimeBy(5_000); runCurrent()
+        advanceTimeBy(7_000); runCurrent()  // up to 15 s
+        assertEquals(listOf(0L, 9_800L, 15_000L), rig.times)
+        run.cancel()
+    }
+
+    @Test
+    fun aStoreThatEndsJustBeforeASlotDoesNotSkipIt() = runTest {
+        val rig = Rig(this, appendDelayMs = 4_800)
+        val run = async { rig.session.run() }
+        advanceTimeBy(14_800); runCurrent()
+        assertEquals(listOf(0L, 5_000L, 10_000L), rig.times)
         run.cancel()
     }
 }
