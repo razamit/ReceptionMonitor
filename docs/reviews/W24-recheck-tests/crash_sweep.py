@@ -49,15 +49,19 @@ def count_calls(g, cfg, job):
             w.rp.close()
 
 
-def end_state(mode, k, w, rid, released):
-    """After the last weekly run: the ride is in no file but tombstones.json."""
+def end_state(mode, k, w, rid, released, private=True):
+    """After the last weekly run: the ride is in no file but tombstones.json. With
+    private=False no nightly run came yet, so its private objects may still be there."""
     named = names(w.rp, rid)
     if not named <= {"tombstones.json"}:
         note(mode, k, f"the deleted ride is named in {sorted(named)}")
     if not released and named:
         note(mode, k, f"a ride that was never released is named in {sorted(named)}")
-    if w.left_of_deleted():
-        note(mode, k, "a file or private object of the deleted ride is left")
+    alive = {r for (r,) in w.rp.db.rows("select ride_id::text from app.rides")}
+    if w.rp.ride_file_ids() - alive:
+        note(mode, k, "the ride file of the deleted ride is public")
+    if private and w.left_of_deleted():
+        note(mode, k, "a private object of the deleted ride is left after the nightly run")
     index = w.rp.public_json("rides/index.json")
     if index and {r["ride_id"] for r in index["rides"]} != w.rp.ride_file_ids():
         note(mode, k, "rides/index.json and the ride files differ")
@@ -95,8 +99,12 @@ def weekly_modes(g, cfg, modes):
                     transient += any(rid.encode() in data for key, data in ops.late_puts if key == "rides/index.json")
                     ops.at = None
                     if mode == "delete":
-                        if k < n:
-                            end_state(mode, k, w, rid, state["published"])
+                        if k < n:  # the weekly run alone: every public file is right at its end
+                            end_state(mode, k, w, rid, state["published"], private=False)
+                        w.at(w.rp.m.now + DAY)
+                        w.nightly()
+                        if rid in w.rp.ride_file_ids() or w.left_of_deleted():
+                            note(mode, k, "the nightly run left the ride file or a private object")
                         continue
                     if mode == "crash-nw":
                         w.at(w.rp.m.now + DAY)

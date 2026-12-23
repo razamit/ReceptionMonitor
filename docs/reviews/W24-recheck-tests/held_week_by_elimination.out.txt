@@ -1,0 +1,5 @@
+PINNED   held ride 28ac693f on rishon-moshe-dayan / tel-aviv-hashalom, period 2027-04, first listed 2027-05-10: the pair had week rides in ['2027-W13', '2027-W14', '2027-W16', '2027-W17'], so the upload week is one of ['2027-W15']; true week 2027-W15
+PINNED   held ride 52b51503 on rishon-moshe-dayan / tel-aviv-hashalom, period 2027-04, first listed 2027-05-10: the pair had week rides in ['2027-W13', '2027-W14', '2027-W16', '2027-W17'], so the upload week is one of ['2027-W15']; true week 2027-W15
+PINNED   held ride 94c71a74 on rishon-moshe-dayan / tel-aviv-hashalom, period 2027-04, first listed 2027-05-10: the pair had week rides in ['2027-W13', '2027-W14', '2027-W16', '2027-W17'], so the upload week is one of ['2027-W15']; true week 2027-W15
+open     held ride ad8888aa on akko / kiryat-motzkin, period 2027-04, first listed 2027-05-10: the pair had week rides in [], so the upload week is one of ['2027-W13', '2027-W14', '2027-W15', '2027-W16', '2027-W17']; true week 2027-W14
+held rides: 4; upload week narrowed to one week and right: 3

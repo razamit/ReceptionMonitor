@@ -1,0 +1,47 @@
+ok       calendar, every run date of 2026 to 2056 and every receive date of the 100 days before: a month let go while one of its weeks is not due: 0; a month kept although all its weeks are due: 0
+ok       A. a run every Monday
+           rare ride of 2027-W01: rule month, period 2027-M01, left on 2027-02-08
+           rare ride of 2027-W02: rule month, period 2027-M01, left on 2027-02-08
+           rare ride of 2027-W03: rule month, period 2027-M01, left on 2027-02-08
+           rare ride of 2027-W04: rule month, period 2027-M01, left on 2027-02-08
+ok       B. a run every Thursday
+           rare ride of 2027-W01: rule month, period 2027-M01, left on 2027-02-11
+           rare ride of 2027-W02: rule month, period 2027-M01, left on 2027-02-11
+           rare ride of 2027-W03: rule month, period 2027-M01, left on 2027-02-11
+           rare ride of 2027-W04: rule month, period 2027-M01, left on 2027-02-11
+ok       C. Monday runs and a hand run every Wednesday and Saturday
+           rare ride of 2027-W01: rule month, period 2027-M01, left on 2027-02-08
+           rare ride of 2027-W02: rule month, period 2027-M01, left on 2027-02-08
+           rare ride of 2027-W03: rule month, period 2027-M01, left on 2027-02-08
+           rare ride of 2027-W04: rule month, period 2027-M01, left on 2027-02-08
+ok       D. no run from 26 January to 21 February (missed runs)
+           rare ride of 2027-W01: rule month, period 2027-M01, left on 2027-02-22
+           rare ride of 2027-W02: rule month, period 2027-M01, left on 2027-02-22
+           rare ride of 2027-W03: rule month, period 2027-M01, left on 2027-02-22
+           rare ride of 2027-W04: rule month, period 2027-M01, left on 2027-02-22
+ok       E. under 20 rides a week from ISO week 03 on: the batch waits over the month end
+           rare ride of 2027-W01: rule month, period 2027-M01, left on 2027-02-15
+           rare ride of 2027-W02: rule month, period 2027-M01, left on 2027-02-15
+           rare ride of 2027-W03: rule month, period 2027-M01, left on 2027-02-15
+           rare ride of 2027-W04: rule month, period 2027-M01, left on 2027-02-15
+ok       F. hardly any rides: 3 a week on the busy pair
+           rare ride of 2027-W01: rule month, period 2027-M01, left on 2027-03-08
+           rare ride of 2027-W02: rule month, period 2027-M01, left on 2027-03-08
+           rare ride of 2027-W03: rule month, period 2027-M01, left on 2027-03-08
+           rare ride of 2027-W04: rule month, period 2027-M01, left on 2027-03-08
+ok       G. the rare ride of ISO week 02 is staged on 12 February (late)
+           rare ride of 2027-W01: rule month, period 2027-M01, left on 2027-02-08
+           rare ride of 2027-W02: rule month, period 2027-M01, left on 2027-02-15   (not in time: may leave alone)
+           rare ride of 2027-W03: rule month, period 2027-M01, left on 2027-02-08
+           rare ride of 2027-W04: rule month, period 2027-M01, left on 2027-02-08
+ok       H. the rare ride of ISO week 02 has filter version 2, withdrawn until 22 February
+           rare ride of 2027-W01: rule month, period 2027-M01, left on 2027-02-08
+           rare ride of 2027-W02: rule month, period 2027-M01, left on 2027-02-22   (not in time: may leave alone)
+           rare ride of 2027-W03: rule month, period 2027-M01, left on 2027-02-08
+           rare ride of 2027-W04: rule month, period 2027-M01, left on 2027-02-08
+ok       I. the same, the version returns on 1 February, before the month leaves
+           rare ride of 2027-W01: rule month, period 2027-M01, left on 2027-02-08
+           rare ride of 2027-W02: rule month, period 2027-M01, left on 2027-02-08
+           rare ride of 2027-W03: rule month, period 2027-M01, left on 2027-02-08
+           rare ride of 2027-W04: rule month, period 2027-M01, left on 2027-02-08
+failures: 0
