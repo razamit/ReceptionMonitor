@@ -2,7 +2,7 @@
 "Server"), the database twin of tools/ingest_ref/tests/test_privacy_fixtures.py.
 
   tools/ingest_ref/.venv/bin/python supabase/harness/run_privacy_fixtures.py expected
-  ... raw | prefix [--rev 2205a57^] | config
+  ... raw | prefix [--rev 2205a57^] | config | near [--count 5000 --seed 1]
 
 - expected: every expected ride of every case on a real geometry version is accepted
   (processed or quarantined, never a hard check).
@@ -14,7 +14,10 @@
   a rider who had left the train (F with a speed under 8 m/s, or F7 through another
   station's zone) must be refused with C3: an app that still ran the old filter cannot
   upload them. The other changed rides are listed, not judged.
-- config: app.config filter_recheck equals schema/params.json.
+- config: app.config filter_recheck (its keys are listed here) and server_checks equal
+  schema/params.json.
+- near: the geometry relations of the re-check equal the reference model on every geometry
+  version (geometry_checks.py). Reads the database only.
 
 Each ride runs on emptied ride tables (budgets and per address limits are not under test
 here) with the clock 6 hours after its started_hour. Exit code 1 on any failure.
@@ -30,6 +33,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from geometry_checks import run_near
 from rpcdb import REPO, RpcDb
 
 CASES = REPO / "schema" / "fixtures" / "privacy" / "cases"
@@ -230,23 +234,37 @@ def run_prefix(db, rev: str) -> int:
     return fails + (judged < 7)
 
 
+RECHECK_KEYS = {
+    "filter_recheck": ("filter", ("f4_min_speed_mps", "f4_max_fix_gap_s", "f4_min_fixes", "f4_min_advance_m",
+                                  "f5_station_stop_split_s", "f5_track_stop_max_s", "f6_same_place",
+                                  "f7_max_extension_s", "f7_max_track_m", "f7_max_open_m")),
+    "server_checks": ("server_checks", tuple(PARAMS["server_checks"])),
+}
+
+
 def run_config(db) -> int:
-    got = db.conn.execute("select value from app.config where key = 'filter_recheck'").fetchone()[0]
-    want = {k: PARAMS["filter"][k] for k in got}
-    ok = got == want and set(got) == {"f4_min_speed_mps", "f7_max_extension_s"}
-    print(f"config: filter_recheck {'equals' if ok else 'DIFFERS from'} params.json {want}")
-    return 0 if ok else 1
+    fails = 0
+    for key, (group, names) in RECHECK_KEYS.items():
+        got = db.conn.execute("select value from app.config where key = %s", (key,)).fetchone()[0]
+        want = {k: PARAMS[group][k] for k in names}
+        diff = sorted(k for k in got.keys() | want.keys() if got.get(k) != want.get(k))
+        fails += bool(diff)
+        print(f"config: {key} {'DIFFERS from' if diff else 'equals'} params.json, {len(want)} values{f' {diff}' if diff else ''}")
+    return fails
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("kind", choices=["expected", "raw", "prefix", "config", "all"])
+    ap.add_argument("kind", choices=["expected", "raw", "prefix", "config", "near", "all"])
     ap.add_argument("--rev", default="2205a57^", help="commit of the pre-fix privacy model")
+    ap.add_argument("--count", type=int, default=5000, help="near: random points and random pairs per version")
+    ap.add_argument("--seed", type=int, default=1, help="near: seed of the random points and pairs")
     a = ap.parse_args()
     db = RpcDb()
     fails = 0
-    for kind in (["config", "expected", "raw", "prefix"] if a.kind == "all" else [a.kind]):
+    for kind in (["config", "near", "expected", "raw", "prefix"] if a.kind == "all" else [a.kind]):
         fails += {"expected": run_expected, "raw": run_raw, "config": run_config,
+                  "near": lambda d: run_near(d, a.seed, a.count),
                   "prefix": lambda d: run_prefix(d, a.rev)}[kind](db)
     return 1 if fails else 0
 

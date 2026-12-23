@@ -263,11 +263,13 @@ them with the predicates of section 5.
 Four migrations written by hand, after 20261223200000. None edits an applied file.
 
 **`20261223300000_w0025_geometry_relations.sql`**
-- `app.track_nodes` (line ends and junction points, at most 78 per version).
-- `app.track_node_dist` (from node, to node, length, `prev_node`), at most about 6,100 rows. `prev_node` is the node before
+- `app.track_nodes` (line ends and junction points; *(S4)* 57 or 58 per version).
+- `app.track_node_dist` (from node, to node, length, `prev_node`), at most 3,364 rows per version. `prev_node` is the node before
   the last one on the shortest path. One search per start node fills both.
 - `app.station_near` (station, target).
-- `app.derive_geometry(p_version)` fills all three. The migration calls it for each version present;
+- `app.derive_geometry(p_version)` fills all three. *(S4)* `station_near` needs `f7_max_track_m` and `f7_max_open_m`,
+  which `filter_recheck` gets in the next migration, so 300100 calls it for each version present, after the values. A
+  later migration that changes one of the two must derive every version again; the mode `near` finds one that did not.
   `app.import_geometry` is replaced with the same body plus this call at the end, so a later geometry gets it too.
 - `app.track_candidates(p_geom_version, p_lat, p_lon)` returns **every** line within `line_tol_m` of the nearest distance,
   with chainage and distance. It reads the lines with `st_dwithin` at `c1_max_track_distance_m` + `line_tol_m` (C1 has
@@ -277,7 +279,11 @@ Four migrations written by hand, after 20261223200000. None edits an applied fil
 - `app.track_path(p_geom_version, line a, m a, line b, m b)` returns the stretches (line, from m, to m) in order, for rules
   A2, A3 and `near`. On one line that is one stretch. Otherwise it takes the best of the at most four pairs of a node
   next to a and a node next to b, then walks back from b's node over `prev_node` until a's. Two nodes on one line give a
-  stretch; two joined by a junction give none. The open length is the stretches less the tunnel ranges.
+  stretch; two joined by a junction give none. The open length is the stretches less the tunnel ranges. *(S4)* Each row
+  has its open metres too. No row means a path without length or no path: rule A asks `track_step` first and refuses
+  NULL, and rule A3 looks at F's own position beside the rows, as the model does.
+- *(S4)* The server's tunnel ranges are in whole metres, the phone's in 0.1 m, so each tunnel end on a path moves the
+  open length by up to 0.5 m. On the runs of F7 it is at most 0.7 m, well within the `2e` of rule A2.
 
 **`20261223300100_w0025_recheck_config.sql`**
 - `filter_recheck` gains `f4_max_fix_gap_s` 15, `f4_min_fixes` 3, `f4_min_advance_m` 60, `f5_station_stop_split_s`
@@ -439,6 +445,8 @@ after steps 1 and 2 of section 6.
 
 **S4. Geometry relations and config in SQL.**
 - *Files*: migrations 300000 and 300100, pgTAP 15 and 11, the `near` and `config` modes of `run_privacy_fixtures.py`.
+  *(S4)* Also `supabase/harness/geometry_checks.py` (the mode `near`), the table list in pgTAP 01, and the ingest fixtures,
+  which copy `filter_recheck` with the config.
 - *Tests*: `supabase test db`, both modes on all three versions.
 - *End state*: the tables are filled, `track_step` reads them, no check has changed.
 

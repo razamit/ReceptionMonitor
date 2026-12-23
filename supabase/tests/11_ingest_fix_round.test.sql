@@ -5,7 +5,7 @@
 -- Rides as in test 06: coast line, Binyamina to Hadera West, 66 samples at 30 m/s.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(80);
+select plan(93);
 
 insert into app.test_clock values (true, extract(epoch from timestamptz '2027-01-05 08:00+02')::bigint);
 
@@ -118,6 +118,7 @@ from (values ('accepted_schema_versions', null), ('accepted_filter_versions', nu
   ('server_checks', 'c1_max_track_distance_m'), ('server_checks', 'c2_max_age_days'),
   ('server_checks', 'c3_max_overshoot_m'), ('server_checks', 'c4_max_speed_mps'),
   ('server_checks', 'c4_max_stop_s'), ('server_checks', 'c4_min_progress_m'), ('server_checks', 'c5_mcc'),
+  ('server_checks', 'c7_max_slow_stretch_s'), ('server_checks', 'position_tol_m'), ('server_checks', 'line_tol_m'),
   ('per_ride', 'max_chunks'), ('per_ride', 'max_samples_per_chunk'),
   ('per_address', 'rides_per_day_attested'), ('per_address', 'rides_per_day_pressure'),
   ('per_address', 'rides_per_day_unattested'),
@@ -127,7 +128,10 @@ from (values ('accepted_schema_versions', null), ('accepted_filter_versions', nu
   ('breaker', 'db_attested_only_bytes'), ('breaker', 'db_closed_bytes'),
   ('breaker', 'storage_attested_only_bytes'), ('breaker', 'storage_closed_bytes'),
   ('housekeeping', 'open_ride_hours'), ('housekeeping', 'rejected_stub_hours'),
-  ('filter_recheck', 'f4_min_speed_mps'), ('filter_recheck', 'f7_max_extension_s')) v(k, f);
+  ('filter_recheck', 'f4_min_speed_mps'), ('filter_recheck', 'f4_max_fix_gap_s'), ('filter_recheck', 'f4_min_fixes'),
+  ('filter_recheck', 'f4_min_advance_m'), ('filter_recheck', 'f5_station_stop_split_s'),
+  ('filter_recheck', 'f5_track_stop_max_s'), ('filter_recheck', 'f6_same_place'), ('filter_recheck', 'f7_max_extension_s'),
+  ('filter_recheck', 'f7_max_track_m'), ('filter_recheck', 'f7_max_open_m')) v(k, f);
 select is(pg_temp.cfg_probe('server_checks', null), 'app.config: server_checks.c1_max_track_distance_m is missing or has the wrong type',
   'a whole key removed raises for its first field');
 select is(pg_temp.cfg_probe('breaker', null, 'finish'), 'app.config: breaker.db_attested_only_bytes is missing or has the wrong type',
@@ -145,6 +149,14 @@ delete from app.config where key = 'daily_budget';
 select is(pg_temp.st(rpc.delete_ride(jsonb_build_object('ride_id', pg_temp.rid(92), 'ride_secret', pg_temp.sec()))),
   '200 deleted', 'delete reads no config and still works without it');
 insert into app.config select * from cfg_copy;
+
+-- ---- W0025: C7 is a check that a stub can hold ------------------------------------------------
+prepare ins_stub(uuid, text) as
+insert into app.ride_stubs (ride_id, kind, expires_at, check_name)
+values ($1, 'rejected', '2027-01-06T08:00:00+02:00', $2);
+select lives_ok($$execute ins_stub('00000000-0000-4000-8000-000000000777', 'C7')$$, 'a stub can hold C7');
+select throws_ok($$execute ins_stub('00000000-0000-4000-8000-000000000778', 'C4')$$, '23514', null,
+  'a soft check makes no stub');
 
 -- ---- finding 7: integers written with a zero fraction ----------------------------------------
 select is(pg_temp.st(pg_temp.ic(
