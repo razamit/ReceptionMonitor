@@ -111,7 +111,7 @@ struct SeededGenerator: RandomNumberGenerator {
     /// cellular path that is not satisfied.
     @Test(arguments: [
         (RadioMapping.PathStatus.unsatisfied, DataState.disconnected),
-        (.requiresConnection, .connecting), (.unknown, .unknown),
+        (.requiresConnection, .connecting),
     ])
     func noTechnologyMeansNoService(path: RadioMapping.PathStatus, dataState: DataState) {
         let s = RadioMapping.snapshot(dataService: .noTechnology, cellularPath: path,
@@ -120,8 +120,10 @@ struct SeededGenerator: RandomNumberGenerator {
         #expect(s.reading?.inService == false)
     }
 
-    @Test func noTechnologyWithASatisfiedCellularPathIsNotRead() {
-        let s = RadioMapping.snapshot(dataService: .noTechnology, cellularPath: .satisfied, defaultPath: .unknown)
+    /// Satisfied contradicts "no service". Before the first report of the monitor nobody knows.
+    @Test(arguments: [RadioMapping.PathStatus.satisfied, .unknown])
+    func noTechnologyNeedsAPathThatIsDownToMeanNoService(path: RadioMapping.PathStatus) {
+        let s = RadioMapping.snapshot(dataService: .noTechnology, cellularPath: path, defaultPath: .unknown)
         #expect(s == RadioSnapshot(reading: nil))
     }
 

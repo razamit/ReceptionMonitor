@@ -76,7 +76,8 @@ public enum RadioMapping {
     /// iOS has no service state API. A known technology on the data SIM is taken as "in
     /// service", and a data service without a technology as "no service", unless the
     /// cellular path is satisfied: those two contradict each other, so the radio counts as
-    /// not read (ticket 0027). Not verified on a device (airplane mode, emergency only).
+    /// not read (ticket 0027). So does a path that has not been reported yet. Not verified on
+    /// a device (airplane mode, emergency only).
     public static func snapshot(dataService: DataService, cellularPath: PathStatus, defaultPath: DefaultPath) -> RadioSnapshot {
         func reading(_ rat: RadioAccess) -> RadioReading {
             RadioReading(rat: rat, dataState: dataState(cellularPath: cellularPath),
@@ -86,7 +87,10 @@ public enum RadioMapping {
         case .noIdentifier:
             return RadioSnapshot(reading: nil)
         case .noTechnology:
-            return RadioSnapshot(reading: cellularPath == .satisfied ? nil : reading(.none))
+            switch cellularPath {
+            case .unsatisfied, .requiresConnection: return RadioSnapshot(reading: reading(.none))
+            case .satisfied, .unknown: return RadioSnapshot(reading: nil)
+            }
         case .technology(let value):
             return RadioSnapshot(reading: rat(fromCoreTelephony: value).map(reading), rawTechnology: value)
         }
