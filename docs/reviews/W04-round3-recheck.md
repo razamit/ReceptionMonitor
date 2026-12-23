@@ -254,11 +254,14 @@ brakes at 2.5 m/s2 and pulls away at 2 m/s2 ("real") or the built best case for 
    or not at all; in two traces 20 and 30 s of it were not gps samples (fixes in the band
    past 100 m) but ticks placed between its fixes.
 
-4. **The same with a vehicle that brakes and pulls away** (`q6_noise.py mp_real`, q 1): 0 of
-   450 when the stay has an even number of fixes and so ends at the home, because the first
-   fix of the vehicle pulling away is less than 40 m from the home. Three traces with an odd
-   number by hand: two publish the whole stay of 605 s. The run with odd and even counts was
-   still waiting for the machine lock when this was written; its numbers go here.
+4. **The same with a vehicle that brakes and pulls away** (`q6_noise.py mp_real`, q 1,
+   sigma 3 m on top, two places 80, 150 and 370 m apart, 150 traces per row). Stays of 600,
+   605, 900 and 905 s, so half end at the home and half at the far place: 43, 44 and 50 of
+   150 published whole (30 %), and 54, 56 and 51 when the speed field is taken from the
+   positions. A first run with 600 and 900 s only, where every stay ends at the home: 0 of
+   450, because the first fix of the vehicle pulling away is less than 40 m from the home
+   (27, 22 and 24 of 150 with the speed field from the positions). So a real way in and out
+   takes away about two thirds, not the leak.
 
 5. **Is a stay counted as shorter than it was** (`q6_noise.py limit`, 150 traces per row). A
    home 30 to 34 m from the track with a true error of 4 m and a reported accuracy near
