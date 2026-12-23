@@ -3,7 +3,7 @@
  "params_version": 1,
  "geom_version": "2026-12-20.3",
  "generated": 300,
- "edge": 495,
+ "edge": 498,
  "redrawn_for_margin": 3,
  "coverage": {
   "F1": {
@@ -495,6 +495,7 @@
   "e-f7run-shorter-than-braking-leave",
   "e-zone-end-herzliya-kiryat-arye-28mps",
   "e-zone-end-herzliya-kiryat-arye-33mps",
+  "e-line-end-tick-before-the-junction",
   "e-grid-0000-w0-v1p4-in60-normal-stop-known",
   "e-grid-0067-w0-v1p4-in915-dark-off-every2",
   "e-grid-0134-w0-v3-in630-normal-home-none_after",
@@ -843,6 +844,8 @@
   "e-f5-station_stay_180s_no_speed_leave-over",
   "e-f5-station_stay_180s_no_speed_both-at",
   "e-f5-station_stay_180s_no_speed_both-over",
+  "e-f5-station_stay_180s_last_fix_3s_old-at",
+  "e-f5-station_stay_180s_last_fix_3s_old-over",
   "e-f5-station_stay_two_stations_100s_each-under",
   "e-f5-station_stay_only_the_second_station-over",
   "e-f5-station_stay_two_stations_200s_each-over",

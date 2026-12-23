@@ -1,6 +1,7 @@
 """Cases for the review of the third W04 fix round (docs/reviews/W04-round3-review.md,
 finding 1): the station stop of F5 rule 2 counts the time between the first and the last
-on fix placed in one station, wherever the moving fixes before and after the stop lie.
+on fix placed in one station, wherever the moving fixes before and after the stop lie. One
+pair is from the re-check (docs/reviews/W04-round3-recheck.md, finding 6): which time counts.
 
 All on the equator bundle `synthetic.eq1`, exact in IEEE doubles. The train runs from A
 to C at 20 m/s. B's zone is km 29.6 to 30.4; the zones of E and F meet at km 10.5.
@@ -64,6 +65,19 @@ for _side in ("arrive", "leave", "both"):
     for _edge, _ms in (("at", 0), ("over", 1)):
         _register("F5", _edge, "synthetic.eq1", f"station_stay_180s_no_speed_{_side}",
                   lambda tk, s=_side, x=_ms: _at_b(tk, s, x))
+
+
+def _last_fix_aged(tk, extra_ms):
+    """The time of a fix is the `t_ms` of its tick (SPEC.md section 1). The last fix in B's zone
+    is 3 s old: by `fix_t_ms` the stay is 177 s, and a filter that takes that time in rule 2
+    does not split the stay of 180,001 ms."""
+    _, last = stop_at_b(tk, "leave", extra_ms)
+    tk.ticks[last]["fix"]["fix_t_ms"] -= 3000
+    return None, lambda r: rides(r) == (WHOLE if extra_ms <= 0 else SPLIT["leave"])
+
+
+for _edge, _ms in (("at", 0), ("over", 1)):
+    _register("F5", _edge, "synthetic.eq1", "station_stay_180s_last_fix_3s_old", lambda tk, x=_ms: _last_fix_aged(tk, x))
 
 
 def stop_at_e_and_f(tk, ticks_e, ticks_f):

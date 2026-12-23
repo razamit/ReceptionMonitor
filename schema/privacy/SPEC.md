@@ -39,6 +39,8 @@ number is the tick index used everywhere below.
 A fix has `lat`, `lon` (WGS84 degrees), `acc_m` (horizontal accuracy, metres), `fix_t_ms`
 (the fix time on the same monotonic clock), `speed_mps` (optional; iOS gives -1 when
 unknown) and `mock` (true when the OS marks it as a mock or simulated location).
+The time of a fix, `t(fix)` below, is in every rule but F1 the `t_ms` of its tick, never its
+`fix_t_ms`, which can be up to 5 s older.
 
 ### Geometry bundle
 
@@ -84,7 +86,11 @@ within 0.001 m, and distances of points up to about 900 m from a segment within 
   in bundle order wins.
 - **Position to coordinates**: a position is `(line, m)`. Its point is found on the
   segment with `m_k <= m <= m_(k+1)` (the lowest such k) by linear interpolation of
-  `lat` and `lon` with `t = (m - m_k) / (m_(k+1) - m_k)`.
+  `lat` and `lon` with `t = (m - m_k) / (m_(k+1) - m_k)`. A junction's `m` can lie past the
+  last vertex of its line (up to 0.4 m at four junctions of the bundle, whose `m` is a whole
+  metre) and a step walks the line up to that `m`; the point of such a position is the line's
+  end. Only the point is clamped, the position keeps its `m`: it is in a station zone only when
+  `zone_m` holds that `m`.
 
 ### Track graph
 
@@ -621,6 +627,8 @@ The rider's summary screen is built from `legs` and `rides`.
   25 and 40 m/s, the fit both ways, and runs shorter than the braking distance.
 - **Zone ends** (`e-zone-end-*`): two rides past Rosh HaAyin North that come out in two parts
   when a zone end or `m` is rounded to a whole metre, or on geometry 2026-12-20.2.
+- **Past a line's end** (`e-line-end-*`): a tick without a fix that F8 places 0.05 m past the
+  coast line's end, before the junction.
 
 ### Invariants (property tests on each platform)
 
@@ -834,3 +842,12 @@ From ticket 0036. `filter_version` stays 1.
    station zone a few ticks earlier, which F6 cuts there, and after a gap in the ticks the
    last extension tick can be within the 300 m of F6 step 2 where it was not before.
 2. Section 5: invariant 8, the cases `e-f7run-*` and `e-zone-end-*`.
+
+## Changes after the re-check of the third W04 fix round (2026-12-23)
+
+From `docs/reviews/W04-round3-recheck.md`. `filter_version` stays 1.
+
+1. Section 1: the time of a fix is the `t_ms` of its tick (finding 6). Text only, the model did
+   this before.
+2. Position to coordinates: a position past the end of its line (finding 7). Text only.
+3. Section 5: the case `e-line-end-*`.

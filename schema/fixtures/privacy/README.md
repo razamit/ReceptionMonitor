@@ -38,6 +38,8 @@ cd tools/privacy_ref
   braking distance (ticket 0036). `cases/e-zone-end-*.json`: two rides past Rosh HaAyin North
   that a filter cuts in two when it rounds zone ends or reads geometry 2026-12-20.2
   (`tools/privacy_ref/gen/edge_f7_run.py`).
+- `cases/e-line-end-*.json`: a tick placed past a line's end, before the junction (SPEC.md,
+  "Position to coordinates"; `tools/privacy_ref/gen/edge_line_end.py`).
 - `cases/e-junction-*.json`: rides over junctions where two lines run side by side (ticket
   0028): clean rides on whole routes and the three seeds that failed NI-4.
 - `cases/e-trackwalk-<NNN>-<station>-<kind>-v<speed>-<seconds>s-<metres>m.json`: a train to
