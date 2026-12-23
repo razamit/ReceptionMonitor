@@ -50,9 +50,30 @@ import Testing
         #expect(result.violations.map(\.instancePath) == ["/rsrp"])
     }
 
+    /// Every radio detail field needs the group, checked against the schema's own list.
+    @Test func everyDetailFieldNeedsTheRadioGroup() throws {
+        for key in Sample.androidOnlyKeys {
+            let value = key == "display_override" ? #""NONE""# : ["rsrp", "rssi", "nr_ss_rsrp"].contains(key) ? "-100" : "1"
+            func json(_ group: String) -> Data {
+                Data(#"{"t_offset_s":0,"lat":32,"lon":35,"loc_source":"interpolated",\#(group)"\#(key)":\#(value)}"#.utf8)
+            }
+            let without = ContractCheck.check("sample", json(""))
+            #expect(without.violations.map(\.keyword) == ["dependentRequired"], "\(key)")
+            let group = #""rat":"LTE","in_service":true,"data_state":"connected","transport":"cellular","#
+            #expect(ContractCheck.check("sample", json(group)).violations.isEmpty, "\(key)")
+        }
+    }
+
+    @Test func aSampleWithoutARadioReadingHasNoneOfTheKeys() throws {
+        let sample = Sample(tOffsetS: 0, lat: 32.1, lon: 34.8, locSource: .interpolated, radio: nil)
+        #expect(ContractValidator.validate(sample).isEmpty)
+        let text = String(decoding: try ContractCoding.encode(sample), as: UTF8.self)
+        #expect(text == #"{"lat":32.1,"loc_source":"interpolated","lon":34.8,"t_offset_s":0}"#)
+    }
+
     @Test func absentOptionalsAreOmittedFromOutput() throws {
         let sample = Sample(tOffsetS: 0, lat: 32.1, lon: 34.8, locSource: .interpolated,
-                            rat: .lte, inService: true, dataState: .connected, transport: .cellular)
+                            radio: RadioReading(rat: .lte, dataState: .connected, transport: .cellular))
         let text = String(decoding: try ContractCoding.encode(sample), as: UTF8.self)
         #expect(!text.contains("null"))
         #expect(text == #"{"data_state":"connected","in_service":true,"lat":32.1,"loc_source":"interpolated","lon":34.8,"rat":"LTE","t_offset_s":0,"transport":"cellular"}"#)

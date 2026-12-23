@@ -86,6 +86,15 @@ public enum ContractValidator {
         v.range(s.batteryPct, 0...100, "battery_pct")
 
         // dependentRequired
+        let group = [s.rat != nil, s.inService != nil, s.dataState != nil, s.transport != nil]
+        if group.contains(true) && group.contains(false) {
+            v.fail("", "dependentRequired", "rat, in_service, data_state and transport go together")
+        }
+        // The Android-only fields are exactly the radio details.
+        if s.rat == nil && !s.androidOnlyFieldsPresent.isEmpty {
+            v.fail("", "dependentRequired",
+                   "radio details need rat: \(s.androidOnlyFieldsPresent.joined(separator: ", "))")
+        }
         let needsProbeOk = s.latencyMs != nil || s.probeErr != nil || s.connReused != nil || s.connectMs != nil
         if needsProbeOk && s.probeOk == nil {
             v.fail("", "dependentRequired", "probe fields need probe_ok")

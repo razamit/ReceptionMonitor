@@ -8,7 +8,8 @@ public protocol LocationSource: AnyObject, Sendable {
     func stop() async
 }
 
-/// Radio state of the data connection, read once a tick.
+/// Radio state of the data connection, read once a tick. A radio that could not be read is
+/// a snapshot without a reading, never one that says "no service".
 public protocol RadioReader: Sendable {
     func snapshot() async -> RadioSnapshot
 }

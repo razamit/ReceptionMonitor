@@ -39,8 +39,17 @@ public final class CoreTelephonyRadioReader: RadioReader, @unchecked Sendable {
     }
 
     public func snapshot() async -> RadioSnapshot {
-        let technology = info.dataServiceIdentifier.flatMap { info.serviceCurrentRadioAccessTechnology?[$0] }
-        return RadioMapping.snapshot(coreTelephony: technology, cellularPath: cellular.get(), defaultPath: defaultPath.get())
+        let service: RadioMapping.DataService
+        if let identifier = info.dataServiceIdentifier {
+            if let technology = info.serviceCurrentRadioAccessTechnology?[identifier] {
+                service = .technology(technology)
+            } else {
+                service = .noTechnology
+            }
+        } else {
+            service = .noIdentifier
+        }
+        return RadioMapping.snapshot(dataService: service, cellularPath: cellular.get(), defaultPath: defaultPath.get())
     }
 
     static func status(_ path: NWPath) -> RadioMapping.PathStatus {

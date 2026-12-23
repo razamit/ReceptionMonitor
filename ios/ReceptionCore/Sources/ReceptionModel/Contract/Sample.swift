@@ -9,10 +9,12 @@ public struct Sample: Codable, Sendable, Equatable {
     public var locSource: LocSource
     public var accuracyM: Double?
     public var speedMps: Double?
-    public var rat: RadioAccess
-    public var inService: Bool
-    public var dataState: DataState
-    public var transport: Transport
+    /// `rat`, `in_service`, `data_state` and `transport` are one group: all present, or all
+    /// absent because the radio was not read at this tick. Set only through `init`.
+    public private(set) var rat: RadioAccess?
+    public private(set) var inService: Bool?
+    public private(set) var dataState: DataState?
+    public private(set) var transport: Transport?
     public var displayOverride: DisplayOverride?
     public var rsrp: Int?
     public var rsrq: Int?
@@ -49,25 +51,23 @@ public struct Sample: Codable, Sendable, Equatable {
     public var charging: Bool?
     public var screenOn: Bool?
 
-    /// The required fields; set the optional ones as properties.
+    /// The required fields and the radio group (nil when the radio was not read); set the
+    /// other optional fields as properties.
     public init(
         tOffsetS: Int,
         lat: Double,
         lon: Double,
         locSource: LocSource,
-        rat: RadioAccess,
-        inService: Bool,
-        dataState: DataState,
-        transport: Transport
+        radio: RadioReading?
     ) {
         self.tOffsetS = tOffsetS
         self.lat = lat
         self.lon = lon
         self.locSource = locSource
-        self.rat = rat
-        self.inService = inService
-        self.dataState = dataState
-        self.transport = transport
+        rat = radio?.rat
+        inService = radio?.inService
+        dataState = radio?.dataState
+        transport = radio?.transport
     }
 
     enum CodingKeys: String, CodingKey, CaseIterable {
