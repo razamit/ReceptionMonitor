@@ -92,7 +92,7 @@ A response is `{"http": code, "body": {...}}` with a body of
 `schema/v1/response.schema.json`: `stored`, `duplicate`, `accepted`, `quarantined`,
 `deleted` (200), `wrong_secret` (403), `unknown_ride` (404), `conflict` (409, with
 `conflict`: `seq_content` or `ride_finished`), `gone` (410), `too_large` (413), `invalid`
-(422, with `check`: `schema`, `limits`, `C1`, `C2` or `C3`), `upgrade_required` (426),
+(422, with `check`: `schema`, `limits`, `C1`, `C2`, `C3` or `C7`), `upgrade_required` (426),
 `rate_limited` (429) and `unavailable` (503), both with `retry_after_s`.
 
 ### Snapshot views
@@ -339,6 +339,10 @@ round"):
     unknown` is service: no `no_data` event, its seconds go to `data_unknown_s` and not to
     `no_data_s`, and `connected_share` leaves them out of its total. A `no_data` run looks
     past it; a dropout ends at it. Out of service, `data_state` changes nothing.
+15. `C7` (tickets 0025 and 0032, `docs/plans/2026-12-23-server-recheck.md`): the longest slow
+    stretch, SPEC.md section 5, a hard check of `finish_ride` after C3. So far it is only a
+    name in the contract: neither the model nor the SQL answers it. The model does from stage
+    S3 of that plan on, the SQL from S6 on.
 
 `ingest_ref/summaries.py` is the reference for what `process_ride` and staging compute
 from the samples of a ride: `events`, `class_rows`, `all_rows`, `ride_values`,

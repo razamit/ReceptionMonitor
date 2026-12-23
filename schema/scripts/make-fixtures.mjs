@@ -91,6 +91,7 @@ export function buildFixtures() {
       'quarantined': { status: 'quarantined' },
       'deleted': { status: 'deleted' },
       'invalid-c1': { status: 'invalid', check: 'C1' },
+      'invalid-c7': { status: 'invalid', check: 'C7' },
       'conflict': { status: 'conflict', conflict: 'missing_chunk' },
       'rate-limited': { status: 'rate_limited', retry_after_s: 3600 },
       'unavailable': { status: 'unavailable', retry_after_s: 86400 },
