@@ -4,31 +4,176 @@ Reviewer: fresh helper (Fable 5.2 High). Diff: `f9c498d..ea62b52`, read on branc
 `review-w04-round3c` at 64dd834. Scripts: `docs/reviews/W04-f7-tie-tests/`. No product code, model,
 SPEC.md or stored case was changed.
 
-Status: **S1 reached** (questions 1 and 2). Questions 3 and 4 and the verdict are not done, see
-"Left for S2" at the end.
+Status: **S2 reached, the review is complete.**
 
-## Findings so far
+## Verdict: merge after fixes
 
-None that blocks. Three notes, all for the text or the tests:
+The model and the rules are right and need no change. Neither change publishes anything that was
+hidden (question 1), the profile is the right one (question 2), and a programmer can port both
+changes from SPEC.md and the port list (question 3). One fix before the ports are judged by the
+stored cases: finding 1, one stored case and one sentence.
 
-1. **Note, tests. No stored case and no test walks a profile over a junction.** On the real bundle
+## Findings
+
+1. **Should-fix, tests and text. No stored case fails a port in which the latest fix wins every
+   tie in F5 rule 1.** The likely way to get there: the loop of `LegSplitter.kt` and
+   `LegBuilder.swift` has `>` (the earliest wins), and `>=` looks like the shortest way to "never
+   before G's last fix". It is another function: a tied fix after G's last one (a fix of H, any
+   on fix at the same P) then moves the split past G's last fix, and a moving fix of H lands in
+   the way out. That wrong filter passes every stored case with two legs or more (290) and the 45 new ones,
+   the eight `e-turntie-*` included, and all 600 random turns of `q1_tie.py`. On a trace I built
+   (`q3_latest_tie.py`, the last one: out at 30 m/s past the line's end at Nahariya, home in Akko's zone for 1,800 s with
+   no fix on the way there and back, two fast fixes past the end again, then south) the rule gives
+   the legs (6, 140, too_short) and (679, 935, kept) and one ride; the port gives (6, 679, kept)
+   and (680, 935, kept) and a second ride, Akko to Nahariya, 78 interpolated samples of the drive
+   that had no fix. The stay itself is published in no trace I built (0 s). Fix: one stored
+   case, and the sentence below. The simplest trace that tells the two apart is
+   `e-turntie-nahariya` with two slow and then two fast fixes past the end before the way back:
+   rule (6, 178), (181, 437), port (6, 181), (182, 437).
+2. **Note, tests. `fix_t_ms` taken for the time of a fix in the F4 gap or in the chain of F7 step
+   1 fails no stored case** (0 of 826 each). In F3 it fails one (`g0187`), in F5 step 3 one
+   (`g0275`), in rule 2 the new pair, in F8 and in F7 step 6 dozens. The text (section 1, port
+   item 10) is clear, so a note: a pair at exactly 15 s with the last fix 3 s old would close F4
+   and the chain.
+3. **Note, tests. No stored case and no test walks a profile over a junction.** On the real bundle
    no F7 path can cross one (Navon, Modiin Center and the airport are each reached along one line:
    from the Lod line the open length is 3,616 m, from the Ayalon line the path meets the HaHagana
    zone, from the Modiin line Navon is 29.5 km away). The model does it right on a bundle I built
    (`q2_model.py`, 12 runs, both ways along the first line, arriving and leaving, worst 0.005 m),
    but a port that places `s` on the first line only has nothing to fail on. One case on a
    synthetic bundle would close it. Low weight while the geometry has no such station.
-2. **Note, text. One tick only in the stretch publishes no extrapolated sample**, and SPEC.md does
-   not say so. The tick has `left = 0` and lies at the station, inside the zone, so F6 cuts it; the
-   last tick before it is F, kilometres short, and the 300 m rule of F6 step 2 then ends the ride at
-   the station before (`one_station` in `q2_model.py`). That is right by the rules, but the leg
-   still reports `f7_end` with `fit`. Worth one sentence under "Stop pressed early".
-3. **Note, text. The upper clamp.** SPEC.md says "the only clamp needed is the 0". True in exact
+4. **Note, text. One tick only in the stretch publishes no extrapolated sample**, and SPEC.md does
+   not say so. After a gap in the ticks the one tick has `left = 0` and lies at the station, inside
+   the zone, so F6 cuts it; the last tick before it is F, kilometres short, and the 300 m rule of
+   F6 step 2 then ends the ride at the station before (`one_station` in `q2_model.py`). That is
+   right by the rules, but the leg still reports `f7_end` with `fit`.
+5. **Note, text. The upper clamp.** SPEC.md says "the only clamp needed is the 0". True in exact
    arithmetic. In doubles the cruise part stays below `dist` by `v^2 / (2a)`, which is 64 m or more
    with v from step 4, and with v' it can pass `dist` only when F lies within about 0.03 mm of the
    station's `m` (by reasoning, see question 2). The model's `along` returns the path's end for an
-   `s` past it. A port whose path walk fails on `s > dist` is safe in practice; a sentence "an `s`
-   past the path's end is the station" costs nothing.
+   `s` past it. A port whose path walk fails on `s > dist` is safe in practice.
+6. **Note, tests. Seven of the 20 cases `g0300` to `g0319` have no long run in their output**
+   (`g0300`, `g0303`, `g0304`, `g0309`, `g0312`, `g0313`, `g0316`: no ride, or F7 on a leg that is
+   not kept). They pass under the old formula and under every F7 mistake I tried. The author's
+   report says the same (13 of 20).
+
+### Sentences for SPEC.md
+
+For finding 1, F5 rule 1, at the end of its second paragraph (after "over a stay of any length in
+a station zone."), and the same in port item 3:
+
+> The tie is settled first, for the earliest fix, and only then is the split moved up to G's last
+> fix. A tied fix after G's last one, a fix of H or any on fix at the same P, does not move the
+> split: do not let the latest fix win a tie.
+
+For finding 4, F7 step 6, at the end of the bullet "Stop pressed early":
+
+> A stretch of one tick (a gap in the ticks, then Stop) gives one extension tick, at the station.
+> F6 cuts it, so no extrapolated sample is published, and unless F lies at most 300 m from the
+> zone the ride ends at the station before (F6 step 2). The leg still reports `f7_end`
+> (departure: `f7_start`) with `fit`.
+
+For finding 5, F7 step 6, at the end of the last bullet ("the only clamp needed is the 0 above."):
+
+> An `s` past the end of the path is the station: in doubles `v * tau` can pass `dist` by
+> rounding when F lies within a millimetre of the station's `m`.
+
+## Question 3: can both changes be ported from the text, and do the stored cases catch a port's mistakes?
+
+**The text.** Read as a programmer who has the two ports as they are (the old formula at
+`UndergroundExtension.kt` line 173 and `UndergroundExtender.swift` line 100, the `>` loop of rule
+1) and SPEC.md with port items 3, 10, 11 and 12. Step 6 gives the function as three lines of
+code, says what `tau` and `t(F)` are, and names each case where a programmer could guess wrong:
+the fit (v' in both parts, D = T), the departure (the same function of `tau`, s from F), the run
+shorter than the braking distance (D stays, the 0 holds the train at F), Stop pressed early. I
+checked the algebra of every sentence (the stand lasts `(a / 2v) * (v/a - sqrt(2 dist / a))^2`,
+below `v / (2a)`; the fit never needs more than `dist`) and found no wrong or ambiguous one.
+Rule 1 is one clause and port item 3 says "take the later of the two"; the order against the step
+back from H does not matter (the author's T03, proof checked in S1). Missing: the sentence of
+finding 1, and the two notes 4 and 5.
+
+**The cases.** `q3_port_mistakes.py`: one wrong filter per mistake, the model with one piece of
+source replaced, replayed over the stored cases by the platforms' pass rule. Every wrong filter runs the 45 new cases, and of the older ones those of its scope: `f7`, the
+cases whose legs report F7 (132 with the 45), `legs2`, those with two legs or more (321 with the
+45), or `all` 826. `base` fails none (826 of 826, 87 s).
+
+| Mistake of the port | Stored cases that fail |
+|---|---|
+| tau in whole seconds (integer division); T too; tau rounded | 40, 41, 40 (generated cases only: the edge cases tick on whole seconds) |
+| tau from the tick count times 5 s | 40 |
+| tau = t - t(F), negative at a departure | 38 |
+| t(F) from `fix_t_ms` in step 6; in T and step 6 | 40, 40 |
+| a fit keeps the D of step 4 | 10 |
+| a fit: v' in the cruise but the braking starts v / a before D; the other way round | 8, 10 |
+| a fit: D computed again from v', not T | 0: the same but for rounding, see below |
+| `left >= v / a`; cruise while `v * tau < dist - v^2 / (2a)` | 0, 0: the same function |
+| short run: brakes at once and stands at the station; brakes harder from v; D shortened | 2, 3, 3 |
+| rule 1: the latest fix wins every tie | **0 of 321, and not the same function: finding 1** |
+| rule 1: only the fixes from G's last to H's last, the earliest on a tie | 0: the same function |
+| the zone test with `m` clamped to the line (finding 7 of the re-check) | 1: `e-line-end-tick-before-the-junction` |
+| no point for an `m` past the last vertex (the port fails) | 7 or more (stopped at 5 older ones), with `e-line-end-*` |
+| the last segment extended past the vertex | 0 of 826: within the 0.00001 degrees, as the author says |
+| `fix_t_ms` in rule 2; F3; F5 step 3; F8 | 1 (the new pair); 1; 1; 19 or more |
+| `fix_t_ms` in the F4 gap; in the chain of F7 step 1 | **0 of 826 each: finding 2** |
+
+A fit with D computed again: `dist / v' + v' / (2a)` is T but for the last bit, so the outermost
+tick (tau = T) can fall out. It lies at the station and F6 cuts it, so nothing published changes;
+on a stretch of one tick the leg would lose its `f7_end`. By reasoning, I did not count how often
+the last bit falls that way. The text says "D = T", which is enough.
+
+**Answer: yes for the text, with one sentence to add. The cases catch every mistake I tried in F7
+step 6 and at a line's end; they miss the latest fix on a tie (finding 1) and `fix_t_ms` in two
+gaps (finding 2).**
+
+## Question 4: do the 45 new cases test their names?
+
+The same script; every wrong filter replays the 45 first. A case tests its name when the wrong
+filter of that name fails it.
+
+| Cases | Wrong filter of the name | Fail |
+|---|---|---|
+| `e-f7run-navon-{arrive,leave}-{16,19,25,40}mps` (8) | the old formula (P02) | 8 of 8 |
+| the four `leave` ones | s from the station (P08), tau from the stretch start (P09), signed tau | 4 of 4 each |
+| `e-f7run-navon-arrive-stop-at-once`, `-leave-start-at-once` | a fit keeps v (P11), keeps D, v' in one part only | 2 of 2 each |
+| `e-f7run-shorter-than-braking-{arrive,leave}` | no clamp at 0 (P10), and my three other short runs | 2 of 2 each; they pass under the old formula, which was the same there |
+| `e-zone-end-herzliya-kiryat-arye-{28,33}mps` | `zone_m` in whole metres; geometry 2026-12-20.2 | 2 of 2 each |
+| `e-turntie-*` with a tie (5) | rule 1 without the tie fix (T01); the earlier of the two (T04) | 5 of 5 each |
+| `e-turntie-*-one-fix-past-the-end` (2), `-no-repeated-fix` | controls | fail under no tie mistake, as controls should; they pin the result without a tie |
+| `e-line-end-tick-before-the-junction` | the zone test with `m` clamped; a port that fails there | 1 of 1 each |
+| `e-f5-station_stay_180s_last_fix_3s_old-at`, `-over` | a split at exactly 180 s; `fix_t_ms` in rule 2 | `-at`; `-over` |
+| `g0300` to `g0319` (20) | the old formula | 13 of 20, finding 6 |
+
+**Answer: 35 of the 45 fail the mistake they are named for, 3 are controls, and 7 generated cases
+carry no long run.** No case has a wrong name.
+
+## What I checked and found right
+
+- The profile, derived from the physics before reading the code: the formula, the fit, the short
+  run, the departure, the clamps (question 2).
+- That neither change publishes a wrong station, a stay, an extension tick beyond step 5 or a
+  position off the path: by reasoning and on 1,298 seed cases with F7, 40 gap traces and 600
+  random turns (question 1).
+- The proof that mutant T03 is the same function, and that "the fixes from G's last fix on" is
+  too.
+- Every sentence of the new text of F7 step 5 and 6, F5 rule 1, section 1 and "Position to
+  coordinates" against the model, and port items 3, 8, 10, 11 and 12 against SPEC.md.
+- Invariant 8 as worded: a step of a profile is never faster than v, v is a mean of speeds of the
+  recording, and v' is at most 50.
+
+## What I did not check
+
+- The author's own runs, by the brief: the 1,404 tests, `--check`, the 4,000 fresh cases, the 16
+  mutants. I ran no Kotlin or Swift: the ports of this worktree are older than the third round.
+- The old rule 1 against the 4,000 generated cases, a turn on a line other than the coast line,
+  and a tie made by a bend (question 1, "Runs").
+- Whether the port of finding 1 can publish a stay. In my traces it does not: F6 cuts at the
+  first tick in the last station. I have no proof that it never does.
+- `fix_t_ms` in the turn-off and in the track stop's time sum; `t_offset_s` of the output.
+- `properties.py` (`f7_steps`, `f7_profile`) and the generator `gen/long_run.py` line by line; I
+  read them for what they check, not for faults.
+- The scopes `f7` and `legs2` are lower bounds: a wrong filter could also fail a case outside
+  them. For a wrong filter that fails none I give the scope; only the tie ones matter there, and
+  a tie mistake cannot change a recording with one leg.
 
 ## Question 2: is the profile right?
 
@@ -135,7 +280,8 @@ Measured: see "Runs" below.
 
 ## Runs
 
-All under `flock /tmp/rm-heavy.lock` but the two `q2` scripts (3 s and 2 s, one process).
+Questions 1 and 2: all under `flock /tmp/rm-heavy.lock` but the two `q2` scripts (3 s and 2 s, one process).
+Questions 3 and 4: one F7 batch with four processes under the lock, the rest as single processes, two at a time.
 
 **Profile, the 4,000 generated cases of `/tmp/rm-seeds`** (`q1_profile.py seeds`, 5,710 files with
 the NI variants, made by the new model; the 1,298 whose legs report F7 run again with the old
@@ -181,14 +327,3 @@ Not run for question 1: the old rule 1 against the 4,000 generated cases (the au
 at a turn in 500 of them), a turn on a line other than the coast line, and a tie made by a bend
 (every fix in the wedge outside a sharp vertex is placed at the vertex, a third way to get one P;
 the rule covers it like the other two, but I built no trace).
-
-## Left for S2
-
-- Question 3: port the two changes from SPEC.md and the port list alone; my own port mistakes
-  against the stored cases (whole seconds for `tau`, `tau` from the tick count, `fix_t_ms` for
-  `t(F)`, D recomputed from v' in a fit, the latest fix on any tie, a stand at the station on a
-  short run). The proof for mutant T03 I checked by hand and it holds: with b the farthest fix and
-  L G's last, a fix of H that is not G's has an index above L, so when the step back applies both
-  orders give b - 1, and when it does not both give max(b, L).
-- Question 4: the 45 new stored cases against their names.
-- The verdict.
