@@ -113,6 +113,9 @@ F10 change, with `PRIVACY_PROPERTY_DIR` and `--filter PropertyTests/generatedPro
 stored cases and the small unit tests. 20 mutants: 18 fail at least one stored case. The other two
 pass all 826 and fail a unit test. None survives.
 
+After the merge of main `i3-latest-wins` ran again: of the 836 it fails the two new cases
+`e-turntie-nahariya-second-visit-past-the-end` and `-way-back-starts-past-the-end`, and the unit test.
+
 | Mutant | Stored cases that fail | Unit test that fails |
 |---|---|---|
 | i2-sum-not-reset-in-station | 2, such as `e-f5-track_stop_sum_starts_again_at_a_station-over` | none |
