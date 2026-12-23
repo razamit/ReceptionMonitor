@@ -1,4 +1,4 @@
-"""Port mistakes against the 826 stored cases and the small unit tests of the iOS filter.
+"""Port mistakes against the stored cases and the small unit tests of the iOS filter.
 Works in copies of this worktree (WORK/mut0..2); each mutant is one text replacement,
 restored after its run. Swift runs in Docker, three copies side by side with one build job
 and at most 1.3 processors each, so the whole run stays under four.
@@ -66,7 +66,7 @@ def run(work, d, name):
     f.write_text(text)
     (work / f"mut-{name}.log").write_text(out)
     ids = sorted(set(re.findall(r"\b(e-[A-Za-z0-9_.-]+|g\d{4}): ", out)))
-    got = re.search(r"(\d+) of 826 cases differ", out)
+    got = re.search(r"(\d+) of \d+ cases differ", out)
     units = sorted(set(re.findall(r"✘ Test (\w+)\(\) failed", out)) - {"everySharedFixtureMatches"})
     if got:
         verdict = f"stored cases: {got[1]} fail {ids[:4]}"

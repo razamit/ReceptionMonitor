@@ -3,8 +3,9 @@ import Testing
 @testable import ReceptionPrivacy
 
 /// F5 rule 1 with a tie on both sides of G's last fix: the earliest of the farthest fixes
-/// wins, and only then G's last fix is the floor. No stored case tells this from "the latest
-/// wins", which would give the first fixes of the way back to the way in.
+/// wins, and only then G's last fix is the floor. "The latest wins" would give the first fixes
+/// of the way back to the way in. The two stored cases with a tie in H hold the same
+/// (`e-turntie-nahariya-way-back-starts-past-the-end` and `-second-visit-past-the-end`).
 @Suite struct TurnTieTests {
     /// `e-turntie-nahariya` up to its first slow fix past the end of the coast line, where
     /// every fix is placed at the line's end. Then one more slow fix and two fast ones there

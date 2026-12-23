@@ -21,7 +21,7 @@ Paths are under `Sources/ReceptionPrivacy/`.
 | 5 progress P | `Rules/ProgressCounter.swift`: `advance`, `crossingSign`; `Geometry/JunctionSigns.swift`; `Geometry/TrackGraph.swift`: `Step.visits`, `path`; the F7 heading in `UndergroundExtender.extend` | see 1 and 2 below |
 | 6 same place | `Geometry/SamePlace.swift`: `samePlace`, called once in `PrivacyFilter.init` | see 3 |
 | 7 invariant 7 | `Tests/ReceptionPrivacyTests/RideShape.swift`: `slowStretchS` | nothing |
-| 8 fixtures | `FixtureTests` expects 826 cases | nothing |
+| 8 fixtures | `FixtureTests` expects 826 cases (836 since the merge of main) | nothing |
 | 9 NI-4 span | no change | nothing |
 | 10 time of a fix | no change: every rule but F1 already used `RunFix.tMs`, the tick's time | nothing |
 | 11 past a line's end | `TrackGeometry.Line.point(at:)` clamps the point only; it did before, now it says so | nothing |
@@ -29,9 +29,9 @@ Paths are under `Sources/ReceptionPrivacy/`.
 
 Item 3: the loop keeps the earliest of the farthest fixes (`>`), then takes the later of that
 tick and G's last fix. With "the latest wins" (`>=`) a tied fix of the way back would win, and all
-826 stored cases still pass (run as a mutant: 826 pass, the new test fails with (6,181) and (182,437)). `TurnTieTests.theEarliestOfTheFarthestFixesWins` holds it
-until a stored case does: `e-turntie-nahariya` with two slow and two fast fixes past the line's end
-before the way back. The legs are (6,178) and (181,437).
+826 stored cases of that time still pass (run as a mutant: 826 pass, the new test fails with (6,181)
+and (182,437)). `TurnTieTests.theEarliestOfTheFarthestFixesWins` holds it:
+`e-turntie-nahariya` with two slow and two fast fixes past the line's end before the way back. The legs are (6,178) and (181,437).
 
 Geometry .3: the bundle is copied to `Resources/phone_bundle.json`, and `PropertyTests` and
 `ReceptionUploadTests/ChunkBuilderTests` name .3 as the header value.
@@ -142,7 +142,16 @@ the script holds the exact text of each.
 
 ## Whole Swift package, at the end
 
-Not run yet: it runs on this branch after the merge of main (836 stored cases).
+Run once, on this branch after the merge of main at c7e9ea4 (ten new stored cases, no rule
+changed, three sentences in SPEC.md that the port already follows; `schema/`, `tools/` and
+`docs/reviews/` are those of main). `FixtureTests` expects 836 now. No change to the filter was
+needed.
+
+- 836 of 836 stored cases, the ten new ones included, on the first run.
+- 108 + 37 + 20 + 69 + 35 = 269 tests pass, exit 0. NI-4 on 678 rides, 0 failures.
+
+The generated sets and the 20 mutants ran just before the merge, on the same filter code and with
+the 826 cases of that time.
 
 ## Left
 
