@@ -310,3 +310,83 @@ one-at-a-time lock on the preference writes has no test of its own.
 - Not tried on a device: a full disk, and an Android 10 phone. There, check that data stops being
   `connected` soon after a real loss of service. As long as it stays `connected`, the ticks go
   out as served.
+
+# S4: fix round after the withdrawal review
+
+Findings of docs/reviews/T0027-android-withdrawal-review.md.
+
+## A. A retry inside the process, without a network (finding 1)
+
+`upload/UnsavedRetry.kt` (new) is a loop in the scope of the app container. It sleeps until a switch
+off or a withdrawal is not saved. Then it does the same step as the background run: save "uploads
+off", and drop the rides of a withdrawal.
+
+| | |
+|---|---|
+| Waits | 5, 10, 20 and 40 seconds, then one minute each, until it is saved |
+| At once | When the rider leaves the app or comes back to it (`MainActivity.onStop`, `onStart`). The waits then start at 5 seconds again |
+| On a disk that stays full | At most about one try a minute after the first 75 seconds, plus one for each time the app is left or opened. A try is one small preferences file; for a withdrawal also a look at the queue |
+| Newer choice of the rider | Never overwritten: the loop looks again after each wait, and `saveSwitchOff` and a switch on share a lock |
+| Stops | Once saved, or once the rider switched on and that is saved |
+| Nothing unsaved | No timer and no write |
+| Battery | No wake lock and no alarm. While the phone sleeps or Android freezes the process, the wait stands still or ends late |
+| Thread | `Dispatchers.Default`, never the main thread |
+| Second way | The WorkManager job is unchanged. After a save the loop asks for one more run, since a full disk may not have stored the first job and a delete may be owed |
+
+Why this one: the loop covers every case the other ideas cover (a recording that starts, ticks or
+ends) with one mechanism and no hook in the recorder. A recording keeps the process and the phone
+awake, so the loop runs then too. The two calls in the activity are for the moments when waiting is
+wrong: the rider was in the phone's settings to free space, or is about to close the app. The upload
+gate needs nothing new, since every run already does this step before it asks the gate.
+
+**The withdrawal of the consent itself is not retried.** The loop saves "uploads off" and drops the
+rides, as the background run does. The dialog tells the rider that consent still stands and to try
+again, and after it he may start a new recording. Withdrawing behind his back later would contradict
+both. Until his second tap is saved nothing is sent in this process, and in the next one uploads are
+off. If the owner wants the consent retried too, the text has to change with it.
+
+The loop also finishes a withdrawal whose note is saved but whose rides could not be dropped, such as
+after a database error or an app kill in between. Then something runs once a minute although the
+switch is safe on the disk. The rides are still in the queue, so this is wanted.
+
+### What still can go wrong
+
+- The process ends while the disk is still full: accepted, as before.
+- The process ends after the disk is free and before the next try: up to a minute, 5 seconds after
+  the app was opened. Closing the app from its own screen tries first, but Android may end the
+  process before that write is done.
+- Android freezes a process in the background after a short time and may end it without waking it.
+  If the space is freed while it is frozen, nothing is saved unless the rider opens the app again.
+  The WorkManager job is the only other way then.
+
+## B. Tests from the review (findings 1 to 4)
+
+| Finding | Test | Fails when |
+|---|---|---|
+| 1 | `UnsavedRetryAppTest` (6, real container, no background run) and `UnsavedRetryTest` (7, virtual time) | see the table of breaks |
+| 2 | `WithdrawalNotSavedTest.whenOnlyTheNoteCannotBeWrittenTheConsentFileIsLeftAlone` | the note's write result is dropped |
+| 3 | `SwitchNotSavedTest.aSwitchOffThatIsNotSavedAsksForABackgroundRun` | a run is asked for only after a saved switch |
+| 4 | `UploadSettingsLockTest` (2): the lock of `UploadSettings`, and the lock of `PrefsUploadSettingsStore` | that lock is removed |
+
+- The reviewer's test for finding 1 asserted the fault: the ride is sent. It is taken over with the
+  wanted end, as `aSwitchOffIsSavedOnceTheDiskIsFreeAlsoWithoutANetwork`. It waits for the retry before
+  the process ends. In his version the process ends within milliseconds, which is the case above
+  that no retry can save.
+- His test for finding 3 counted jobs and could meet the run that the start of the app asks for. It
+  waits for that one first.
+- `ReviewExploreTest` is not taken over: it copies code of the container and takes a minute. It was
+  run once on the new code, see below.
+- `PhoneDisk.end()` cancels the scope of the app after a test, so a retry cannot go on in the next.
+
+## C. Findings 5 to 8
+
+In docs/tickets/0039-android-upload-switch-notes.md, not fixed. For finding 8 the ticket proposes a
+fix without a change to stored data: when the switch goes on, the recordings on the phone count as
+prepared. iOS compares the times in the same way.
+
+## Checks of S4
+
+In `android/`, under `flock /tmp/rm-heavy.lock`, with `--no-daemon --max-workers=2`.
+
+In progress: the code is committed (57027dd). Left: the breaks n6 and n8 of `/tmp/t0027fix/mut.py`,
+the full suite once, and its counts here.
