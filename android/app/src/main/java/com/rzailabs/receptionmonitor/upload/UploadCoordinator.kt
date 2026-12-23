@@ -8,6 +8,7 @@ import com.rzailabs.receptionmonitor.upload.chunk.HeaderContext
 import com.rzailabs.receptionmonitor.upload.queue.QueuedRide
 import com.rzailabs.receptionmonitor.upload.work.UploadCycle
 import com.rzailabs.receptionmonitor.upload.work.UploadGate
+import java.io.IOException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -50,17 +51,24 @@ class UploadCoordinator(
             )
         },
         noteAppVersion = { settings.onNewVersion(appVersionCode) { service.manager.appUpdate() } },
-        finishWithdrawal = ::dropWithdrawnRides,
+        finishWithdrawal = ::finishSwitchingOff,
         prepareFinished = ::prepareFinished,
     )
 
     val enabled get() = settings.enabled
 
+    /** The rider switched uploads off and it is not on the disk. The background run tries again. */
+    val switchOffUnsaved: Boolean get() = settings.switchOffUnsaved
+
     fun observe(): Flow<List<QueuedRide>> = service.store.observe()
 
+    /** Throws IOException when it is not on the disk; uploads are then off in this process. */
     fun setEnabled(on: Boolean) {
-        settings.setEnabled(on)
-        schedule()
+        try {
+            settings.setEnabled(on)
+        } finally {
+            schedule()
+        }
     }
 
     /**
@@ -73,11 +81,24 @@ class UploadCoordinator(
     /** Second half. The background run does it when this was cut off or failed. */
     suspend fun finishWithdrawal() = withContext(NonCancellable) {
         try {
-            dropWithdrawnRides()
+            finishSwitchingOff()
         } finally {
             // Sends the owed deletes, and tries again when the step above failed.
             schedule()
         }
+    }
+
+    /** What a full disk left undone when the rider switched uploads off or withdrew consent. */
+    private suspend fun finishSwitchingOff() {
+        val unsaved = try {
+            settings.saveSwitchOff()
+            null
+        } catch (e: IOException) {
+            e
+        }
+        // Not held back by the switch: the rides of a withdrawal are dropped either way.
+        dropWithdrawnRides()
+        unsaved?.let { throw it }
     }
 
     private suspend fun dropWithdrawnRides() = withdrawLock.withLock {

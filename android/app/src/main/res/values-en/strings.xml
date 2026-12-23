@@ -121,6 +121,8 @@
     <!-- Upload (W12) -->
     <string name="upload_switch">Upload rides</string>
     <string name="upload_switch_note">Rides you record from now on are sent after they end. Only the part on the track between stations is sent, never where you got on or off. Switching off stops new uploads; deletes still go out.</string>
+    <string name="upload_off_not_saved">Switching uploads off was not saved. The app will try to save it again. The phone may be out of storage and need some space freed. For now no new upload starts, but if the app closes before this is saved, uploads may start again.</string>
+    <string name="upload_on_not_saved">Switching uploads on was not saved, so uploads stay off. Please try again. If this happens again, the phone may be out of storage and need some space freed.</string>
     <string name="upload_off">Upload is off. Rides stay on this phone. You can turn it on in Settings.</string>
     <string name="upload_on">Upload is on. Rides are sent after they end, when there is a network.</string>
     <string name="uploads_title">Uploads</string>

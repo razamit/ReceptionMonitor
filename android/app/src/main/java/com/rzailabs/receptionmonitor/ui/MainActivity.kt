@@ -24,7 +24,7 @@ import com.rzailabs.receptionmonitor.ui.screens.AppActions
 import com.rzailabs.receptionmonitor.ui.screens.AppRoot
 import com.rzailabs.receptionmonitor.ui.screens.ConsentScreen
 import com.rzailabs.receptionmonitor.ui.screens.DeleteFailedDialog
-import com.rzailabs.receptionmonitor.ui.screens.WithdrawFailedDialog
+import com.rzailabs.receptionmonitor.ui.screens.NotSavedDialog
 import com.rzailabs.receptionmonitor.ui.theme.AppTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
                         enabled = upload.enabled,
                         rides = upload.observe(),
                         onSetEnabled = upload::setEnabled,
+                        switchOffUnsaved = { upload.switchOffUnsaved },
                         onDelete = upload::deleteUpload,
                     )
                 }
@@ -141,7 +142,12 @@ class MainActivity : ComponentActivity() {
                     })
                 }
                 val withdrawFailed by consentViewModel.withdrawFailed.collectAsStateWithLifecycle()
-                if (withdrawFailed) WithdrawFailedDialog(onDismiss = consentViewModel::dismissWithdrawFailed)
+                if (withdrawFailed) NotSavedDialog(R.string.withdraw_not_saved, onDismiss = consentViewModel::dismissWithdrawFailed)
+                val switchNotSaved by uploadsViewModel.switchNotSaved.collectAsStateWithLifecycle()
+                switchNotSaved?.let {
+                    val text = if (it == SwitchNotSaved.OFF) R.string.upload_off_not_saved else R.string.upload_on_not_saved
+                    NotSavedDialog(text, onDismiss = uploadsViewModel::dismissSwitchNotSaved)
+                }
             }
         }
     }

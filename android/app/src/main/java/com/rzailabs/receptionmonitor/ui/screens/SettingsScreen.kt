@@ -1,5 +1,6 @@
 package com.rzailabs.receptionmonitor.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -72,12 +73,12 @@ fun SettingsScreen(
     }
 }
 
-/** A withdrawal that is not on the disk: consent still stands, the rider tries again. */
+/** The rider withdrew consent or moved the upload switch, and it is not on the disk. */
 @Composable
-fun WithdrawFailedDialog(onDismiss: () -> Unit) {
+fun NotSavedDialog(@StringRes text: Int, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        text = { Text(stringResource(R.string.withdraw_not_saved)) },
+        text = { Text(stringResource(text)) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
     )
 }
