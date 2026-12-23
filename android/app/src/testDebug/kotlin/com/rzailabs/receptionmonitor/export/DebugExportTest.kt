@@ -152,7 +152,14 @@ class DebugExportTest {
         val upload = Json.parseToJsonElement(files["upload/ride_1.json"]!!).jsonObject
         val samples = upload["samples"]!!.jsonArray
         assertEquals("a tick without radio stays", 4, samples.size)
-        assertEquals("unknown", samples[2].jsonObject["data_state"]!!.toString().trim('"'))
+        for ((i, s) in samples.withIndex()) {
+            for (field in listOf("rat", "in_service", "data_state", "transport", "rsrp")) {
+                assertEquals("sample $i, $field", i != 2, field in s.jsonObject)
+            }
+        }
+        assertTrue(upload["_note"]!!.toString().contains("Samples without a radio reading (no radio fields): 1."))
+        val rawTick = Json.parseToJsonElement(files["raw_ticks.jsonl"]!!.lines()[2]).jsonObject
+        assertFalse("not read in the raw file either", "radio" in rawTick["readings"]!!.jsonObject)
         for (s in samples) {
             assertFalse("no track line on the wire", "line" in s.jsonObject)
             assertFalse("no track metre on the wire", "m" in s.jsonObject)

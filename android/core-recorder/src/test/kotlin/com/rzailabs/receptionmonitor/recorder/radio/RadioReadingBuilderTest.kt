@@ -186,6 +186,57 @@ class RadioReadingBuilderTest {
         assertEquals(Rat.LTE, r.rat)
     }
 
+    /** Every row of the Android part of the table in docs/reports/T0027.md, "For the apps". */
+    @Test
+    fun aReadingExistsOnlyWhenServiceAndTypeAreKnown() {
+        fun data(state: DataState, rat: Rat? = null) = DataConnectionSnapshot(state, rat, now)
+        fun service(up: Boolean, rat: Rat? = null) = ServiceSnapshot(up, rat, receivedAtMs = now)
+        val display = DisplaySnapshot(DisplayOverride.NR_NSA, now)
+        val signal = SignalSnapshot(lteRsrp = -95, nrSsRsrp = -90, measuredAtMs = now)
+
+        // Service state says no service: a real dropout, with the real data state.
+        for (state in DataState.entries) {
+            val r = build(null, ListenerState(service = service(false), data = data(state, Rat.LTE)), Transport.WIFI)!!
+            assertEquals(Rat.NONE, r.rat)
+            assertFalse(r.inService)
+            assertEquals(state, r.dataState)
+            assertEquals(Transport.WIFI, r.transport)
+        }
+        assertFalse("without a data state too", build(null, ListenerState(service = service(false)))!!.inService)
+
+        // In service, type found.
+        assertEquals(Rat.G3, build(null, ListenerState(service = service(true, Rat.G3)))!!.rat)
+        // In service, no type found: nothing goes out, whatever else is known.
+        assertNull(build(null, ListenerState(service = service(true))))
+        for (state in DataState.entries) {
+            assertNull("$state", build(null, ListenerState(0, signal, service(true), data(state), display)))
+        }
+        assertNull("a neighbour gives no type", build(listOf(Cells.neighbour(now)), ListenerState(service = service(true))))
+        assertNull("nor does an old cell", build(listOf(Cells.lte(now - 30_001)), ListenerState(service = service(true))))
+        assertNull(
+            "NONE is not a type while in service",
+            build(null, ListenerState(service = service(true, Rat.NONE), data = data(DataState.CONNECTED, Rat.NONE))),
+        )
+
+        // No service state: only a serving cell or connected data is proof of service.
+        for (state in DataState.entries) {
+            val r = build(listOf(Cells.lte(now)), ListenerState(data = data(state)))!!
+            assertTrue("$state", r.inService)
+            assertEquals(Rat.LTE, r.rat)
+            assertEquals(state, r.dataState)
+        }
+        val connected = build(null, ListenerState(data = data(DataState.CONNECTED, Rat.LTE)))!!
+        assertTrue(connected.inService)
+        assertEquals(Rat.LTE, connected.rat)
+        assertNull("connected, no type", build(null, ListenerState(data = data(DataState.CONNECTED), display = display)))
+        for (state in DataState.entries - DataState.CONNECTED) {
+            for (cells in listOf(null, emptyList(), listOf(Cells.neighbour(now)), listOf(Cells.lte(now - 30_001)))) {
+                assertNull("$state, $cells", build(cells, ListenerState(0, signal, null, data(state, Rat.LTE), display)))
+            }
+        }
+        assertNull("signal and display prove nothing", build(null, ListenerState(signal = signal, display = display)))
+    }
+
     @Test
     fun nothingKnownGivesNoReading() {
         assertNull(build(null, ListenerState()))

@@ -135,7 +135,14 @@ class SampleSchemaTest {
                 display = if (rnd.nextBoolean()) null else DisplaySnapshot(DisplayOverride.entries.random(rnd), now),
             )
             val radio = RadioReadingBuilder.build(cells?.let { CellSet(it, now) }, listeners, Transport.entries.random(rnd), now)
-                ?: return@repeat
+            // "Not read" and "no service" stay apart: false only from the platform, and no NONE in service.
+            val reported = listeners.service?.inService
+            if (radio == null) {
+                assertTrue("case $i: a reported loss of service must go out", reported != false)
+                return@repeat
+            }
+            assertEquals("case $i: $radio", radio.rat == Rat.NONE, !radio.inService)
+            assertEquals("case $i: $radio", reported == false, !radio.inService)
             val sample = SampleAssembler.assemble(i % 18_000, gpsPosition, TickReadings(radio = radio))
             assertEquals("case $i: $radio", emptyList<String>(), errors(sample))
         }

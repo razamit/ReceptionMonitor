@@ -67,6 +67,15 @@ class RoomRideStoreTest {
     }
 
     @Test
+    fun notReadAndNoServiceStayApartInTheDatabase() = runBlocking {
+        store.createRecording("a", 1_800_000_000_000L, 1_000L)
+        val lost = RadioReading(Rat.NONE, false, DataState.UNKNOWN, Transport.NONE)
+        store.appendTick("a", tick(0, true).run { copy(readings = readings.copy(radio = null)) }, true)
+        store.appendTick("a", tick(1, true).run { copy(readings = readings.copy(radio = lost)) }, true)
+        assertEquals(listOf(null, lost), store.ticks("a").map { it.readings.radio })
+    }
+
+    @Test
     fun finishedRecordingTakesNoMoreTicksAndEndsOnce() = runBlocking {
         store.createRecording("a", 0, 1_000)
         store.appendTick("a", tick(0, true), true)
