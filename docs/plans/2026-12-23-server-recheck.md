@@ -57,6 +57,10 @@ the leg, because the filter gives every tick between two of them a position.
 **A row of steps is slow for certain** when any part of it, steps next to each other, has
 `sum(L) + 2e * k < 8 * (sum(D) - 1)`, where k is the number of stretches in that part. A stretch is steps on one line in
 one direction. One pass finds the worst part (the best sum so far, as for a maximum subarray).
+- *(S2)* A step of length 0 has no direction and belongs to the stretch beside it, whichever way that goes. So the best
+  sum is kept for each direction the last stretch can have. If a zero step counted as "forward", a ride against the
+  chainage would get a new stretch, and 2e, at each of them. A step over a junction is a stretch of its own.
+- *(S2)* The line of a step is that of its longest pair of kept positions, on a tie the pair nearest to the samples.
 - *Why no train step of the filter is ever slow for certain.* Each has `|dP| >= 8 * seconds`, and `|dP| <= L`. Along
   one line in one direction the position errors cancel between neighbours, so only the two ends of a stretch count.
 - 2e for each step, as in the first version, let 6.9 m/s through for ever. Now 7 m/s fails after 14 s. Testing every
@@ -71,8 +75,10 @@ is in the ride is in such a group. The reverse is not true, which only makes the
 next, where the two are not in one group; those before the first and after the last moving sample; and the whole ride
 when it has none. Each part lies inside one pair of moving fixes of the filter, or is F7 chain.
 
-**No gps sample** (SPEC.md F9 allows it: last fix in the start zone, next one in the end zone). Rules B to E have
-nothing to look at and pass. Rule F takes the ride's first and last sample as x and y. "NULL refuses" (section 3) must
+**No gps sample** (SPEC.md F9 allows it: last fix in the start zone, next one in the end zone). Rules B, D, E and the
+parts of rule C have nothing to look at and pass. Rule F and the gap rule of C take the ride's first and last sample as x
+and y. *(S2: the text let all of C pass, so an even ride of interpolated samples at 5 m/s met only C7. An honest one is
+part of one train step of the filter, two fixes in two zones, and that has 8 m/s or more.)* "NULL refuses" (section 3) must
 not refuse such a ride.
 
 All failures of rules A to F are `C3`, as the ticket says. Rule G is `C7`. A refusal is final (422).
@@ -124,8 +130,8 @@ holds:
 1. **Train steps.** Every step is one of:
    - both samples in one station (zone grown by `e`) and `D <= 15`;
    - *F7 chain*: every gps step from here to the end of the ride has `D <= 15` and an outer sample with a speed of 8
-     or more, or no speed and a step not slow for certain; and the outer sample of this step has a speed. The mirror
-     image counts at the start;
+     or more, or no speed; no row of these steps without a speed is slow for certain; and the outer sample of this
+     step has a speed. The mirror image counts at the start;
    - any other step. Each row of these is not slow for certain. A step of the first two kinds ends the row and does
      not count in it.
 2. **Track stop.** The part lies between two moving samples a and b; every step has `D <= 15`; one line is kept by all
@@ -147,7 +153,11 @@ interpolated sample counts as a neighbour here, as in rule F.
 
 ### D. Stay in a station zone (F5 rule 2)
 In each part, the gps samples in one station's zone (shrunk by `e`) span at most `f5_station_stop_split_s` [180] s. A
-part that is F7 chain from end to end is left out.
+part that is F7 chain from end to end is left out: every step is chain towards the same end, with or without a speed.
+- *(S2) Why the chain tests its steps without a speed as a row, and not one by one.* A step of 1 s is never slow for certain
+  by itself. A ride with a sample every second and no speeds was chain from end to end, so rule D left it out, and a stay
+  of 2,400 s in the zone of Caesarea passed every rule A to G. The filter asks 8 m/s of each such step (F7 step 1), so the
+  row test of "slow for certain" refuses no output.
 - *Why no output fails.* The filter splits the leg there. Longest stay seen in an honest ride: 175 s. **[again]**
 - *Still possible, as SPEC.md F5 says*: several stands under 180 s with fast fixes between them.
 
@@ -162,7 +172,8 @@ When a run ends (starts) at U, no gps sample of the ride lies in a zone (shrunk 
 An honest one lies on the path between its two gps neighbours x and y, at the share of the time. With `u` the offset
 difference from x to the sample s:
 - `|L(x, s) - L(x, y) * u / D| <= L(x, y) / (D - 1) + 2e`, and the same measured from y. It fails when it fails for every
-  pair of kept lines of x and y, the same pair for all samples between them.
+  pair of kept lines of x and y, the same pair for all samples between them. A sample s passes with one of its own
+  kept lines, the same one for both measures.
 - Before the first gps sample (after the last one) the ride's outer sample takes the place of the missing neighbour.
 - *Why no output fails.* The floors move the share by less than `1 / (D - 1)`. A cut end leaves a part of a straight,
   even movement, which is even as well. In no honest ride did the error pass `L / (D - 1)`.
@@ -339,8 +350,8 @@ they fail when it is switched off:
 | C | * 600 s at 1 m/s between two stations, then the train (review F4); * 490 s slow; * two of 300 s | C3 |
 | C | * a bike at 5 m/s into a zone; a taxi, 600 s without a fix | C3 |
 | C | * an e-bike at 6.9 m/s without speeds; * 200 s of it with 50 m/s after it (plan check 6) | C3 |
-| C | * the gap rule: 60 s of slow interpolated samples before the first gps sample | C3 |
-| D | * 300 s on the platform of a station on the way; * 2,400 s in a zone without speeds (plan check 2) | C3 |
+| C | * the gap rule: 60 s of slow interpolated samples before the first gps sample; * 570 s at 7 m/s without a gps sample | C3 |
+| D | * 300 s on the platform of a station on the way; * 2,400 s in a zone without speeds (plan check 2); * the same with a sample every second | C3 |
 | E | * a run to Modiin Center with a gps sample in Paatei Modiin and F beyond its zone | C3 |
 | F | * 300 s standing marked `interpolated`, then fast, mean over 8 m/s | C3 |
 | G | * 11 minutes at 1 m/s with a speed field of 9 | C7 |
@@ -373,8 +384,9 @@ model, plus 1,000 fresh honest rides with no refusal but 0032. The kinds `valida
 2. main into this branch: it holds w0027 already (c9071c2), with migrations up to 20261223100000. Main's `config_v1`
    differs, so `gen_data_migrations.py check` runs after the merge. The ingest fixtures are generated again on top of
    w0027's, never merged by hand.
-3. When the leg rule goes to main, **only `params.json` and `config_v1`** from S1 go with it (its first commit). Without
-   them the `database` job is red, because `config_v1` lacks the C7 key.
+3. When the leg rule goes to main, **only `params.json` and `config_v1`** from S1 go with it (its first commit, 12b6536),
+   and 97ce0b5 from S0. Without the first the `database` job is red, because `config_v1` lacks the C7 key. Without the
+   second the `schema` job is red: its test wants a number for every filter value, and `f6_same_place` is a list.
 4. Everything else stays on this branch until after S8 and the full review. Between S3 and S6 the ingest fixtures hold
    answers that the SQL cannot give yet. CI does not run `run_model_cases.py`, so nothing on main would show it.
 
@@ -389,13 +401,15 @@ after steps 1 and 2 of section 6.
 - *Files*: `schema/params.json` (`position_tol_m` 3, `line_tol_m` 4), `20261221000800_config_v1.sql` by the generator:
   first commit, the one that may go to main. Then `schema/v1/response.schema.json`, a C7 answer in
   `schema/scripts/make-fixtures.mjs` with its fixture, `FailedCheck` in Android's `WireEnums.kt`,
-  `tools/ingest_ref/INTERFACE.md`, and the check table in section 4 of the v1 plan.
+  `tools/ingest_ref/INTERFACE.md`, the check table in section 4 of the v1 plan, and `schema/fixtures/ingest` by
+  `make_fixtures`: those fixtures hold a copy of the config, so every change of a config key changes them.
 - *Tests*: `npm test` in `schema`, `./gradlew :core-model:test`, `gen_data_migrations.py check`, `supabase test db`.
 - *End state*: C7 is a known name everywhere; no rule uses it.
 
 **S2. Model, the rules along the ride.**
 - *Files*: `ingest_ref/recheck_track.py` (kept lines, parts, visible groups, the row test) and `ingest_ref/recheck_legs.py`
-  (C, D, F, G); `tests/test_recheck_legs.py` with the rides of section 5 for these rules.
+  (C, D, F, G); `tests/test_recheck_legs.py` with the rides of section 5 for these rules, and `tests/test_recheck_random.py`,
+  random rides against a slow model of the same text (`tests/recheck_slow.py`).
 - *End state*: tests pass; pure functions, nothing calls them yet.
 
 **S3. Model, the ends, and the switch.**
