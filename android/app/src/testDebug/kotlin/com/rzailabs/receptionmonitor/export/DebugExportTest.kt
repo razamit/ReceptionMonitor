@@ -97,6 +97,7 @@ class DebugExportTest {
         ExportZipWriter.write(buf, summary, ticks, ctx, filter, ExportExtras(sdkInt = 36))
         val files = entries(buf.toByteArray())
         assertEquals(setOf("README.txt", "recording.json", "raw_ticks.jsonl", "filter_error.txt"), files.keys)
+        assertTrue("before ticket 0027, false may also mean" in files["README.txt"]!!)
         assertEquals(4, files["raw_ticks.jsonl"]!!.lines().size)
         val rec = Json.parseToJsonElement(files["recording.json"]!!).jsonObject
         assertEquals("1000", rec["started_elapsed_ms"]!!.toString())
