@@ -45,7 +45,8 @@ class Driver:
     `brake` for every slower stretch ahead. Events: ("stop", s, seconds, wobble_m) stops
     the train at s for that long; ("crawl", s, speed, length) limits the speed from s on
     for that many metres. The stop's fixes wobble sideways by up to wobble_m (a phone at
-    rest in a train) around `lateral`."""
+    rest in a train) around `lateral`. v0, v_end: the speed at the start and at the end of
+    the path, for a train that goes on over a curve the bundle lacks."""
 
     def __init__(self, tr, path, cruise=30.0, lateral=6.0, accel=0.6, brake=0.5, acc=8.0):
         self.tr, self.path, self.cruise, self.lateral = tr, path, cruise, lateral
@@ -58,12 +59,12 @@ class Driver:
         line, m = self.path.pos(s)
         self.tr.at(line, m, self.lateral if lateral is None else lateral, label, 1, speed=v, acc=self.acc)
 
-    def run(self, events=()):
+    def run(self, events=(), v0=0.0, v_end=0.0):
         stops = sorted((e[1], e[2], e[3]) for e in events if e[0] == "stop")
         crawls = [(e[1], e[2], e[3]) for e in events if e[0] == "crawl"]
-        s, v = 0.0, 0.0
+        s, v = 0.0, v0
         while s < self.path.length - 0.01:
-            targets = [(self.path.length, 0.0)] + [(x, 0.0) for x, _, _ in stops if x > s]
+            targets = [(self.path.length, v_end)] + [(x, 0.0) for x, _, _ in stops if x > s]
             targets += [(c0, cv) for c0, cv, _ in crawls if c0 > s]
             allowed = min(math.sqrt(vt * vt + 2 * self.brake * max(0.0, x - s)) for x, vt in targets)
             limit = min([self.cruise] + [cv for c0, cv, ln in crawls if c0 <= s <= c0 + ln])

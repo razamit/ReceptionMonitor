@@ -141,10 +141,12 @@ def ni4(rec, bundle, params, result, debug):
     return bad
 
 
-def slow_stretch_s(samples, bundle, p):
+def slow_stretch_s(samples, bundle, p, fast_fix_ends=False):
     """The server's C7 (SPEC.md section 5): the longest run of consecutive steps, in
     seconds, that are slower than f4_min_speed_mps by position with both samples
-    outside every station zone."""
+    outside every station zone. fast_fix_ends: as invariant 7 measures it, a run also ends
+    at every gps sample whose own speed is f4_min_speed_mps or more; the filter goes by
+    that speed and not by the positions."""
     longest, start = 0, None
     for a, b in zip(samples, samples[1:]):
         pa, pb = (a["line"], a["m"]), (b["line"], b["m"])
@@ -154,6 +156,8 @@ def slow_stretch_s(samples, bundle, p):
             start = a["t_offset_s"] if start is None else start
             longest = max(longest, b["t_offset_s"] - start)
         else:
+            start = None
+        if fast_fix_ends and b["loc_source"] == "gps" and b.get("speed_mps", 0) >= p["f4_min_speed_mps"]:
             start = None
     return longest
 
@@ -182,9 +186,9 @@ def check_invariants(rec, bundle, params, result):
             dz = zone_distance(bundle, (s["line"], s["m"]), st)
             if dz is None or dz > params["filter"]["f6_max_overshoot_m"] + 0.01:
                 bad.append(f"end {s['tick']} {dz} m from {st}")
-        slow = slow_stretch_s(ride["samples"], bundle, params["filter"])
+        slow = slow_stretch_s(ride["samples"], bundle, params["filter"], fast_fix_ends=True)
         if slow > params["server_checks"]["c7_max_slow_stretch_s"]:  # invariant 7
-            bad.append(f"slow stretch of {slow} s outside the stations")
+            bad.append(f"slow stretch of {slow} s without a fast fix outside the stations")
         if ride["from_station"] == ride["to_station"]:
             bad.append("same station")
     if result["status"] == "ok" and not result["legs"] and result["rides"]:
