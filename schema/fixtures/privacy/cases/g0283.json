@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"g0283","geometry":"2026-12-20.2","kind":"generated","parts":["near_underground:walk_on","after:off"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F3+","F4+","F4-","F4-slow","F5+","F6+","F7-moving","F8-interp","F9+"],"seed":283000},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1781183923857,"ticks":[
+"case":{"case_id":"g0283","geometry":"2026-12-20.3","kind":"generated","parts":["near_underground:walk_on","after:off"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F3+","F4+","F4-","F4-slow","F5+","F6+","F7-moving","F8-interp","F9+"],"seed":283000},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1781183923857,"ticks":[
 [205,32.07355188278847,34.79342463286432,10.5,-252,0.6,false],
 [5241,32.073552439585086,34.79340834407897,17.5,4994,0.0,false],
 [10254,32.07355063139275,34.79346124177309,13.7,9176,0.0,false],

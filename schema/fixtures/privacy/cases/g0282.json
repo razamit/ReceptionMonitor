@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"g0282","geometry":"2026-12-20.2","kind":"generated","parts":["journey:line","pre:road_beside","return_trip","post:bus_above_tunnel","fault:tick_gaps"],"rules_hit":["F1+","F10+","F11+","F2+","F2-","F2-band","F2-tunnel","F3+","F4+","F4-slow","F5+","F5-reversal","F6+","F7-moving","F9+"],"seed":282000},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1794309311177,"ticks":[
+"case":{"case_id":"g0282","geometry":"2026-12-20.3","kind":"generated","parts":["journey:line","pre:road_beside","return_trip","post:bus_above_tunnel","fault:tick_gaps"],"rules_hit":["F1+","F10+","F11+","F2+","F2-","F2-band","F2-tunnel","F3+","F4+","F4-slow","F5+","F5-reversal","F6+","F7-moving","F9+"],"seed":282000},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1794309311177,"ticks":[
 [657,32.45266424891763,34.944571699765845,5.2,-295,22.56,false],
 [5416,32.45173945232586,34.94508214221539,14.7,3940,23.4,false],
 [10352,32.450829141207926,34.94562820228686,13.0,9965,21.86,false],

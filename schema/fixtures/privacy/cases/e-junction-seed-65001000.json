@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"e-junction-seed-65001000","geometry":"2026-12-20.2","kind":"edge","rule":"F5","side":"real"},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1778415606547,"ticks":[
+"case":{"case_id":"e-junction-seed-65001000","geometry":"2026-12-20.3","kind":"edge","rule":"F5","side":"real"},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1778415606547,"ticks":[
 [698],
 [5366],
 [10641],

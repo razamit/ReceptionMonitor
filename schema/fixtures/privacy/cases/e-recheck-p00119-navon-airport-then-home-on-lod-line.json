@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"e-recheck-p00119-navon-airport-then-home-on-lod-line","geometry":"2026-12-20.2","kind":"edge","rule":"F6","side":"real"},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1772586033203,"ticks":[
+"case":{"case_id":"e-recheck-p00119-navon-airport-then-home-on-lod-line","geometry":"2026-12-20.3","kind":"edge","rule":"F6","side":"real"},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1772586033203,"ticks":[
 [562,31.787819853632588,35.20270550561838,5.4,234,0.28,false],
 [5363,31.78784751674861,35.20271115590269,7.5,4878,0.0,false],
 [10410,31.787826827722416,35.20270693009964,12.4,9442,0.22,false],

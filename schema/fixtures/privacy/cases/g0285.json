@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"g0285","geometry":"2026-12-20.2","kind":"generated","parts":["journey:underground","no_fix_at_all"],"rules_hit":["F1-","F11+","F9-"],"seed":285000},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1784130797954,"ticks":[
+"case":{"case_id":"g0285","geometry":"2026-12-20.3","kind":"generated","parts":["journey:underground","no_fix_at_all"],"rules_hit":["F1-","F11+","F9-"],"seed":285000},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1784130797954,"ticks":[
 [231],
 [5295],
 [10607],

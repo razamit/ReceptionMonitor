@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"e-real-navon-city-walk-then-departure","geometry":"2026-12-20.2","kind":"edge","rule":"F2","side":"real"},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1797919200000,"ticks":[
+"case":{"case_id":"e-real-navon-city-walk-then-departure","geometry":"2026-12-20.3","kind":"edge","rule":"F2","side":"real"},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1797919200000,"ticks":[
 [0,31.798585371994136,35.190721843493684,8.0,0,1.4,false],
 [5000,31.79853836671709,35.19077106512957,8.0,5000,1.4,false],
 [10000,31.798491361440046,35.19082028676545,8.0,10000,1.4,false],

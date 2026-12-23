@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"e-trackstop-recheck2-seed-64808000","geometry":"2026-12-20.2","kind":"edge","rule":"F5","side":"real"},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1771485498043,"ticks":[
+"case":{"case_id":"e-trackstop-recheck2-seed-64808000","geometry":"2026-12-20.3","kind":"edge","rule":"F5","side":"real"},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1771485498043,"ticks":[
 [121],
 [5121],
 [10615],

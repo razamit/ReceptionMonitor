@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"g0065","geometry":"2026-12-20.2","kind":"generated","parts":["journey:route","pre:road_beside","signal_stop","post:walk_home","fault:out_of_order"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F2-band","F3+","F4+","F4-slow","F5+","F5-track-stop","F6+","F7-moving","F8-interp","F9+"],"seed":65000},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1795607840003,"ticks":[
+"case":{"case_id":"g0065","geometry":"2026-12-20.3","kind":"generated","parts":["journey:route","pre:road_beside","signal_stop","post:walk_home","fault:out_of_order"],"rules_hit":["F1+","F1-","F10+","F11+","F2+","F2-","F2-band","F3+","F4+","F4-slow","F5+","F5-track-stop","F6+","F7-moving","F8-interp","F9+"],"seed":65000},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1795607840003,"ticks":[
 [279,32.087601913124196,34.802104614276715,10.0,-718,14.77,false],
 [5535,32.088320979251954,34.80243433673128,13.6,4871,13.91,false],
 [10350,32.088935160835334,34.80261277708714,7.0,9199,14.66,false],

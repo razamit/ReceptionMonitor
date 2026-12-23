@@ -1,14 +1,14 @@
 {
  "filter_version": 1,
  "params_version": 1,
- "geom_version": "2026-12-20.2",
+ "geom_version": "2026-12-20.3",
  "generated": 300,
  "edge": 481,
  "redrawn_for_margin": 3,
  "coverage": {
   "F1": {
    "pass": 282,
-   "fail": 251
+   "fail": 253
   },
   "F2": {
    "pass": 280,
@@ -16,7 +16,7 @@
   },
   "F3": {
    "pass": 279,
-   "fail": 57
+   "fail": 55
   },
   "F4": {
    "pass": 261,
@@ -24,19 +24,19 @@
   },
   "F5": {
    "pass": 245,
-   "fail": 78
+   "fail": 77
   },
   "F6": {
    "pass": 182,
-   "fail": 90
+   "fail": 87
   },
   "F7": {
    "pass": 32,
    "fail": 245
   },
   "F8": {
-   "pass": 169,
-   "fail": 40
+   "pass": 170,
+   "fail": 39
   },
   "F9": {
    "pass": 126,
@@ -44,7 +44,7 @@
   },
   "F10": {
    "pass": 126,
-   "fail": 64
+   "fail": 66
   },
   "F11": {
    "pass": 288,

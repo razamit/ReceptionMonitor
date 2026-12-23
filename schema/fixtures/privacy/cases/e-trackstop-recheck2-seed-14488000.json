@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"e-trackstop-recheck2-seed-14488000","geometry":"2026-12-20.2","kind":"edge","rule":"F5","side":"real"},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1789230271837,"ticks":[
+"case":{"case_id":"e-trackstop-recheck2-seed-14488000","geometry":"2026-12-20.3","kind":"edge","rule":"F5","side":"real"},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1789230271837,"ticks":[
 [395,32.912129233440155,35.20799474004748,14.9,-600,9.82,false],
 [5165,32.912195417296736,35.20743233580741,5.8,4146,10.13,false],
 [10620,32.91226701800571,35.20687123141623,3.7,10045,10.95,false],

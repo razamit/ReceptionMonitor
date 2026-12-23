@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"g0105","geometry":"2026-12-20.2","kind":"generated","parts":["journey:underground","pre:home_60m","descend_underground","signal_stop","dead_reckoning_in_tunnel","post:none_suffix","climb_underground","fault:duplicate","fault:out_of_order","fault:poor_accuracy","fault:outliers","fault:tick_gaps"],"rules_hit":["F1+","F1-","F11+","F2+","F2-tunnel","F3+","F4+","F4-","F4-slow","F5+","F5-cut","F6-","F7+","F7-moving","F8-interp","F9-"],"seed":105000},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1787649125275,"ticks":[
+"case":{"case_id":"g0105","geometry":"2026-12-20.3","kind":"generated","parts":["journey:underground","pre:home_60m","descend_underground","signal_stop","dead_reckoning_in_tunnel","post:none_suffix","climb_underground","fault:duplicate","fault:out_of_order","fault:poor_accuracy","fault:outliers","fault:tick_gaps"],"rules_hit":["F1+","F1-","F11+","F2+","F2-tunnel","F3+","F4+","F4-","F4-slow","F5+","F5-cut","F6-","F7+","F7-moving","F8-interp","F9-"],"seed":105000},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1787649125275,"ticks":[
 [400,31.787247050206183,35.203790871284525,14.2,241,0.34,false],
 [5534,31.787211742726004,35.20378365961317,7.3,5457,0.0,false],
 [10442,31.787225473352585,35.203786464139746,15.8,9494,0.02,false],

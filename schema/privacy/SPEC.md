@@ -454,15 +454,20 @@ A station zone is the line range `zone_m` of each of the station's `on` entries:
 platform range plus `f6_zone_margin_m` [300] at each end (geometry pipeline, plan section
 6). **Clipped zones**: when two stations' zones would overlap on a line, the geometry
 pipeline ends both at the midpoint between their platform ranges, so they meet at one
-point and each is shorter than platform plus 300 m. In geometry 2026-12-20.1 this applies
+point and each is shorter than platform plus 300 m. In geometry 2026-12-20.1 this applied
 to Haifa HaMifratz Central (coast line) and HaMifratz Central on the Emek line, which
-meet at coast km 26.060. The filter needs no special case: it uses `zone_m` as given.
+met at coast km 26.060; in 2026-12-20.2 and 2026-12-20.3 no zone is clipped. The filter
+needs no special case: it uses `zone_m` as given.
+**Zones at a line end**: from geometry 2026-12-20.3, a zone that runs to the end of a line
+ends at exactly the line's `length_m`. Up to 2026-12-20.2 it was rounded to a whole metre and
+could stop up to 0.5 m short of the end, so a fix clamped to the line's end lay outside the
+zone. Compare with `zone_m` as given, ends included, and do not round `m` or `length_m`.
 **Carried zones**: from geometry 2026-12-20.2, a zone that reaches a line end is carried
 over the junction onto the adjoining line as an extra `on` entry marked `"carried": true`
 in the phone bundle (`carried_from` in the server files).
 It is a zone of the same station like any other.
 **Same place**: `f6_same_place` lists groups of station ids that are one place [HaMifratz
-Central, which geometry 2026-12-20.2 holds under one id per line]. Before anything else
+Central, which every geometry up to 2026-12-20.3 holds under one id per line]. Before anything else
 the filter merges each group into one station: its id is the first id of the group that
 the bundle has, its place in bundle order is that of the group's earliest station, and its
 `on` entries are those of all members in bundle order; it is underground when a member is.

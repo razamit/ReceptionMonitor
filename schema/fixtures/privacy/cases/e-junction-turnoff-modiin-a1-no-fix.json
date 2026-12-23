@@ -1,6 +1,6 @@
 {
-"case":{"case_id":"e-junction-turnoff-modiin-a1-no-fix","geometry":"2026-12-20.2","kind":"edge","rule":"F5","side":"real"},
-"recording":{"filter_version":1,"geom_version":"2026-12-20.2","wall_ms_at_t0":1797919200000,"ticks":[
+"case":{"case_id":"e-junction-turnoff-modiin-a1-no-fix","geometry":"2026-12-20.3","kind":"edge","rule":"F5","side":"real"},
+"recording":{"filter_version":1,"geom_version":"2026-12-20.3","wall_ms_at_t0":1797919200000,"ticks":[
 [0],
 [5000],
 [10000],
