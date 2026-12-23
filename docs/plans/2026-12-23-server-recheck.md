@@ -23,8 +23,8 @@ F7 step 6 to "cruise at v, then brake". It is merged into this branch before S1 
   run under 480 m can be slower than 8 m/s, but only for its own length, under 70 s. Checked: 53 such rides (v' down to
   6.98 m/s), 52 of them with a track stop of 460 s before the run. None refused, longest C7 stretch 465 s.
 
-The numbers marked **[again]** were measured on snapshots of that branch: the stored rides and the slow fits at 7881c32
-(F5 rule 1 changed, 806 stored cases), the rest at 74e6cf2. No rule here depends on the change between the two, but the
+The numbers marked **[again]** were measured on snapshots of that branch: the stored rides, the `special` and `signal` kinds
+and the slow fits at 7881c32 (F5 rule 1 changed, 806 stored cases), the rest at 74e6cf2. No rule here depends on the change between the two, but the
 branch is still open. S3 measures them again after the merge.
 
 ## 1. The checks
