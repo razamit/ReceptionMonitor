@@ -5,9 +5,8 @@ Scope: rules A, B, E, H and the text they rest on; migration 20261223300400; the
 The other half (rules C, D, F, G and the harness) is another reviewer's.
 
 **State: S1, S2 and S3 are done, by two runs of the reviewer (the first stopped at its context limit after S1).**
-Two harness kinds of S2 (`sequences`, `concurrency`) were still waiting for the shared machine lock when this
-was written; the last section says what they gave, or that they did not run. The lists "Not checked" say
-what is missing.
+Two harness kinds of S2 (`sequences`, `concurrency`) ran later, collected by the conductor; the last section has
+their result. The lists "Not checked" say what is missing.
 
 **Verdict for this half: no blocker.** Rules A, B, E and H and migration 20261223300400 do what the plan
 says, and every limit I tried by running sits where the plan puts it. Two should-fix findings: 1 (the zone
@@ -278,3 +277,7 @@ until after 12:15, and it had three of its four parts still to go. The two kinds
 script, each under the lock, against the review's own database. Their answers go to two log files outside
 the repository. Until someone reads them, S2 rests on the 30 rides above: old against new, and three
 finishes at once. Whoever reads them adds the two result lines here.
+
+**Result, added by the conductor** (2026-12-24, on this review's own database, functions as migrated):
+`sequences --count 60 --seed 9312`: 60 of 60 cases pass (at 12:23). `concurrency --count 40 --seed 9312`: 40 of 40
+cases pass (at 13:23).
