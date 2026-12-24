@@ -204,3 +204,41 @@ core-privacy 19 tests, 0 failures, 1 skipped (generated cases, no `PRIVACY_CASES
 match, 0 property failures on them (592 with rides). core-upload 74 tests, 0 failures, 2 skipped.
 
 Not run in S2: the app module, core-model, the end to end test against a local stack, the model's own tests.
+
+## Fixes after the review (2026-12-24)
+
+Merged first, without a conflict: main (c574d09), then `w04-f6-station-clip` (35126e0). Findings are from
+`docs/reviews/W11-leg-port-review.md`.
+
+**S2a-1, the 5 hour recording that was lost.** `RecordingSession.tick` asks `reachedMaxDuration` again on the time it
+is about to store. At 18,000,000 ms or later the tick is not stored and the recording ends with `MAX_DURATION`.
+
+- The filter refuses a span of more than 18,000,000 ms (`>`, in ms, last tick minus first). The recorder stops at `>=`,
+  counted from the start, which is never after the first tick. So the longest possible span is 17,999,999 ms.
+- The server's 3,600 samples hold: slots 0 to 3,599 at most. Its `t_offset_s` limit of 18,000 holds too.
+- Ticket 0041's rule is untouched. It runs before the tick; the new check only ends the loop.
+- Two tests in `RecordingSessionTest`: a stall of 5.0 and 5.1 s inside the last tick, and one of 4.999 s, whose tick is
+  stored at 17,999,999 ms. Before the fix (16 tests, 1 failed): the first failed at its 5.0 s step, with a last tick at
+  18,000,000 ms; it did not reach the 5.1 s step. The second passed, as it should.
+- **iOS does not have this fault** (`RecordingManager.tickLoop` on `port-legs-ios`, read, not run). It reads the clock once,
+  checks that value against the limit and stores the same value; the radio is read after it.
+
+**S1-2 and S2b-1, S1 or Sn moves inward.** The reviewer's switches on the 850 stored cases and the unit tests, in a
+copy in /tmp. With every switch off all 850 match.
+
+| Mutant | Stored cases that fail | Unit test that fails |
+|---|---|---|
+| 1, S1 named by F7 does not move inward | `e-stationclip-seed-600061-f7-at-both-ends` | `F7StationTest.theFirstStationMovesInwardWhenTheTickAfterItIsFar` (new) |
+| 2, Sn named by F7 does not move inward | **none of the 850** | `F7StationTest.theLastStationMovesInwardWhenTheTickBeforeItIsFar` (new) |
+| 9, F10 says too short before too long | `e-f10-too_long_and_too_short-over` | none |
+| 10, the cut beside the outermost extension tick (the model's old rule) | 6 of the 8 `e-stationclip-*` | 4 in `F7StationTest`, and invariant 9 |
+
+- The seeds could not give the Sn test: both move S1, and played backwards the model gives them `one_station`. The new
+  recording is Herzliya to the airport with 15 s without a tick just before the airport zone. The model gives the
+  same rides for it, both ways. A stored case for Sn is still missing, so iOS has nothing that pins it.
+
+**Port list of W04.** The case count is 850. Invariant 9 is in `Invariants.check`, so `PropertyTest` runs it on every case.
+With mutant 10 it reports 2 samples in each `fix-back-out` and 39 in `stand-at-the-stop-arrive`, as the review counted.
+
+**S2b-3.** The stored case above holds F10's order, so no unit test was added.
+
