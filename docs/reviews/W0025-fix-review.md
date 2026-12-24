@@ -28,9 +28,8 @@ The fixes are text only, in the plan and in the sentence for the owner. No code 
   the text below.
 
 Stopping points F1, F2a and F2b are written. The verdict is about the fix itself. **The judges of the harness (G2) are
-not tested yet**: no fault was planted under `broken`, `prefix` or `_rounding`, and this report has no section "The
-judges". The context guard spoke once for each of three helpers; the third wrote F2b's rest and the verdict, and its
-handoff names what is left for the judges.
+tested in part**: faults were planted under `_rounding` and under `broken` with `twin.py`, see "The judges" (findings
+G2-1 and G2-2, both should fix, in the harness and not in the rules). `prefix`, `honest` and `legs` are not tested yet.
 
 ## F1, point 1: the SQL against the plan's text
 
@@ -476,6 +475,130 @@ So the decision stands. Text is enough, on the condition that the plan says "doe
 > stay inside the station, because the server allows 3 m of error in every position. So a ride can show 8 minutes at a
 > signal and then 3 minutes just outside the station. The app publishes the same minutes when the 3 minutes are inside
 > the station, so nothing longer gets out, only 3 m further from the platform.*
+
+## The judges
+
+Could a judge of the harness pass something that it should fail? Each judge got planted faults, on the review's own
+database, and the question was what it said. Scripts: `W0025-review-tests/fix/judge_rounding.py`, `judge_broken.py`,
+`judge_broken_stays.py`, `judge_twin.py`, with `judges_common.py`. Findings of this section are numbered G2-1 and up.
+
+### `_rounding` (`recheck_checks.py`)
+
+**The ride.** `recheck/21/1`, tamper `edge_stand`: a stand as the last six samples, at the edge of Ashkelon's zone. With the
+stand moved two units of the fifth decimal of the longitude (about 1.9 m), the model on the phone's track answers C3 and
+the model on the server's full track accepts the ride, and the accepting answer is in `near`. That is a true rounding
+case: the database accepts, the judge prints `rounding` and passes the ride. The control is the same ride with the stand
+moved 5.7 m, which both tracks accept; it is close to a limit too (`near` holds C3).
+
+**The faults.** Thirteen, each a change of what the judge is given as the database's answer or as the state read back.
+The database itself was not changed.
+
+| Fault | On the rounding ride | On the control |
+|---|---|---|
+| none | pass, counted as rounding | pass |
+| the answer of the finish says `quarantined` | **pass** | FAIL |
+| the answer has http 500 | **pass** | FAIL |
+| the answer names check C4 | FAIL | FAIL |
+| the answer and the row say `quarantined` | **pass** | FAIL |
+| the row has trust `attested` | **pass** | FAIL |
+| the row stays `open` | **pass** | FAIL |
+| the row says `quarantined` | **pass** | FAIL |
+| the row has no chunks | **pass** | FAIL |
+| the counters are empty | **pass** | FAIL |
+| a stub is written beside the ride | **pass** | FAIL |
+| the two stations are swapped | FAIL | FAIL |
+| the from station is another | FAIL | FAIL |
+| the row is not staged, no stub is written | no fault on an accepted ride | the same |
+
+**Is that right? No.** On a ride that it counts as rounding the judge looks at the name of the check and the two
+stations and drops every other difference: `problems = []` in `RecheckReport.run`. The state after the ride is not even
+compared, because the comparison stops at the first answer that differs. The module's first paragraph says that the
+status, the trust and the state are compared for every ride and that nothing is left out. For a rounding ride that does
+not hold. On every other ride it does: the control fails all eleven faults that change something.
+
+A wrong outcome of the re-check itself is not forgiven. The answer must be one of `near` and the model on the full
+track must give it too, so a database that takes a ride which the full track refuses still fails. I found no way to get
+`[None, None, None]` into both.
+
+- **G2-1, should fix.** `_rounding` forgives the whole ride, not only the difference in the check. A fault in the status,
+  the trust, the row, the chunks, the counters or the stub passes on exactly the rides that lie at a limit. Reach: rare,
+  0 rounding rides in the 72 `broken` rides here and 0 in the conductor's last 1,000, and the ceiling is 2 percent. The
+  fix is small: on a rounding ride compare the answers and the state with the model run on the full track, or at least
+  check that status, http code and the kind of state (a row for an accepted ride, a stub for a refused one) fit the
+  database's own check.
+
+### `broken` (`recheck_checks.py`, `_broken` and `why_it_passes`)
+
+**The rides.** 72 rides of `run_model_cases.py broken --count 72 --seed 1`, kept in a file. On the unchanged database:
+72 of 72 pass, 52 refused, 20 taken, rounding 0. The model's letters of the refused: D 21, C 14, BC 13, CG 2, BCG 2. By
+the labels 32 rides hold more than 180 s off the train, 4 of them are taken, each with a reason (3 another recording, 1
+within the position slack).
+
+**The faults**, one at a time in the database, taken out after each run: rule C off and rule D off (a function of the
+name `app.leg_recheck` calls the real one and strikes the letter), H.2 off (`stood` emptied), all of `leg_recheck` off,
+and H.1 off (the margin of "no sample in the end station" made 1,000 km at both ends).
+
+| Fault | Rides it lets through | Fail by the model's answer | Above 180 s off the train (gps, as the judge counts) | The judge by labels fails | It is silent on |
+|---|---|---|---|---|---|
+| C off | 14 (letters C) | 14 | 1 | 1 | 13 |
+| D off | 21 (letters D) | 21 | 16 | 16 | 5 |
+| all of `leg_recheck` off | 35 | 35 | 17 | 17 | 18 |
+| H.2 off | 0 | 0 | 0 | 0 | 0 |
+| H.1 off | 0 | 0 | 0 | 0 | 0 |
+
+No ride was counted as rounding and none that the unchanged database takes was refused. The run as a whole ends with a
+failure for C and for D, twice over: every ride let through differs from the model's answer, and every ride above 180 s
+is failed by the labels with `NO REASON` (no twin, and the model refuses it with and without the slack).
+
+**Is that right?** For the 17 rides it fails, yes. For the rides it is silent on, in part:
+
+- D off, 5 rides: three hold only samples on the train, two hold 114 s and 150 s on foot. Below the limit of 180 s, as
+  the judge says it works.
+- C off, 13 rides: the judge counts 0 s off the train for each of them. By the labels, **9 of them hold between 260 and
+  900 s off the train**, as interpolated samples only: the phone had no fix while the rider was indoors or at home, and
+  the ride shows that time as samples on the track between two fixes (`judge_broken_stays.py`: 260, 546, 580, 326, 801,
+  900, 540, 525 and 430 s). In eight the two fixes lie 700 to 3,000 m apart. In `broken/1/34` they lie 58 m apart:
+  326 s in one place. `off_s` is the longest time between gps samples in a row, so these rides are never a failure,
+  whatever their length. They are printed in the list "a stay without a fix, interpolated", and the run ends with a
+  failure only because of the model.
+
+- **G2-2, should fix.** The judge by labels cannot fail a ride for time off the train that the ride shows as interpolated
+  samples. With rule C off it failed 1 of the 14 rides let through. If the model and the SQL shared a gap in rule C, this
+  judge is the one that should show it, and for this kind of ride it would only add a line to a list.
+  It also touches the number given to the owner. In the conductor's own run of 1,000 rides on the unchanged database
+  (seed 9509, read from its kept file, not run again) ride `broken/9509/597` is taken: 385 s off the train by the labels,
+  76 interpolated samples between two gps samples of 5.51 and 2.73 m/s, 2,863 m apart, so 7.4 m/s where a train makes 8.
+  It is not among the rides counted as "more than 180 s off the train". Asked directly, `why_it_passes` gives it a
+  reason, "within the position slack": the model refuses it with a tolerance of 0 and of 0.5 m and takes it from 1 m on.
+  So the ride falls under the accepted limit, but the count leaves it out, and "inside the position tolerance" here
+  means a tolerance that adds up over 77 steps, not 3 m at one place. To fix: count the time off the train over samples
+  of any source (or make the kind "a stay without a fix" above 180 s a failure without a reason), and run the 1,000
+  again for the number.
+- **G2-3, note.** `broken` says nothing about rule H. No ride of the 72 is refused by H alone, so H.1 off and H.2 off
+  change no answer. B and G never stand alone either (BC, CG, BCG). The four switches make rides for C and D. Rule H
+  rests on `recheck`, `ends` and the mutants, which this part did not test.
+
+### `twin.py`
+
+Three rides that pass with the reason "another recording" (`broken/1/17`, `1/33`, `1/61`: 1,084, 637 and 263 samples).
+For each the twin recording was built the way `twin_of` builds it, and the module's comparison was asked about that
+recording against an upload that differs in one way.
+
+| The upload differs by | Answer, all three rides |
+|---|---|
+| nothing | the same ride, 0.00 m |
+| another end station, another start station, the two swapped | refused: stations |
+| one speed 0.01 m/s higher, one speed left out | refused: speed |
+| one gps place 1.1 m north | the same ride, 1.11 m |
+| one gps place 2.2 m north, 3.3 m north | refused: a sample 2.2 m, 3.3 m away |
+| one accuracy 0.1 m higher | refused: accuracy |
+| one offset a second later | refused: offset |
+| one gps sample called interpolated | refused: source |
+| the last sample left out | refused: 1,084 samples of 1,083 |
+
+`twin_of` itself, given another end station or the two swapped, finds no twin. **Right.** The 1.1 m that pass are the
+2 m that the module states as "the same ride". The three rides hold no interpolated sample, so the 2 m for
+interpolated samples were not put to the test. No finding.
 
 ## What I found right
 See "What matches the plan" above. In short: the SQL says what the plan says in every sentence I compared, the three rules
