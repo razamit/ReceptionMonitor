@@ -461,6 +461,7 @@ they fail when it is switched off:
 | `prefix` | three older filters, each with the `params.json` of its commit | see below |
 | `config` | all keys of `filter_recheck` | equal to `params.json` |
 | `near` (new) | `station_near`, the tunnel ranges, the path scan of rule A and the line scan of section 1, per version | equal to the model; no own line lost |
+| `ends` (new, *(S5)*) | generated rides at every limit of A, B, E and H, per version | every part of the answer equal to the model; rounding differences named and counted |
 
 `prefix` baselines: 2205a57^ (before round 1), f7648b7^1 (before round 2) and f7648b7 (before round 3). The ticket's
 other name for the second one, 60ffd50^, is wrong: it already holds round 2's leg rule and gives the same 66 rides as
