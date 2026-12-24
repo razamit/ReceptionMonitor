@@ -235,10 +235,25 @@ copy in /tmp. With every switch off all 850 match.
 
 - The seeds could not give the Sn test: both move S1, and played backwards the model gives them `one_station`. The new
   recording is Herzliya to the airport with 15 s without a tick just before the airport zone. The model gives the
-  same rides for it, both ways. A stored case for Sn is still missing, so iOS has nothing that pins it.
+  same rides for it, both ways. A stored case for Sn is still missing, so no shared case pins it for iOS.
 
 **Port list of W04.** The case count is 850. Invariant 9 is in `Invariants.check`, so `PropertyTest` runs it on every case.
 With mutant 10 it reports 2 samples in each `fix-back-out` and 39 in `stand-at-the-stop-arrive`, as the review counted.
 
 **S2b-3.** The stored case above holds F10's order, so no unit test was added.
 
+**Last run**, on e19cf25 plus text, from `android/` under `flock /tmp/rm-heavy.lock`: `./gradlew --no-daemon
+--max-workers=2 --continue :core-model:test :core-privacy:test :core-nettest:testDebugUnitTest
+:core-recorder:testDebugUnitTest :core-upload:testDebugUnitTest :app:testDebugUnitTest`: BUILD SUCCESSFUL.
+
+| Module | Tests | Failed | Skipped |
+|---|---|---|---|
+| core-model | 23 | 0 | 0 |
+| core-privacy | 21 | 0 | 1 (generated cases, no `PRIVACY_CASES_DIR`) |
+| core-nettest | 71 | 0 | 3 (`WorkerIntegrationTest`) |
+| core-recorder | 130 | 0 | 0 |
+| core-upload | 82 | 0 | 2 (`LocalStackE2eTest`, the generated client cases) |
+| app | 113 | 0 | 0 |
+
+850 of 850 stored cases match, 603 with rides, 0 property failures on them. Not run: release unit tests, the
+generated sets, mutants 3 to 8, a phone.
