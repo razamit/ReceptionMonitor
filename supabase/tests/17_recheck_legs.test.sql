@@ -6,7 +6,7 @@
 -- HaMifratz and Center are at 26391 and 30557 m.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(164);
+select plan(168);
 
 -- ---- making rides (as in test 16) ------------------------------------------------------------
 -- Rows {line, m, v, src, dt}: dt is the time to the next row. go: from m0 up to, not at, m1.
@@ -57,13 +57,16 @@ end $$;
 
 -- ---- C, train steps ----------------------------------------------------------------------------
 -- A slow fix at the start of the ride is in the part before the first group: never a track stop.
--- The step from it would be chain towards the ride's end, but for a gap of 16 s farther on.
+-- The step from it is never chain (rule S of ticket 0050). From a fix without a speed it is chain towards the
+-- ride's end, unless a gap of 16 s farther on ends the chain.
 create function pg_temp.gap(m0 double precision, m1 double precision default 95020) returns jsonb language sql as $$
   select pg_temp.train(m0, 90000) || pg_temp.at(90000, 16) || pg_temp.train(90480, m1) $$;
 select pg_temp.limits('a train', '', pg_temp.train(82200, 95020));
 select pg_temp.limits('C: 106 m in 15 s', '', pg_temp.at(82200, 15, 5) || pg_temp.gap(82306));
 select pg_temp.limits('C: 105.9 m in 15 s', 'C', pg_temp.at(82200, 15, 5) || pg_temp.gap(82305.9));
-select pg_temp.limits('C: the same as chain, without the gap', '', pg_temp.at(82200, 15, 5) || pg_temp.train(82305.9, 95020));
+select pg_temp.limits('C: the same without the gap', 'C', pg_temp.at(82200, 15, 5) || pg_temp.train(82305.9, 95020));
+select pg_temp.limits('C: from a fix without a speed, with the gap', 'C', pg_temp.at(82200, 15, null) || pg_temp.gap(82305.9));
+select pg_temp.limits('C: from a fix without a speed, without the gap', '', pg_temp.at(82200, 15, null) || pg_temp.train(82305.9, 95020));
 select pg_temp.limits('C: a gap of 16 s and 114 m between fast fixes', '', pg_temp.train(82200, 85200) || pg_temp.at(85200, 16) || pg_temp.train(85314, 95020));
 select pg_temp.limits('C: 113.9 m', 'C', pg_temp.train(82200, 85200) || pg_temp.at(85200, 16) || pg_temp.train(85313.9, 95020));
 select pg_temp.limits('C: the ride''s outer sample, 16 s and 114 m before the first fix', '', pg_temp.at(82200, 16, null, 'interpolated') || pg_temp.train(82314, 95020));

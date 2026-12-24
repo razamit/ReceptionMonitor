@@ -36,10 +36,13 @@ $$;
 
 -- ---- C and D -----------------------------------------------------------------------------
 -- How many gps steps, counted from one end of the ride, are F7 chain: at most p_max_gap_s long,
--- the outer sample with a speed of p_vmin or more or without one, and no row of the steps
--- without a speed slow for certain. The arrays hold the steps from that end inward.
+-- both samples with a speed of p_vmin or more or without one, and no row of the steps without a
+-- speed (that of the outer sample) slow for certain. The inner sample counts too, because the
+-- filter counts its chain from a moving fix: a sample at rest is never part of it. The arrays hold
+-- the steps from that end inward, and the samples, one more: step k has the outer sample k and the
+-- inner sample k + 1.
 create function app.chain_length(p_seconds int[], p_metres double precision[], p_lines text[], p_dirs int[],
-  p_outer_speeds double precision[], p_vmin double precision, p_slack_m double precision, p_max_gap_s int)
+  p_speeds double precision[], p_vmin double precision, p_slack_m double precision, p_max_gap_s int)
 returns int
 language plpgsql immutable set search_path = ''
 as $$
@@ -52,8 +55,9 @@ declare
 begin
   loop
     if n < coalesce(cardinality(p_seconds), 0)
-       and coalesce(p_seconds[n + 1] <= p_max_gap_s and coalesce(p_outer_speeds[n + 1] >= p_vmin, true), false) then
-      if p_outer_speeds[n + 1] is null then
+       and coalesce(p_seconds[n + 1] <= p_max_gap_s and coalesce(p_speeds[n + 1] >= p_vmin, true)
+                    and coalesce(p_speeds[n + 2] >= p_vmin, true), false) then
+      if p_speeds[n + 1] is null then
         row_from := coalesce(row_from, n + 1);
         n := n + 1;
         continue;
@@ -240,7 +244,7 @@ begin
     chain_start := app.chain_length(secs, metres, lines, dirs, speeds, vmin, slack, max_gap);
     select m - app.chain_length(array_agg(k.d order by k.o desc), array_agg(k.l order by k.o desc),
                                 array_agg(k.line_id order by k.o desc), array_agg(k.dir order by k.o desc),
-                                array_agg(speeds[k.o + 1] order by k.o desc), vmin, slack, max_gap)
+                                (select array_agg(s.v order by s.o desc) from unnest(speeds) with ordinality s(v, o)), vmin, slack, max_gap)
     into chain_end
     from unnest(secs, metres, lines, dirs) with ordinality k(d, l, line_id, dir, o);
 

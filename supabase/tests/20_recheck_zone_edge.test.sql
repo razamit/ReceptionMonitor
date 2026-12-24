@@ -7,7 +7,7 @@
 -- Binyamina's ends at 71175 m, Caesarea's is 73532 to 74378 m, Hadera West's starts at 81236 m.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(97);
+select plan(121);
 
 -- ---- making rides (as in test 17) ------------------------------------------------------------
 -- Rows {line, m, v, src, dt}: dt is the time to the next row. go: from m0 up to, not at, m1.
@@ -122,6 +122,9 @@ select is(pg_temp.stood(0,73900,0, 5,73900,0, 10,74390,0, 15,81240,0, 20,81240,0
 select is(pg_temp.stood(0,73900,9, 5,73900,9), '', 'stood: one moving group and no part');
 select is(pg_temp.stood(0,73000,30, 5,73150,30, 10,73300,30, 15,73530,-1, 20,73530,9), '', 'stood: a chain step with a speed is no stand step');
 select is(pg_temp.stood(0,73000,30, 5,73150,30, 10,73300,30, 15,73530,-1, 20,73530,-1), 'caesarea-pardes-hana', 'stood: one without a speed is');
+select is(pg_temp.stood(0,73700,30, 5,73900,-1, 10,73900,9), '', 'stood: a chain step from a fix without a speed is none');
+select is(pg_temp.stood(0,73700,30, 5,73900,0, 10,73900,9), 'caesarea-pardes-hana', 'stood: from a fix at rest it is one, rule S');
+select is(pg_temp.stood(0,73900,9, 5,73900,0, 10,74100,30), 'caesarea-pardes-hana', 'stood: and to one');
 -- Alone of at most 480 s: another stop before it does not matter here.
 create function pg_temp.legs(p jsonb) returns text language sql as $$
   select array_to_string(l.failed, ' ') || '/' || array_to_string(l.stood, ' ') from app.leg_recheck('2026-12-20.3', pg_temp.exact(p)) l $$;
@@ -152,6 +155,21 @@ create function pg_temp.to_motzkin(at_m double precision, seconds int) returns t
 select is(pg_temp.to_motzkin(20807, 175), 'akko > kiryat-haim ', 'H: 175 s in Kiryat Motzkin at the end, 1 m inside');
 select is(pg_temp.to_motzkin(20758, 175), 'akko > kiryat-haim ', 'H: 50 m inside');
 select is(pg_temp.to_motzkin(20807, 185), 'akko > kiryat-haim D', 'H: 185 s are a stay on the way');
+
+-- ---- S: a last fix at rest is no F7 chain --------------------------------------------------------------------
+-- The chain from the ride's start reaches its last gps sample. Then the interpolated samples that decision 36 accepts.
+create function pg_temp.slow_end(seconds int, v double precision, tail_s int default 15) returns jsonb language sql as $$
+  select pg_temp.train(71300, 81050) || pg_temp.at(81050, seconds) || pg_temp.at(81050, 5, v)
+         || coalesce((select jsonb_agg(pg_temp.at(81050, 5, null, 'interpolated')->0) from generate_series(1, tail_s / 5)), '[]') $$;
+select pg_temp.limits('S: a last fix at rest 15 s after a fast one, and 15 s interpolated', 'C', pg_temp.slow_end(15, 0));
+select pg_temp.limits('S: 7.9 m/s', 'C', pg_temp.slow_end(15, 7.9));
+select pg_temp.limits('S: 8 m/s', '', pg_temp.slow_end(15, 8));
+select pg_temp.limits('S: 5 s', 'C', pg_temp.slow_end(5, 0));
+select pg_temp.limits('S: a step of 1 s is not slow for certain', '', pg_temp.slow_end(1, 0));
+select pg_temp.limits('S: without the interpolated samples', 'C', pg_temp.slow_end(15, 0, 0));
+select pg_temp.limits('S: without a speed it passes, a stated limit', '', pg_temp.slow_end(15, null));
+select pg_temp.limits('S: the same 16 s later does not', 'C', pg_temp.slow_end(16, null));
+select pg_temp.limits('S: the interpolated samples alone, decision 36', '', pg_temp.train(71300, 81050) || pg_temp.at(81050) || (select jsonb_agg(pg_temp.at(81050, 5, null, 'interpolated')->0) from generate_series(1, 3)));
 
 -- ---- two stations at one place on the line ------------------------------------------------------------------
 -- Binyamina's zone goes on to 73536 m, 4 m into Caesarea's: up to 73539 m both hold a fix.
@@ -217,6 +235,9 @@ select is(pg_temp.finish(3, pg_temp.wire(pg_temp.from_binyamina(71176, 10))), '4
 select is(pg_temp.finish(4, pg_temp.wire(pg_temp.back(pg_temp.from_binyamina(71176, 10)))), '422 invalid C3', 'finish: and at its end');
 select is(pg_temp.finish(5, pg_temp.wire(pg_temp.from_binyamina(71174, 1150))), '422 invalid C3', 'finish: 1,150 s there');
 select is(pg_temp.finish(6, pg_temp.wire(pg_temp.at(71176) || pg_temp.rest(71176, 460) || pg_temp.at(71176) || pg_temp.train(71350, 81200))), '200 accepted', 'finish: a track stop of 470 s there');
+select is(pg_temp.finish(8, pg_temp.wire(pg_temp.slow_end(15, 0))), '422 invalid C3', 'finish: a last fix at rest and 15 s interpolated');
+select is(pg_temp.finish(9, pg_temp.wire(pg_temp.back(pg_temp.slow_end(15, 0)))), '422 invalid C3', 'finish: the same at the ride''s start');
+select is(pg_temp.finish(10, pg_temp.wire(pg_temp.slow_end(15, null))), '200 accepted', 'finish: without a speed');
 select is(pg_temp.finish(7, pg_temp.wire(pg_temp.train(71300, 74500) || pg_temp.go('coast', 74500, 80000, 30, null, 'extrapolated') || pg_temp.train(80000, 81200))),
   '422 invalid C3', 'finish: a run in the middle of the ride is refused and does not raise');
 
