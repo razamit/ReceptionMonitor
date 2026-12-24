@@ -77,8 +77,8 @@ create function pg_temp.first_steps(m double precision) returns jsonb language s
   select pg_temp.at(82200, 5, null) || pg_temp.at(82200 + m, 5, 7.9) || pg_temp.go(82200 + 2 * m, 90000) || pg_temp.at(90000, 16) || pg_temp.go(90480, 95020) $$;
 select pg_temp.legs('C: a chain step without a speed is in the row, 30 m and 30 m', 'C', pg_temp.first_steps(30));
 select pg_temp.legs('C: 40 m and 40 m', '', pg_temp.first_steps(40));
-select pg_temp.legs('C: steps inside a station part two rows that are slow only together', '', pg_temp.go(71325, 73525) || pg_temp.at(73525) || pg_temp.at(73555, 5, 0)
-  || pg_temp.at(73950, 5, 0) || pg_temp.at(74370, 5, 0) || pg_temp.go(74400, 81200));
+select pg_temp.legs('C: steps inside a station part two rows that are slow only together', '', pg_temp.go(71325, 72325) || pg_temp.at(72325, 16) || pg_temp.go(72805, 73525)
+  || pg_temp.at(73525) || pg_temp.at(73555, 5, 0) || pg_temp.at(73950, 5, 0) || pg_temp.at(74370, 5, 0) || pg_temp.go(74400, 78000) || pg_temp.at(78000, 16) || pg_temp.go(78480, 81200));
 
 -- ---- C, track stops --------------------------------------------------------------------------------------------
 select pg_temp.legs('stop: a step of 16 s and 114 m in it', 'C', pg_temp.go(82200, 85000) || pg_temp.stand(85000, 200) || pg_temp.at(85000, 16, 0)

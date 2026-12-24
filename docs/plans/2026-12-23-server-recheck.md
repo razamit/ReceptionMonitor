@@ -506,7 +506,10 @@ the old F7 profile, so their runs can also fail A5.
 model, plus 1,000 fresh honest rides with no refusal but 0032. The kinds `validation`, `sequences`, `limits` and
 `concurrency` run again, since every ride passes the new rules.
 
-**Mutants**: each limit moved, each rule off, each `coalesce` dropped, 20 or more; a survivor gets a test.
+**Mutants**: each limit moved, each rule off, each `coalesce` dropped, 20 or more; a survivor gets a test. *(S8)*
+`supabase/harness/run_mutants.py` applies them to copies of the database; the lists are in `mutants_track.py`,
+`mutants_ends.py` and `mutants_legs.py`. The tests for survivors are pgTAP 18 (the pieces) and 19 (rides). CI runs pgTAP
+and no random kind, so a mutant that only a random run catches counts as a survivor.
 
 ## 6. Merge order
 1. `fix4-w04-f7-profile` into this branch. It writes the privacy fixtures again.
