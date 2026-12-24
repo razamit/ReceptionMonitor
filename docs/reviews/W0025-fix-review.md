@@ -28,8 +28,11 @@ The fixes are text only, in the plan and in the sentence for the owner. No code 
   the text below.
 
 Stopping points F1, F2a and F2b are written. The verdict is about the fix itself. **The judges of the harness (G2) are
-tested in part**: faults were planted under `_rounding` and under `broken` with `twin.py`, see "The judges" (findings
-G2-1 and G2-2, both should fix, in the harness and not in the rules). `prefix`, `honest` and `legs` are not tested yet.
+tested, except `honest` and `legs`**: faults were planted under `_rounding`, `broken` with `twin.py`, and `prefix`, see
+"The judges". Two of them pass something they should fail: `_rounding` forgives the whole ride and not only the check
+(G2-1), and the judge by labels of `broken` does not count time off the train that is interpolated (G2-2). Both are
+should fix, in the harness and not in the rules, and neither changes the verdict. The scripts for `honest` and `legs`
+are written and were not run.
 
 ## F1, point 1: the SQL against the plan's text
 
@@ -600,6 +603,74 @@ recording against an upload that differs in one way.
 2 m that the module states as "the same ride". The three rides hold no interpolated sample, so the 2 m for
 interpolated samples were not put to the test. No finding.
 
+### `prefix` (`older_filters.py`, `older_predicates.py`, `slow_end.py`)
+
+**The rides.** `run_privacy_fixtures.py prefix` on the unchanged database, with a dump: 710 rides of the three older
+filters differ from today's. 341 are condemned by a predicate, 329 of them refused (all with C3), 12 taken and
+explained, 0 FAIL. The numbers equal the conductor's run.
+
+**The faults.** Rule C off, then rule D off, planted as under `broken`. Every ride that the unchanged database refused
+was uploaded again with the runner's own upload, and a ride that was now taken got the verdict of `older_filters.judge`
+(`judge_prefix.py`). The run of the harness ends with a failure exactly when one verdict is FAIL.
+
+| Fault | Filter | Let through | Condemned, FAIL | Not condemned, only listed |
+|---|---|---|---|---|
+| C off | `2205a57^` | 68 | 48 | 20 |
+| C off | `f7648b7^1` | 68 | 48 | 20 |
+| C off | `f7648b7` | 0 | 0 | 0 |
+| D off | `2205a57^` | 42 | 42 | 0 |
+| D off | `f7648b7^1` | 43 | 43 | 0 |
+| D off | `f7648b7` | 41 | 41 | 0 |
+
+No ride let through was excused by `ALLOWED` or as a slow end. The 96 rides failed under C off are condemned by "slow
+into a zone" (42) or by "slow into a zone" with "stay" (54). The 126 failed under D off are condemned by "stay".
+
+**Is that right?** For the condemned rides, yes: each one let through is a FAIL line and the run ends with exit code 1.
+For a fault on a part of the recordings, it depends on the part:
+
+- A fault in rule D that reaches one condemned ride ends with a failure in all three filters.
+- A fault in rule C ends with a failure only when it reaches one of the 48 rides with a slow stretch at a station zone.
+  **The 20 other rides that C off lets through, in each of the two older filters, change no verdict.** The predicates
+  do not condemn them, so they only move from "C3" to "taken" in the list of kinds: 6 "cut today on open track (too
+  long)", 6 "(no moving fix after it)", 2 "(out of sight)", 1 "(beside the track)" and 5 "shorter today". A database
+  whose rule C is off away from station zones passes `prefix`.
+- With the third filter alone (`--rev f7648b7`) rule C off passes: its 41 condemned rides are all stays.
+
+- **G2-4, note.** `prefix` guards rule C at station zones and rule D, not rule C on the open track. That follows from
+  the predicates as the module states them ("slow into a zone" asks for a fix in a station zone), so it is a limit and
+  not a fault of the judge, but the module's text does not say it. The open track rests on the comparison with the
+  model in `recheck` and `broken`. A cheap guard: fail when a ride of a kind "cut today on open track (too long)" is
+  taken, since rule C is meant to refuse a long slow stretch wherever it lies.
+- Known and in a ticket, not tested again: `stay` looks at one run at a time.
+- Not planted: H.1 and H.2 under `prefix` (the run was stopped after D to keep to the budget), and a fault that lets
+  through a ride whose only fault is a slow end. Such a ride would pass as "allowed" by `SLOW_ENDS_PASS`; on the
+  unchanged database all 8 rides of that kind are taken already, so no fault can add one from these recordings.
+
+### `honest` and `legs`: not tested
+
+`judge_honest.py` and `judge_legs.py` are written and were **not run**: the context budget ended after `prefix`. From
+reading only, not from a run: `_honest` counts a quarantined ride as accepted, so an honest ride that both the model
+and the database quarantine is no failure of `honest`; and the tie of floats in `legs` compares the whole answer
+(rules, stations stood in, longest slow stretch) with the model at a tolerance moved by a micrometre, so it does not
+have the weak spot of `_rounding`.
+
+### Summary of the judges
+
+| Judge | Fault planted | What it said | Right? |
+|---|---|---|---|
+| `_rounding` | 13 changes of the answer and the state on a true rounding ride | 10 pass as rounding, 3 fail | No: G2-1, should fix |
+| `broken`, by the model | C off, D off, all leg rules off, on 72 rides | every ride let through fails (14, 21, 35) | Yes |
+| `broken`, by labels | the same | fails all 17 above 180 s by gps; silent on 9 with 260 to 900 s as interpolated samples | In part: G2-2, should fix |
+| `broken` | H.1 off, H.2 off | no ride changes | G2-3, note: the kind does not reach H |
+| `twin.py` | 13 one-way differences on 3 rides | refuses all but a place 1.1 m off (its stated 2 m) | Yes |
+| `prefix` | C off, D off | 96 and 126 FAIL, run fails; 40 rides let through are only listed | Yes for the condemned; G2-4, note |
+| `honest`, `legs` | none | scripts written, not run | not tested |
+
+None of the four findings changes the verdict on the fix. G2-1 and G2-2 are faults of the harness and should be fixed
+before its numbers are quoted again. G2-2 also means the count of rides "with more than 180 s off the train" given to
+the owner leaves out rides whose time off the train is interpolated: one such ride, 385 s, is in the conductor's run of
+1,000.
+
 ## What I found right
 See "What matches the plan" above. In short: the SQL says what the plan says in every sentence I compared, the three rules
 are separate and each has its own tests, and the changed assertions follow the plan.
@@ -617,6 +688,7 @@ are separate and each has its own tests, and the changed assertions follow the p
   equals the database's. The comparison of model and SQL on random rides is another helper's work and was not repeated.
 - What the ingest function (the HTTP layer) sends to the phone when `rpc.finish_ride` raises. Seen at the RPC only.
 - The numbers 3.78 m, 0.97 m and 7.07 m of the plan were taken as measured by the first review, not measured again.
-- The judges of the harness (`recheck_checks.py` with `twin.py`, `older_filters.py`, `older_predicates.py`, `slow_end.py`,
-  `_rounding`): read in part, no fault planted. The verdict above does not rest on them: it rests on the rides of F2a and
-  F2b, which were judged by the filter and the database directly.
+- The judges `honest` and `legs`: `judge_honest.py` and `judge_legs.py` are written, not run. Under `prefix` only rules C
+  and D were switched off, not H. Under `broken` rule H was switched off but no ride of the 72 depends on it. The 2 m of
+  `twin.py` for interpolated samples were not put to the test. The count of the conductor's 1,000 `broken` rides was not
+  run again with interpolated time off the train counted; one ride (385 s) was read from its kept file.
