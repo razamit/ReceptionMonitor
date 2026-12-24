@@ -2,16 +2,31 @@
 with their ground truth. For every ride that differs from the right filter's: does the model's
 finish refuse it, and if not, what does it publish that the right filter would not?
 
-usage: q2_faulty.py <first mutant> <count> [recordings per scenario]
-Harm of a ride that passes, by the generator's label of each tick: `off` is the longest time
-of samples in a row away from the train (home, walk, platform, vehicle, indoors) with a gps
-sample among them, and `wrong` a station of the server's pair that the journey never touched."""
+usage: q2_faulty.py <first mutant> <count> [recordings per family]
+Harm of a ride that passes:
+(a ride that passes A to H and fails the soft check C4 is quarantined and not published; it is
+counted apart and not measured)
+- `off`, by the generator's label of each tick: the longest time of samples in a row away from
+  the train (home, walk, platform, vehicle, indoors) with a gps sample among them. The labels of
+  that stretch are printed with their seconds.
+- `wrong`: a station of the server's pair that the journey never touched and that no ride of
+  the right filter from the same recording names.
+- `stay`, by position and the recording's speed: the longest span of gps samples in a row in one
+  station zone with no speed of 8 or more among them. The labels call a wait at a station on
+  the way "train", so `off` cannot see it.
+- `stop`, by position: the longest span of gps steps in a row slower than 8 m/s outside every
+  zone (a track stop).
+- `slow`, by position: the longest span of gps steps in a row slower than 8 m/s, in a zone or
+  not. A walk into a station is in neither of the two above.
+A ride is listed when off > 180, stay > 180, stop > 480, slow > 480 or wrong is not empty. `right` in its row
+is what the right filter publishes at most from the same recording (off, stay, stop). The right
+filter's own rides with off > 180 are printed first."""
 import contextlib
 import copy
 import inspect
 import sys
 
-from kit import G, GEOM, PARAMS, finish, wire  # first: sets the path
+from kit import CFG, G, GEOM, PARAMS, checks, finish, wire  # first: sets the path
 
 from gen.scenarios import World, build_trace  # noqa: E402
 from privacy_ref import classify, ends, legs, model  # noqa: E402
@@ -128,52 +143,147 @@ def filtered(rec, params, changes):
         return model.filter_recording(rec, G, params)["rides"]
 
 
-def harm(ride, pair, truth):
-    labels, best, start, has_gps = truth["labels"], 0, None, False
+ZONES = {}
+for _st in G.stations:
+    for _on in _st.on:
+        ZONES.setdefault(_on["line"], []).append((_on["zone_m"][0], _on["zone_m"][1], _st.id))
+
+
+def zone_of(s):
+    return next((sid for lo, hi, sid in ZONES.get(s["line"], ()) if lo <= s["m"] <= hi), None)
+
+
+def harm(ride, pair, truth, rec, right_names=()):
+    """(off, labels of that stretch, wrong, stay, stop, slow)."""
+    labels, best, start, has_gps, seen, detail = truth["labels"], 0, None, False, {}, {}
+    prev_t = None
     for s in ride["samples"]:
         if labels[s["tick"]] in ON_TRAIN:
-            start, has_gps = None, False
+            start, has_gps, seen, prev_t = None, False, {}, None
             continue
         start = s["t_offset_s"] if start is None else start
+        if prev_t is not None:
+            seen[labels[s["tick"]]] = seen.get(labels[s["tick"]], 0) + s["t_offset_s"] - prev_t
+        prev_t = s["t_offset_s"]
         has_gps = has_gps or s["loc_source"] == "gps"
-        if has_gps:
-            best = max(best, s["t_offset_s"] - start)
-    wrong = sorted(set(pair) - set(truth["journey"])) if truth.get("journey") else []
-    return best, wrong
+        if has_gps and s["t_offset_s"] - start > best:
+            best, detail = s["t_offset_s"] - start, dict(seen)
+    wrong = sorted(set(pair) - set(truth["journey"]) - set(right_names)) if truth.get("journey") else []
+    gps = [s for s in ride["samples"] if s["loc_source"] == "gps"]
+    stay, stay_from, stop, stop_from, slow, slow_from = 0, None, 0, None, 0, None
+    for a, b in zip([None, *gps], gps):
+        z = zone_of(b)
+        fast = rec["ticks"][b["tick"]]["fix"].get("speed_mps", -1) >= 8
+        if z is None or fast:
+            stay_from = None
+        else:
+            if stay_from is None or stay_from[0] != z:
+                stay_from = (z, b["t_offset_s"])
+            stay = max(stay, b["t_offset_s"] - stay_from[1])
+        crawl = (a is not None and a["line"] == b["line"]
+                 and abs(b["m"] - a["m"]) < 8 * (b["t_offset_s"] - a["t_offset_s"]))
+        if crawl:
+            slow_from = a["t_offset_s"] if slow_from is None else slow_from
+            slow = max(slow, b["t_offset_s"] - slow_from)
+        else:
+            slow_from = None
+        if crawl and zone_of(a) is None and z is None:
+            stop_from = a["t_offset_s"] if stop_from is None else stop_from
+            stop = max(stop, b["t_offset_s"] - stop_from)
+        else:
+            stop_from = None
+    return best, detail, wrong, stay, stop, slow
+
+
+def c4(samples):
+    """The soft check C4 as checks.soft_checks has it: such a ride is quarantined, not published."""
+    sc, fast, stop, start = CFG["server_checks"], False, False, None
+    for a, b in zip(samples, samples[1:]):
+        v = checks.chord_m(a, b) / (b["t_offset_s"] - a["t_offset_s"])
+        fast = fast or v > sc["c4_max_speed_mps"]
+        if v < checks.STOP_SPEED_MPS:
+            start = a["t_offset_s"] if start is None else start
+            stop = stop or b["t_offset_s"] - start > sc["c4_max_stop_s"]
+        else:
+            start = None
+    p1, p2 = (G.nearest(s["lat"], s["lon"]) for s in (samples[0], samples[-1]))
+    step = G.step((p1[1], p1[2]), (p2[1], p2[2]))
+    return fast or stop or step is None or step[0] < sc["c4_min_progress_m"]
 
 
 def key(ride):
     return [(s["tick"], s["lat"], s["lon"], s["loc_source"]) for s in ride["samples"]]
 
 
-first, count = int(sys.argv[1]), int(sys.argv[2])
-per = int(sys.argv[3]) if len(sys.argv) > 3 else 60
-world, traces = World(G, GEOM), []
-for flags, base in (({}, 780000000), ({"special": True}, 781000000), ({"signal": True}, 782000000)):
-    for seed in range(base, base + per):
-        truth = {}
-        rec, parts = build_trace(world, seed, truth=truth, **flags)
-        right = model.filter_recording(rec, G, PARAMS)["rides"]
-        traces.append((seed, parts, rec, truth, [key(r) for r in right],
-                       max([harm(r, (r["from_station"], r["to_station"]), truth)[0] for r in right], default=0)))
-print(f"{len(traces)} recordings; the right filter publishes at most {max(t[5] for t in traces)} s off the train")
-for name, changed, code in MUTANTS[first:first + count]:
-    params = copy.deepcopy(PARAMS)
-    params["filter"].update(changed)
-    differ, refused, passed, bad = 0, {}, 0, []
-    for seed, parts, rec, truth, right, base_off in traces:
-        for ride in filtered(rec, params, code):
-            if key(ride) in right:
-                continue
-            differ += 1
-            check, pair, names = finish(wire(ride["samples"]))
-            if check:
-                refused["".join(names)] = refused.get("".join(names), 0) + 1
-                continue
-            passed += 1
-            off, wrong = harm(ride, pair, truth)
-            if off > max(180, base_off) or wrong:
-                bad.append((seed, off, wrong, pair, ride["sample_count"], "|".join(p for p in parts if "fault" not in p)))
-    print(f"{name}: {differ} differ, {differ - passed} refused {refused}, {passed} pass, {len(bad)} of them harmful")
-    for row in sorted(bad, key=lambda r: -r[1])[:6]:
-        print("    ", row)
+def strip_speeds(rec, seed):
+    """A phone that gives no speed for most fixes (iOS writes -1): 60 percent, or all of them."""
+    import random
+    rng = random.Random(seed)
+    share = 1.0 if rng.random() < 0.3 else 0.6
+    for t in rec["ticks"]:
+        if "fix" in t and rng.random() < share:
+            t["fix"]["speed_mps"] = -1
+    return f"nospeed:{share}"
+
+
+FAMILIES = (("plain", {}, 780000000), ("special", {"special": True}, 781000000),
+            ("signal", {"signal": True}, 782000000), ("long_run", {"long_run": True}, 784000000),
+            ("nospeed", {}, 785000000), ("nospeed_special", {"special": True}, 786000000))
+
+
+def trace(world, family, seed):
+    flags = next(f for name, f, _ in FAMILIES if name == family)
+    truth = {}
+    rec, parts = build_trace(world, seed, truth=truth, **flags)
+    if family.startswith("nospeed"):
+        parts.append(strip_speeds(rec, seed))
+    return rec, parts, truth
+
+
+def measures(rides, truth, rec, names=()):
+    hs = [harm(r, (r["from_station"], r["to_station"]), truth, rec, names) for r in rides]
+    return [max((h[k] for h in hs), default=0) for k in (0, 3, 4, 5)] + [max(hs, key=lambda h: h[0], default=(0, {}))[1]]
+
+
+def main(first, count, per):
+    world, traces = World(G, GEOM), []
+    for family, _, base in FAMILIES:
+        for seed in range(base, base + per):
+            rec, parts, truth = trace(world, family, seed)
+            right = model.filter_recording(rec, G, PARAMS)["rides"]
+            names = {r[k] for r in right for k in ("from_station", "to_station")}
+            traces.append((seed, parts, rec, truth, [key(r) for r in right], measures(right, truth, rec), names))
+    tops = [max(t[5][k] for t in traces) for k in range(4)]
+    print(f"{len(traces)} recordings; the right filter publishes at most off {tops[0]} s, stay {tops[1]} s, stop {tops[2]} s, slow {tops[3]} s")
+    for seed, parts, _, _, _, base, _ in traces:
+        if base[0] > 180:
+            print("     right filter:", seed, base[0], base[4], "|".join(p for p in parts if "fault" not in p))
+    for name, changed, code in MUTANTS[first:first + count]:
+        params = copy.deepcopy(PARAMS)
+        params["filter"].update(changed)
+        differ, refused, passed, bad, soft = 0, {}, 0, [], 0
+        for seed, parts, rec, truth, right, base, names in traces:
+            for ride in filtered(rec, params, code):
+                if key(ride) in right:
+                    continue
+                differ += 1
+                check, pair, rules = finish(wire(ride["samples"]))
+                if check:
+                    refused["".join(rules)] = refused.get("".join(rules), 0) + 1
+                    continue
+                if c4(wire(ride["samples"])):
+                    soft += 1
+                    continue
+                passed += 1
+                off, detail, wrong, stay, stop, slow = harm(ride, pair, truth, rec, names)
+                if off > 180 or stay > 180 or stop > 480 or slow > 480 or wrong:
+                    bad.append((seed, off, detail, stay, stop, slow, wrong, pair, ride["sample_count"], ("right", *base[:4]),
+                                "|".join(p for p in parts if "fault" not in p)))
+        print(f"{name}: {differ} differ, {differ - passed - soft} refused {refused}, {soft} held back by C4, {passed} pass, {len(bad)} of them listed")
+        for row in sorted(bad, key=lambda r: -max(r[1], r[3]))[:12]:
+            print("    ", row)
+        sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main(int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 60)
