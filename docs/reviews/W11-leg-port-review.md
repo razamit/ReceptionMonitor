@@ -4,11 +4,40 @@ Reviewer: fresh helper (Fable 5.2, high), 2026-12-24. Branch `port-legs-android`
 diff `git diff main...HEAD` (android/core-privacy, android/core-upload). Sources: `schema/privacy/SPEC.md`,
 decisions 30 and 34, the port list in `docs/reports/W04.md`, the author's report `docs/reports/W11-leg-port.md`.
 
-Status: **S1, S2a and S2b done. S3 (overall verdict) not written yet.** S1 was written by the first reviewer, S2a and later
-by a second fresh helper (Fable 5.2) from the handoff.
+Status: **S1 to S3 done.** S1 was written by the first reviewer, S2a and S2b by a second fresh helper (Fable 5.2)
+from the handoff, S3 by a third (Fable 5.2, high) on the branch at 7a6f463, after the author's fixes.
 
 No product code was changed. Scripts are in `docs/reviews/W11-leg-port-tests/`. All runs of the port were made in
 a copy in `/tmp/w11rev` with one added test class (`ProbeTest.kt`, which only writes the port's results to files).
+
+## Verdict
+
+**Merge.** No blocker and no should-fix is open on this branch, and a field APK may be built from it.
+
+- The two should-fix findings are fixed and I ran both fixes: the recorder no longer stores a tick at or after
+  5 hours (ffd0eac), and the two rules that had no test now have one each (e99cab4; mutants 1 and 2 fail).
+- The blocker of the reference model (S1-1) is fixed in SPEC.md and in the model (92303de, merged here), in the
+  words S1 asked for. The Android filter needed no change for it and follows every changed sentence.
+- One run on the merged branch: 850 of 850 stored cases, 641 of 641 generated airport recordings equal to the
+  fixed model, 0 property failures on both sets (invariants 1 to 9, NI-1 to NI-4).
+
+What stays open is outside this branch: the same check of F6 step 2 on iOS (W19), one stored case that the model's
+set lacks (finding 9), and the app notes of ticket 0045.
+
+### All findings
+
+| No | Was | Severity | What | State |
+|---|---|---|---|---|
+| 1 | S1-1 | blocker for the model and for iOS, not for this branch | The model's `clip` published a leg's own ticks inside the zone of the end station that F7 named. Failing input: `h2-stand` (39 samples in the airport zone). Fix: F7 only names the station, the leg's ticks set the cut | **Closed** for SPEC.md and the model (92303de, 8 stored cases `e-stationclip-*`, invariant 9). **Open for iOS (W19)**, not looked at here |
+| 2 | S1-2, S2b-1 | should-fix, tests of this branch | Nothing pinned that S1 or Sn moves inward after F7 named it. Failing input: mutants 1 and 2 passed every test | **Closed** (e99cab4). Run in S3: mutant 1 fails `theFirstStationMovesInwardWhenTheTickAfterItIsFar` and the stored case `e-stationclip-seed-600061-f7-at-both-ends`; mutant 2 fails `theLastStationMovesInwardWhenTheTickBeforeItIsFar` |
+| 3 | S2a-1 | should-fix, recorder, not from the diff | A last tick stamped after 18,000 s made the filter refuse the whole recording. Failing input: rows 5 to 7 of the S2a table | **Closed** (ffd0eac). The same three recordings are now accepted, see S3 |
+| 4 | S1-3 | note | A leg over a gap without ticks can run through its own end station. For the spec's list of what is still published | Open, not for this branch |
+| 5 | S1-4 | note | The report said the port "publishes less" than the model | Moot: the model now equals the port. The sentence still stands in the report's older section (line 70), as history |
+| 6 | S2a-2, S2a-3, S2a-4 | note, app | A filter error is final and shown as a raw code; `PhonePrivacy.load()` on the main thread; summaries share `Dispatchers.Default` with the tick loop | Open, in ticket 0045 |
+| 7 | S2b-2 | note | The direction test of the track stop cannot fail as the code stands | Open, nothing owed |
+| 8 | S2b-3 | note | F10's order had no test | **Closed** by the stored case `e-f10-too_long_and_too_short-over` (it matches in my run; the author's mutant 9 against it was not run by me) |
+| 9 | new in S3 | note, the model's stored cases | No stored case has Sn moving inward after F7 named it: mutant 2 passes all 850 stored cases, only the Android unit test catches it, so nothing shared pins it for iOS. Failing input: mutant 2. Smallest fix: store `farFromTheZone` of `F7StationTest` (Herzliya to the airport, 15 s without a tick before the zone) as a case made by the model | Open, a ticket for the model, not for this branch |
+| 10 | new in S3 | note, recorder, ticket 0041's rule and not ffd0eac | When the readings of every tick block for more than 4 s and less than 5 s, each next slot comes within 1,000 ms of the stored tick and is skipped: a tick every 10 s (probe E, 1,800 ticks in 5 hours). A block of 5 s or more loses the slot anyway. Nothing to fix; it is the price ticket 0041 chose | Open, nothing owed |
 
 ## S1. F6 step 2 together with F7
 
@@ -366,6 +395,107 @@ not `PropertyTest`). With every switch off: 836 of 836, 17 tests pass.
   Keep it, it is in SPEC.md; no test is owed.
 - **S2b-3, note.** F10's order (`too_long` before `too_short`) has no test. The leg is dropped either way.
 
+## S3. The fixes, the model and spec fix, one run
+
+On 7a6f463. One Gradle run in a copy (`/tmp/w11s3`, made with `git archive HEAD android schema`), with the S2b
+switches for mutants 1 and 2 and one probe class for the recorder (`S3ProbeTest.kt`, in the copy only: it asserts
+nothing and writes `/tmp/w11s3/out/recorder.txt`).
+
+### 1. ffd0eac: the 5 hour limit asked again on the time that is stored
+
+`RecordingSession.tick` now returns `MAX_DURATION` without storing when the tick's own time is 18,000,000 ms or
+more after the start. Read together with the 1,000 ms rule of ticket 0041 in `loop`:
+
+- **Can a stall end a recording wrongly? No.** The new return needs the stamp to be at or past 5 hours. Before the
+  fix the same tick was stored and `StopPolicy.check` ended the recording on the same value with the same reason
+  (its first test). So the end and its reason are as before, with one tick fewer. A stall anywhere else changes
+  nothing. The longest span the filter can now see is 17,999,999 ms (the first tick is never before the start).
+- **Can it store no tick at all? Only when the first tick's own readings block for 5 hours** (probe A): 0 ticks,
+  `MAX_DURATION`. A recording without ticks existed before (a Stop before the first tick); `validate` accepts an
+  empty list and there are no rides. The 1,000 ms rule cannot starve the loop: a slot's time is never before the
+  stored time of the tick before it, so after one skipped slot the next one is at least 5,000 ms after that tick.
+  Never two skips in a row.
+- **Can it loop without end? No.** Each pass of the loop waits for a later slot, returns, or raises `slot`, and the
+  test at the top ends the loop at 18,000,000 ms. All 15 probe recordings ended with `MAX_DURATION`.
+- A tick that is not stored drops the finished net test results it took (`takeFinished`). The recording ends
+  there, so nothing is lost that would have been uploaded.
+- The fix stops at `>=` where the filter refuses at `>`: a tick at exactly 18,000,000 ms is not stored. Harmless.
+
+Probe, the real `RecordingSession` with the test fakes and a clock that can jump (stamps in ms from the start):
+
+| Recording | Ticks | Last tick | Span | Least gap | Filter |
+|---|---|---|---|---|---|
+| S2a row 5: a blocking call of 5.1 s inside the last tick | 3,599 | 17,990,000 | 17,990,000 | 5,000 | accepts (was refused) |
+| S2a row 6: the last tick wakes 4.95 s late, radio 200 ms | 3,599 | 17,990,000 | 17,989,900 | 4,900 | accepts (was refused) |
+| S2a row 7: a stall of 10 min that ends 150 ms before 5 h | 3,480 | 17,395,200 | 17,395,200 | 5,000 | accepts (was refused) |
+| A: the first tick blocks for 5 h | 0 | | | | no ticks, no rides |
+| B: the tick of slot 100 blocks for 5 h | 100 | 495,000 | 495,000 | 5,000 | accepts |
+| C: slot 3,598 blocks 4.5 s, so slot 3,599 is skipped by the 1,000 ms rule | 3,599 | 17,994,500 | 17,994,500 | 5,000 | accepts |
+| D: slot 3,598 blocks 9.5 s | 3,599 | 17,999,500 | 17,999,500 | 5,000 | accepts |
+| E: every tick blocks 4.5 s | 1,800 | 17,994,500 | 17,990,000 | 10,000 | accepts |
+| F: every tick blocks 5.0 s | 1,800 | 17,995,000 | 17,990,000 | 10,000 | accepts |
+| G: every tick blocks 6.0 s | 1,800 | 17,996,000 | 17,990,000 | 10,000 | accepts |
+| H: every tick blocks 4.0 s (a gap of exactly 1,000 ms to the next slot) | 3,600 | 17,999,000 | 17,995,000 | 5,000 | accepts |
+| I: the radio hangs at every tick (2 s limit), then a block of 2.5 s | 1,800 | 17,994,500 | 17,990,000 | 10,000 | accepts |
+| J: the last slot wakes 4,999 ms late | 3,600 | 17,999,999 | 17,999,999 | 5,000 | accepts |
+| K: the last slot wakes 5,000 ms late | 3,599 | 17,990,000 | 17,990,000 | 5,000 | accepts |
+| L: the first tick blocks 4.5 s (slot 1 is skipped) | 3,599 | 17,995,000 | 17,990,500 | 5,000 | accepts |
+
+`RecordingSessionTest` in the same run: 16 tests, 0 failures, the two new ones among them. That the first new test
+failed before the fix is the author's run, not mine; rows 5 to 7 of S2a showed the fault on the old code.
+
+### 2. e99cab4 and e19cf25: the tests
+
+- `F7StationTest` has two new recordings of one ride, Herzliya to the airport with 15 s without a tick from 352 m
+  before the airport zone, forwards and backwards. Sn (S1) is the airport by F7 and moves inward to HaHagana.
+  With the S2b switches on the merged code: mutant 1 fails the backwards test and one stored case, mutant 2 fails
+  the forwards test and no stored case (finding 9). Both were live in S2b.
+- Invariant 9 in `Invariants.check` is SPEC.md's new invariant: no sample in a zone of the ride's own from or to
+  station, on the port's own unrounded positions and the merged bundle. `PropertyTest` runs it on every case.
+- The count of stored cases is 850 in `FixtureTest` and `PropertyTest`. No assertion got weaker.
+
+### 3. 92303de: SPEC.md and the model
+
+**Does it say what S1-1 asked for? Yes.** F6 step 2 is the sentence S1 proposed, word for word, with one closing
+clause added (invariants 3 and 9), and F7's last paragraph has "after every tick of the leg at the end and before
+every tick at the start". `ends.py`, `clip`: `f7_touch` only names S1 or Sn, `a` is the leg's last tick in S1 and
+`b` its first tick after `a` in Sn over all placed ticks, the 300 m test runs on the tick beside the cut and
+moves the station inward. That is `StationClipper.clip` line for line.
+
+The Android filter against every changed sentence (read; the last column is the stored case that holds it, all
+of them match in my run):
+
+| SPEC.md | Android | Follows | Stored case |
+|---|---|---|---|
+| F6 step 2 and F7's last paragraph | `StationClipper.clip`, `touchedByF7` | yes | `e-stationclip-*` (8) |
+| Section 2: a path's length is added up in doubles from node to node, from its start | `TrackGraph.shortestPath`: `dist[v] = du + w`, the step gets `dist[dst]` | yes | `e-mutant-two-paths-of-equal-length` |
+| Junction sign: the latitude of `a_m` on line a for both ways of travel | `ProgressCounter.junctionSign`: scale at `(j.a, j.aM)`, one value stored under both orders | yes | `e-f5-junction_sign_*` (2) |
+| A junction listed twice: the later entry counts (the author's own sentence) | the table is filled in bundle order and a later entry overwrites both keys, as in the model's `junction_sign` | yes | none, and none can exist yet: no geometry lists a junction twice. Read only |
+| F7 step 2: tunnel lengths in one plain sum, stretches in travel order, tunnel ranges in bundle order (the author's own sentence) | `TrackGraph.openLength`: one running `tunnel` over `step.stretches` and each line's `tunnels` as read, then `length - tunnel`; used by `UndergroundExtension` and `NearStations` | yes | `e-f7-tunnel_lengths_added_in_bundle_order-over` |
+| F7 step 4: the speeds in tick order in a plain sum | `speeds.sum()` on the moving fixes in tick order, a plain loop in Kotlin | yes | `e-f7-mean_speed_added_in_tick_order_*` (2) |
+| F10: too long and too short is `too_long` | `PrivacyFilter.minimum`: the `too_long` test first | yes | `e-f10-too_long_and_too_short-over` |
+| Invariant 9 | `Invariants.check` | yes | every case |
+
+### 4. The run
+
+`PRIVACY_CASES_DIR=/tmp/legsios-gen/airport/cases`, tasks `:core-privacy:test` (`PropertyTest`, `FixtureTest`,
+`F7StationTest`), `:core-privacy:mut1`, `:core-privacy:mut2`, `:core-recorder:testDebugUnitTest`
+(`RecordingSessionTest`, `S3ProbeTest`). BUILD SUCCESSFUL in 10 min 54 s.
+
+| What | Result |
+|---|---|
+| Stored cases | 850 of 850 match |
+| Generated airport set (500 recordings and 141 variants of them, every one with an airport end; 475 with F7 at one end, 67 at both) | **641 of 641 match the fixed model**, 283 with rides |
+| Properties on the generated set (invariants 1 to 9, NI-1 to NI-4) | 0 failures |
+| Properties on the stored cases | 0 failures, 603 with rides |
+| `F7StationTest` | 5 tests, 0 failures |
+| Mutant 1 | 2 of 6 tests fail: the new unit test and `FixtureTest` (1 stored case) |
+| Mutant 2 | 1 of 6 tests fails: the new unit test. 850 of 850 stored cases still match |
+| `RecordingSessionTest` | 16 tests, 0 failures |
+
+By `/tmp/legsios-gen/cmp.log` (not my run) the model before 92303de differs on 54 of the 500 recordings and the
+fixed model on none, so this set does tell the two rules apart.
+
 ## How to run the S1 checks again
 
 ```
@@ -397,7 +527,18 @@ flock /tmp/rm-heavy.lock ./gradlew --no-daemon --max-workers=2 :core-privacy:tes
 The S2b mutants: `python3 mutants_s2b.py apply <copy of android>`, the Gradle line in that file's head, then
 `python3 mutants_s2b.py report <copy of android>`.
 
-## Not checked (so far)
+The S3 run, in a copy with the mutants applied (the recorder probe is `/tmp/w11s3/android/core-recorder/src/test/kotlin/.../recorder/session/S3ProbeTest.kt`,
+`MaxDurationProbeTest.kt` with twelve more recordings; results in `/tmp/w11s3/out`):
+
+```
+PRIVACY_CASES_DIR=/tmp/legsios-gen/airport/cases flock /tmp/rm-heavy.lock ./gradlew --no-daemon --max-workers=2 --continue \
+  :core-privacy:test --tests '*PropertyTest*' --tests '*FixtureTest*' --tests '*F7StationTest*' \
+  :core-privacy:mut1 --tests '*F7StationTest*' --tests '*FixtureTest*' \
+  :core-privacy:mut2 --tests '*F7StationTest*' --tests '*FixtureTest*' \
+  :core-recorder:testDebugUnitTest --tests '*RecordingSessionTest*' --tests '*S3ProbeTest*'
+```
+
+## Not checked
 
 - No phone: the time of `PhonePrivacy.load()` and of a filter run, and how long a binder call can block, are
   from a server JVM or from reading.
@@ -409,4 +550,17 @@ The S2b mutants: `python3 mutants_s2b.py apply <copy of android>`, the Gradle li
 - The author's numbers: 836 of 836, the 5,710 generated cases, the 41 mutants and the timing were not run again.
 - The two families on a synthetic bundle (a station with two `on` entries, a loop in the track). Only the real
   bundle and the airport were drawn.
-- S3.
+
+From S3:
+
+- iOS (W19) against the new F6 step 2. The author read its tick loop for S2a-1 (no fault there); I read neither.
+- The author's last run of the six modules (7a6f463: 440 tests, 0 failures) was not repeated. From it I ran
+  three classes of core-privacy and `RecordingSessionTest`. `app`, `core-upload`, `core-model` and `core-nettest`
+  were not run by any reviewer.
+- The field APK itself: no release build, no release unit tests, no phone.
+- That the airport set holds the fixed model's answers is from its manifest and `cmp.log`; I did not run the model.
+  The model's own tests (`tools/privacy_ref/tests`) and its other changed files (`synth.py`, `properties.py`,
+  `edge_round6.py`, the generators) were not read or run.
+- The author's mutants 9 and 10, and mutants 3 to 8 on the merged code.
+- "The later entry counts" for a junction listed twice: read in both codes, no geometry has one, so no run.
+- `aTickThatAStallCarriesTo5HoursIsNotStored` on the code before the fix (the author's run).
