@@ -41,7 +41,13 @@ The server checks every ride again. It rejects a ride outright when:
 
 - a point lies more than 10 metres from the track,
 - the format or the start hour is wrong, or the ride is in the future or older than 30 days,
-- the ride does not start and end near stations.
+- the ride does not start and end near stations,
+- the uploaded positions and speeds show a long stretch between stations that is slower than a train,
+- the uploaded positions and speeds show a long stay near a station on the way.
+
+The app normally cuts the recording at a long slow stretch, before anything is uploaded. A train that crawls for a long time between stations can still be rejected, and that ride is then missing from the map.
+
+A long stay near a station on the way normally splits the recording into two rides on the phone, and each can be published by itself. The server rejects a ride that still has such a stay in it, because it may show time spent off the train.
 
 Two softer checks keep the ride on the server but leave it unpublished: speeds no train reaches (or a ride that hardly moves or stops for over 20 minutes), and a network that does not fit, meaning a country code other than 425, an unknown network group, or an operator that does not match the internet provider the upload came from. The 425 country code covers the Israeli and the Palestinian networks, which have their own groups on this site.
 

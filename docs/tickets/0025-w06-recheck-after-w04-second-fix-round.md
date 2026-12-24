@@ -31,7 +31,7 @@ Left before this ticket closes:
 1. The mutants of stage S8, with tests for the survivors.
 2. The full review and its findings.
 3. The merge to main.
-4. The two new reasons for a rejection on the public method page, after the owner has read the text.
+4. ~~The two new reasons for a rejection on the public method page.~~ Read and approved by the owner on 2026-12-24, in `web/src/content/pages`. Not deployed.
 
 Not part of it, in tickets of their own: 0032, 0040, 0042, 0043 and 0049.
 
