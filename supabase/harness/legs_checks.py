@@ -9,7 +9,8 @@ comparison, from the samples and through the finish, is stage S7.
 - stored: the expected rides of the privacy fixtures, as they are and with one or two changes, on the
   positions that app.ride_positions finds.
 
-The answer is the names of the rules that refuse and the seconds of the longest slow stretch. A
+The answer is the names of the rules that refuse, the stations in which the ride stood (for rule H) and
+the seconds of the longest slow stretch. A
 difference that goes away when position_tol_m moves by a micrometre is a tie of floats, counted
 apart; any other fails."""
 
@@ -37,14 +38,14 @@ with p as materialized (select (select array_agg(row((r.v->>0)::int, r.v->>1, (r
   array(select l.x->>0 from jsonb_array_elements(r.v->3) with ordinality l(x, o) order by l.o),
   array(select (l.x->>1)::float8 from jsonb_array_elements(r.v->3) with ordinality l(x, o) order by l.o))::app.ride_position order by r.o)
   from jsonb_array_elements(%(rows)s) with ordinality r(v, o)) as s)
-select app.leg_recheck(%(v)s, p.s), app.slow_stretch_s(%(v)s, p.s) from p
+select l.failed, l.stood, app.slow_stretch_s(%(v)s, p.s) from p, app.leg_recheck(%(v)s, p.s) l
 """
 PLACE = "select jsonb_agg(jsonb_build_array(x.line_ids, x.ms) order by o) from unnest(app.ride_positions(%(v)s, %(rows)s)) with ordinality x(t, source, speed, line_ids, ms, o)"
 
 
 def model(track):
     names = [name for name, rule in (("C", legs.rule_c), ("D", legs.rule_d), ("F", legs.rule_f)) if rule(track)]
-    return names, legs.slow_stretch_s(track)
+    return names, sorted(legs.legs(track).stood), legs.slow_stretch_s(track)
 
 
 # ---- made rides: rows [seconds to the next row, metres along the way, speed or None, source] ----------
@@ -65,7 +66,7 @@ class Blocks:
             if rnd.random() < (0.25 if calm else 0.8):
                 ahead = [z for z in zones if z > self.d]
                 if ahead and rnd.random() < 0.4:  # go to a place at the edge of a zone, or in it
-                    edge = ahead[0] + rnd.choice((0, 0.1, -0.1, 6, -6, 200, 400))
+                    edge = ahead[0] + rnd.choice((0, 0.1, -0.1, 1, -1, 6, -6, 200, 400)) + rnd.choice((0, 3, -3))
                     while self.d < edge - 200:
                         self.add(5, 150, 30)
                     self.d = edge
@@ -161,20 +162,22 @@ def _part(args):
 
     def compare(kind, label, samples, kept):
         rows = [[s["t_offset_s"], s["loc_source"], s.get("speed_mps"), k] for s, k in zip(samples, kept)]
-        names, longest = conn.execute(SQL, {"v": version, "rows": json.dumps(rows)}).fetchone()
+        names, stood, longest = conn.execute(SQL, {"v": version, "rows": json.dumps(rows)}).fetchone()
+        have = names, sorted(set(stood)), longest
         want = model(RideTrack(full, samples, kept, limits))
         n["rides", kind] += 1
         n["samples", kind] += len(samples)
-        refused = "".join(want[0]) + ("G" if want[1] > limits.slow_stretch_s else "")
+        refused = "".join(want[0]) + ("G" if want[2] > limits.slow_stretch_s else "")
         n["refused by", refused or "none"] += 1
-        if (names, longest) == want:
+        n["stood in", str(len(want[1]))] += 1
+        if have == want:
             return
         moved = [model(RideTrack(full, samples, kept, dataclasses.replace(limits, position_tol_m=limits.position_tol_m + a)))
                  for a in (1e-6, -1e-6)]
-        if (names, longest) in moved:
+        if have in moved:
             n["tie of floats", kind] += 1
         else:
-            bad.append((f"{version} {kind} {label}: database {names} {longest}, model {want}", rows))
+            bad.append((f"{version} {kind} {label}: database {have}, model {want}", rows))
 
     for k in range(part, count, of):
         compare("made", f"part {part} ride {k}", *blocks.ride())
@@ -195,7 +198,7 @@ def run_legs(db, seed: int, count: int, dump=None) -> int:
     with multiprocessing.get_context("spawn").Pool(WORKERS) as pool:
         for n, b in pool.imap_unordered(_part, [(v, seed, p, WORKERS, count) for v in versions for p in range(WORKERS)]):
             total, bad = total + n, bad + b
-    for what in ("rides", "samples", "refused by", "tie of floats"):
+    for what in ("rides", "samples", "refused by", "stood in", "tie of floats"):
         print(f"legs: {what}:", ", ".join(f"{k[1]} {v}" for k, v in sorted(total.items()) if k[0] == what) or "none")
     print(f"legs: seed {seed}, {len(bad)} unexplained")
     for text, _ in bad[:12]:

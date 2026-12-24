@@ -34,12 +34,12 @@ create function pg_temp.wire(p jsonb) returns jsonb language sql as $$
   from pg_temp.timed(p) x cross join lateral (select extensions.st_transform(extensions.st_setsrid(
     app.track_point('2026-12-20.3', x.v->>'line', (x.v->>'m')::double precision), 2039), 4326) as p) g $$;
 create function pg_temp.pair(s app.ride_position[]) returns text language sql as $$
-  select f.from_station || ' > ' || f.to_station from app.filter_recheck_ends('2026-12-20.3', s) f $$;
+  select f.from_station || ' > ' || f.to_station from app.filter_recheck_ends('2026-12-20.3', s, '{}') f $$;
 -- The rules along the ride that refuse it, both ways round.
 create function pg_temp.legs(name text, rule text, p jsonb) returns setof text language plpgsql as $$
 begin
-  return next is(array_to_string(app.leg_recheck('2026-12-20.3', pg_temp.exact(p)), ' '), rule, name);
-  return next is(array_to_string(app.leg_recheck('2026-12-20.3', pg_temp.exact(pg_temp.back(p))), ' '), rule, name || ', backwards');
+  return next is(array_to_string((app.leg_recheck('2026-12-20.3', pg_temp.exact(p))).failed, ' '), rule, name);
+  return next is(array_to_string((app.leg_recheck('2026-12-20.3', pg_temp.exact(pg_temp.back(p)))).failed, ' '), rule, name || ', backwards');
 end $$;
 
 -- ---- the gap rule at the ride's ends ------------------------------------------------------------------
@@ -93,13 +93,14 @@ select pg_temp.legs('stop: a step of 16 s in another row than the slow one', 'C'
 select pg_temp.legs('stop: the same with 15 s', '', pg_temp.two_rows(15));
 select pg_temp.legs('stop: a whole station between two of its fixes', 'C', pg_temp.go(71300, 73300) || pg_temp.stand(73300, 100) || pg_temp.at(73300, 15, 0)
   || pg_temp.at(74500, 5, 0) || pg_temp.go(74650, 81200));
--- Two stops of 300 s each; a fix at 73530 m is 2 m before a zone and starts the sum again.
-select pg_temp.legs('stop: the station is at the last fix of the first stop', '', pg_temp.go(71300, 73200) || pg_temp.stand(73200, 300) || pg_temp.at(73530, 15)
+-- Two stops of 300 s each; a fix at 73530 m is 2 m before a zone. It lies in one of the stops, and a stop's
+-- own fixes do not start the sum again.
+select pg_temp.legs('stop: the station is at the last fix of the first stop', 'C', pg_temp.go(71300, 73200) || pg_temp.stand(73200, 300) || pg_temp.at(73530, 15)
   || pg_temp.go(74400, 76000) || pg_temp.stand(76000, 300) || pg_temp.go(76000, 81200));
 create function pg_temp.one_way(p jsonb) returns text language sql as $$
-  select array_to_string(app.leg_recheck('2026-12-20.3', pg_temp.exact(p)), ' ') $$;
+  select array_to_string((app.leg_recheck('2026-12-20.3', pg_temp.exact(p))).failed, ' ') $$;
 select is(pg_temp.one_way(pg_temp.go(71300, 72500) || pg_temp.stand(72500, 300) || pg_temp.go(72500, 73250)
-  || pg_temp.stand(73400, 150) || pg_temp.at(73530, 5, 0) || pg_temp.stand(73400, 145) || pg_temp.at(73520, 15) || pg_temp.go(74400, 81200)), '', 'stop: the station is inside the second stop');
+  || pg_temp.stand(73400, 150) || pg_temp.at(73530, 5, 0) || pg_temp.stand(73400, 145) || pg_temp.at(73520, 15) || pg_temp.go(74400, 81200)), 'C', 'stop: the station is inside the second stop');
 
 -- ---- D ------------------------------------------------------------------------------------------------------------
 select pg_temp.legs('D: two stations 200 s apart in one part', '', pg_temp.go(71300, 76000, 35, null) || pg_temp.at(76000, 5, 7.9) || pg_temp.go(76150, 95020, 35, null));
@@ -118,8 +119,8 @@ select pg_temp.legs('D: a slow fix before its last step', 'D', pg_temp.fro(7.9))
 
 -- ---- F --------------------------------------------------------------------------------------------------------------
 create function pg_temp.branch(line text, m double precision) returns text[] language sql as $$
-  select app.leg_recheck('2026-12-20.3', array[row(0, 'gps', 30, '{coast}', array[20000 + 2 * app.track_step('2026-12-20.3', 'coast', 20000, line, m)]),
-    row(50, 'interpolated', null, array[line], array[m]), row(100, 'gps', 30, '{coast}', '{20000}')]::app.ride_position[]) $$;
+  select (app.leg_recheck('2026-12-20.3', array[row(0, 'gps', 30, '{coast}', array[20000 + 2 * app.track_step('2026-12-20.3', 'coast', 20000, line, m)]),
+    row(50, 'interpolated', null, array[line], array[m]), row(100, 'gps', 30, '{coast}', '{20000}')]::app.ride_position[])).failed $$;
 select is(pg_temp.branch('emek', 3000), '{F}', 'F: at its time from y, on another line: far from x');
 select is(pg_temp.branch('coast', 28000), '{}', 'F: on the line of both');
 

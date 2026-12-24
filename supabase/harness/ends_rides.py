@@ -25,7 +25,7 @@ from privacy_ref.paths import load_params  # noqa: E402
 
 GPS, INTER, EXTRA = "gps", "interpolated", "extrapolated"
 CASES = REPO / "schema" / "fixtures" / "privacy" / "cases"
-VMIN, SLACK_M, REACH_M, INSIDE_M = 8.0, 6.0, 306.0, 10.0  # the limits that the numbers lie around
+VMIN, SLACK_M, REACH_M, INSIDE_M = 8.0, 6.0, 306.0, 3.0  # the limits that the numbers lie around
 KEYS = ("tick", "t_offset_s", "lat", "lon", "loc_source", "line", "m", "accuracy_m", "speed_mps")
 
 
@@ -234,9 +234,23 @@ class Maker:
             add(4, 5, 100.0, 20.0)
         return rows
 
+    def at_rest(self, way, end):
+        """A stand at the edge of the ride's own station, alone or as a track stop: rule H.2."""
+        rnd = self.rnd
+        d, dt = way.zone_edge(end) + rnd.choice((0, 1, -1, 2.9, 3.1, -2.9, 5, 40)), rnd.choice((1, 2, 3, 5, 5, 5, 15, 16))
+        seconds, stop = rnd.choice((dt, dt, 10, 60, 180, 185, 470, 475, 480, 481)), rnd.random() < 0.5
+        step, speed = rnd.choice((0, 0, 0.5, 3.4, 8 * (dt - 1) - SLACK_M - 0.1, 8 * (dt - 1) - SLACK_M + 0.1)), rnd.choice((0.0, 0.0, None))
+        n = max(1, round(seconds / dt))
+        rows = [[d + (max(0.0, step) if k % 2 else 0), speed, GPS, dt] for k in range(n + 1)]
+        if stop:
+            rows[0][1] = rows[-1][1] = 20.0
+        return rows + self.chain(d + 100)
+
     def end(self, way, end, run):
         """The rows of one end, or None when the numbers do not fit the way."""
         if not run:
+            if self.rnd.random() < 0.3:
+                return self.at_rest(way, end)
             d = self.outer(way, end)
             lead = [[d, None, INTER, self.rnd.randint(1, 16)]] if self.rnd.random() < 0.4 else []
             return lead + self.chain(d + 10 * len(lead))

@@ -49,10 +49,11 @@ declare
   names text[] := '{}';
   one text[];
   n int := cardinality(s);
+  stood text[] := (app.leg_recheck(gv, s)).stood;
 begin
   shape := regexp_replace(regexp_replace(shape, '^e+(?=g)', ''), '(?<=g)e+$', '');
   if shape = '' or shape ~ 'e' then
-    return case when (app.filter_recheck_ends(gv, s)).from_station is null then 'A0' else 'A0 PASSED' end;
+    return case when (app.filter_recheck_ends(gv, s, stood)).from_station is null then 'A0' else 'A0 PASSED' end;
   end if;
   if not (app.filter_recheck_chain(gv, s, true) and app.filter_recheck_chain(gv, s, false)) then
     names := names || 'B'::text;
@@ -61,13 +62,13 @@ begin
     select f.x into one
     from app.near_stations(gv, (s[case k when 0 then 1 else n end]).line_ids, (s[case k when 0 then 1 else n end]).ms, 306) st
     cross join lateral (select app.filter_recheck_f7(gv, s, k = 1, st.station_id) as x) f
-    where not app.in_station_zone(gv, s, array[st.station_id], 10, false)
+    where not app.in_station_zone(gv, s, array[st.station_id], 3, false) and st.station_id <> all(stood)
     order by cardinality(f.x) limit 1;
     names := names || coalesce(one, array['H']);
   end loop;
-  if names = '{}' and (app.filter_recheck_ends(gv, s)).from_station is null then
+  if names = '{}' and (app.filter_recheck_ends(gv, s, stood)).from_station is null then
     names := array['H'];
-  elsif names <> '{}' and (app.filter_recheck_ends(gv, s)).from_station is not null then
+  elsif names <> '{}' and (app.filter_recheck_ends(gv, s, stood)).from_station is not null then
     return 'PASSED ' || array_to_string(names, ' ');
   end if;
   return array_to_string(array(select distinct x from unnest(names) x order by 1), ' ');
@@ -110,8 +111,8 @@ end $$;
 
 select pg_temp.limits('H: the run ends 306 m before the zone', '', pg_temp.fixes(40000) || pg_temp.run(40150, 53227) || pg_temp.at(53227, 5));
 select pg_temp.limits('H: 306.1 m', 'H', pg_temp.fixes(40000) || pg_temp.run(40150, 53226.9) || pg_temp.at(53226.9, 5));
-select pg_temp.limits('H: a sample 9.9 m inside the zone', '', pg_temp.at(11403.1, 5, 'gps', 30) || pg_temp.fixes(40000) || pg_temp.run(40150));
-select pg_temp.limits('H: 10 m inside', 'H', pg_temp.at(11403, 5, 'gps', 30) || pg_temp.fixes(40000) || pg_temp.run(40150));
+select pg_temp.limits('H: a sample 2.9 m inside the zone', '', pg_temp.at(11410.1, 5, 'gps', 30) || pg_temp.fixes(40000) || pg_temp.run(40150));
+select pg_temp.limits('H: 3 m inside', 'H', pg_temp.at(11410, 5, 'gps', 30) || pg_temp.fixes(40000) || pg_temp.run(40150));
 select pg_temp.limits('A2: a path of 20,006 m', '', pg_temp.fixes(33893) || pg_temp.run(34043));
 select pg_temp.limits('A2: 20,006.1 m', 'A2', pg_temp.fixes(33892.9) || pg_temp.run(34042.9));
 -- Towards the airport from Tel Aviv: 3,006 m of open track end at 7,687 m, before Tunnel 2.
@@ -318,9 +319,9 @@ select ok(pg_temp.island('b', 'a') ~ 'A2 A3 A4 A5 B', 'F and the run on the othe
 -- Halfway between the zones of Kiryat Motzkin and Kiryat Haim, 103.5 m to each: the lower id wins.
 create function pg_temp.halfway() returns jsonb language sql as $$
   select pg_temp.at(20911.5, 1900, 'gps', 30, 'coast') || pg_temp.go('coast', 76000, 81150, 30, 30) $$;
-select is((select f.from_station from app.filter_recheck_ends('2026-12-20.3', pg_temp.exact(pg_temp.halfway())) f),
+select is((select f.from_station from app.filter_recheck_ends('2026-12-20.3', pg_temp.exact(pg_temp.halfway()), '{}') f),
   'kiryat-haim', 'H: equal sums, the lower id at the start');
-select is((select f.to_station from app.filter_recheck_ends('2026-12-20.3', pg_temp.exact(pg_temp.back(pg_temp.halfway()))) f),
+select is((select f.to_station from app.filter_recheck_ends('2026-12-20.3', pg_temp.exact(pg_temp.back(pg_temp.halfway())), '{}') f),
   'kiryat-haim', 'H: equal sums, the lower id at the end');
 
 select * from finish();

@@ -4,7 +4,8 @@
 -- - A: a run of extrapolated samples is one that filter F7 can make to an underground station.
 -- - B: the gps samples behind the run are the chain of F7, back to a moving group.
 -- - E: no gps sample lies in a station from which the run's station is within reach of F7.
--- - H: the ride starts near one station and ends near another, with no sample inside either.
+-- - H: the ride starts near one station and ends near another, with no sample inside either and
+--   no stand in one of them (ticket 0050).
 -- A failure of any of them is C3. The rules along the ride (C, D, F) and C7 come with the next
 -- migration; until then app.finish_check asks C2 and the ends only.
 --
@@ -248,8 +249,10 @@ end;
 $$;
 
 -- ---- C3 at finish: A0, B, then the pair of rule H ------------------------------------------
+-- p_stood: the places in which the gps samples of the ride stood, none of which is an end of it
+-- (rule H.2; app.leg_recheck finds them). Null, or a null in it, refuses the ride.
 drop function app.filter_recheck_ends(text, jsonb);
-create function app.filter_recheck_ends(p_geom_version text, p_positions app.ride_position[],
+create function app.filter_recheck_ends(p_geom_version text, p_positions app.ride_position[], p_stood text[],
   out from_station text, out to_station text)
 language plpgsql stable set search_path = ''
 as $$
@@ -257,7 +260,7 @@ declare
   sc jsonb := (select c.value from app.config c where c.key = 'server_checks');
   lim double precision := (sc->>'c3_max_overshoot_m')::double precision
                           + 2 * (sc->>'position_tol_m')::double precision;
-  tol double precision := (sc->>'c1_max_track_distance_m')::double precision;
+  tol double precision := (sc->>'position_tol_m')::double precision;
   n int := coalesce(cardinality(p_positions), 0);
   first_i int;
   last_i int;
@@ -283,12 +286,14 @@ begin
   with a as materialized (
     select x.station_id, x.d
     from app.near_stations(p_geom_version, (p_positions[1]).line_ids, (p_positions[1]).ms, lim) x
-    where not coalesce(app.in_station_zone(p_geom_version, p_positions, array[x.station_id], tol, false), true)
+    where x.station_id <> all(p_stood)
+      and not coalesce(app.in_station_zone(p_geom_version, p_positions, array[x.station_id], tol, false), true)
       and app.filter_recheck_f7(p_geom_version, p_positions, false, x.station_id) = '{}'
   ), b as materialized (
     select x.station_id, x.d
     from app.near_stations(p_geom_version, (p_positions[n]).line_ids, (p_positions[n]).ms, lim) x
-    where not coalesce(app.in_station_zone(p_geom_version, p_positions, array[x.station_id], tol, false), true)
+    where x.station_id <> all(p_stood)
+      and not coalesce(app.in_station_zone(p_geom_version, p_positions, array[x.station_id], tol, false), true)
       and app.filter_recheck_f7(p_geom_version, p_positions, true, x.station_id) = '{}'
   )
   select a.station_id, b.station_id into from_station, to_station
@@ -325,7 +330,7 @@ begin
   end if;
   positions := app.ride_positions(r.geom_version, app.ride_samples_json(p_ride_id));
   select e.from_station, e.to_station into from_station, to_station
-  from app.filter_recheck_ends(r.geom_version, positions) e;
+  from app.filter_recheck_ends(r.geom_version, positions, '{}') e;
   if from_station is null then
     check_name := 'C3';
   end if;

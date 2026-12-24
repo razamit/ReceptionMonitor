@@ -46,9 +46,9 @@ create function pg_temp.train(m0 double precision, m1 double precision) returns 
 
 -- The rules that refuse a ride, '' when it passes: `ends` for those of test 16.
 create function pg_temp.refused(s app.ride_position[]) returns text language sql as $$
-  select array_to_string(case when (app.filter_recheck_ends('2026-12-20.3', s)).from_station is null then '{ends}'::text[] else '{}' end
-    || app.leg_recheck('2026-12-20.3', s)
-    || case when app.slow_stretch_s('2026-12-20.3', s) <= 600 then '{}'::text[] else '{G}' end, ' ') $$;
+  select array_to_string(case when (app.filter_recheck_ends('2026-12-20.3', s, l.stood)).from_station is null then '{ends}'::text[] else '{}' end
+    || l.failed || case when app.slow_stretch_s('2026-12-20.3', s) <= 600 then '{}'::text[] else '{G}' end, ' ')
+  from app.leg_recheck('2026-12-20.3', s) l $$;
 create function pg_temp.limits(name text, rule text, p jsonb) returns setof text language plpgsql as $$
 begin
   return next is(pg_temp.refused(pg_temp.exact(p)), rule, name);
@@ -127,10 +127,10 @@ select pg_temp.limits('C: one fast fix at the ride''s end is a group, F6 may hav
 select pg_temp.limits('C: a slow one is none', 'C', pg_temp.at(82200, 5, 7.9) || pg_temp.stand('coast', 82350, 300, 0) || pg_temp.gap(82500));
 -- One line kept by all samples of the stop. Lines coast and emek part at HaMifratz.
 create function pg_temp.two_lines(other_lines text[], other_ms double precision[]) returns text[] language sql as $$
-  select app.leg_recheck('2026-12-20.3', (select array_agg(case when x.o = 50 then row(x.t, x.source, x.speed, other_lines, other_ms)::app.ride_position
+  select (app.leg_recheck('2026-12-20.3', (select array_agg(case when x.o = 50 then row(x.t, x.source, x.speed, other_lines, other_ms)::app.ride_position
     else row(x.t, x.source, x.speed, x.line_ids, x.ms)::app.ride_position end order by x.o)
     from unnest(pg_temp.exact(pg_temp.train(82200, 95020 - 9000) || pg_temp.stand('coast', 86020, 300, 0) || pg_temp.train(86020, 95020)))
-      with ordinality x(t, source, speed, line_ids, ms, o))) $$;
+      with ordinality x(t, source, speed, line_ids, ms, o)))).failed $$;
 select is(pg_temp.two_lines('{emek,coast}', '{5000,86020}'), '{}', 'C: a stop in which one fix may lie on another line too');
 select is(pg_temp.two_lines('{emek}', '{5000}'), '{C}', 'C: a stop with a fix that keeps only another line');
 
@@ -141,7 +141,7 @@ create function pg_temp.stay(m double precision, seconds int, v double precision
 select pg_temp.limits('D: a stay of 180 s in a station', '', pg_temp.train(71300, 73400) || pg_temp.stand('coast', 73900, 180, 0) || pg_temp.at(73900, 5, 0) || pg_temp.train(74400, 81200));
 select pg_temp.limits('D: 181 s', 'D', pg_temp.stay(73900, 181));
 select pg_temp.limits('D: 300 s, 3 m inside the zone', 'D', pg_temp.stay(73535, 301));
-select pg_temp.limits('D: 300 s, 2.9 m inside', '', pg_temp.stay(73534.9, 301));
+select pg_temp.limits('D: 300 s, 2.9 m inside, by its stand steps (test 20)', 'D', pg_temp.stay(73534.9, 301));
 select pg_temp.limits('D: two fast fixes do not end the stay', 'D', pg_temp.train(71300, 73400) || pg_temp.stand('coast', 73700, 100, 0)
   || pg_temp.at(73750) || pg_temp.at(73900) || pg_temp.stand('coast', 74000, 100, 0) || pg_temp.train(74400, 81200));
 select pg_temp.limits('D: three do', '', pg_temp.train(71300, 73400) || pg_temp.stand('coast', 73700, 100, 0)
@@ -164,22 +164,22 @@ select pg_temp.limits('F: 36.4 m ahead', 'F', pg_temp.middle(86536.4));
 select pg_temp.limits('F: 36.3 m behind', '', pg_temp.middle(86463.7));
 select pg_temp.limits('F: 36.4 m behind', 'F', pg_temp.middle(86463.6));
 create function pg_temp.legs(p jsonb) returns text language sql as $$
-  select array_to_string(app.leg_recheck('2026-12-20.3', pg_temp.exact(p)), ' ') $$;
+  select array_to_string((app.leg_recheck('2026-12-20.3', pg_temp.exact(p))).failed, ' ') $$;
 select is(pg_temp.legs(pg_temp.middle(86536.3, 'interpolated')), '', 'F: the ride''s first sample stands for a missing neighbour');
 select is(pg_temp.legs(pg_temp.middle(86536.4, 'interpolated')), 'F', 'F: 36.4 m ahead');
 select is(pg_temp.legs(pg_temp.back(pg_temp.middle(86536.3, 'interpolated'))), '', 'F: and its last sample');
 select is(pg_temp.legs(pg_temp.back(pg_temp.middle(86536.4, 'interpolated'))), 'F', 'F: 36.4 m ahead');
 -- x keeps two positions, 1,000 m apart; both samples between must fit the same one.
 create function pg_temp.shares(m1 double precision, m2 double precision) returns text[] language sql as $$
-  select app.leg_recheck('2026-12-20.3', array[row(0, 'gps', 30, '{coast,coast}', '{85000,86000}'), row(25, 'interpolated', null, '{coast}', array[m1]),
-    row(50, 'interpolated', null, '{coast}', array[m2]), row(100, 'gps', 30, '{coast}', '{89000}')]::app.ride_position[]) $$;
+  select (app.leg_recheck('2026-12-20.3', array[row(0, 'gps', 30, '{coast,coast}', '{85000,86000}'), row(25, 'interpolated', null, '{coast}', array[m1]),
+    row(50, 'interpolated', null, '{coast}', array[m2]), row(100, 'gps', 30, '{coast}', '{89000}')]::app.ride_position[])).failed $$;
 select is(pg_temp.shares(86000, 87000), '{}', 'F: both on the way from the first position');
 select is(pg_temp.shares(86750, 87500), '{}', 'F: both on the way from the second');
 select is(pg_temp.shares(86000, 87500), '{F}', 'F: one on each');
 -- On the way by its distance from x, but on another line: far from y.
 create function pg_temp.branch(line text, m double precision) returns text[] language sql as $$
-  select app.leg_recheck('2026-12-20.3', array[row(0, 'gps', 30, '{coast}', '{20000}'), row(50, 'interpolated', null, array[line], array[m]),
-    row(100, 'gps', 30, '{coast}', array[20000 + 2 * app.track_step('2026-12-20.3', 'coast', 20000, line, m)])]::app.ride_position[]) $$;
+  select (app.leg_recheck('2026-12-20.3', array[row(0, 'gps', 30, '{coast}', '{20000}'), row(50, 'interpolated', null, array[line], array[m]),
+    row(100, 'gps', 30, '{coast}', array[20000 + 2 * app.track_step('2026-12-20.3', 'coast', 20000, line, m)])]::app.ride_position[])).failed $$;
 select is(pg_temp.branch('emek', 3000), '{F}', 'F: at its time from x, on another line');
 select is(pg_temp.branch('coast', 28000), '{}', 'F: on the line of both');
 
@@ -203,13 +203,13 @@ select is(app.slow_stretch_s('2026-12-20.3', array[row(0, 'gps', 9, '{coast}', '
 
 -- ---- no gps sample, no value, no path --------------------------------------------------------------
 select pg_temp.limits('a ride without a gps sample', '', pg_temp.go('coast', 26450, 30540, 30, null, 'interpolated') || pg_temp.at(30540, 5, null, 'interpolated'));
-select is(app.leg_recheck('2026-12-20.3', '{}'), '{C,D,F}', 'no samples: refused');
-select is(app.leg_recheck('2026-12-20.3', array[row(0, 'gps', 30, '{coast}', '{84000}'), row(5, 'gps', 30, '{nowhere}', '{84150}')]::app.ride_position[]),
+select is((app.leg_recheck('2026-12-20.3', '{}')).failed, '{C,D,F}', 'no samples: refused');
+select is((app.leg_recheck('2026-12-20.3', array[row(0, 'gps', 30, '{coast}', '{84000}'), row(5, 'gps', 30, '{nowhere}', '{84150}')]::app.ride_position[])).failed,
   '{C}', 'a fast step without a path: refused');
 select is(app.slow_stretch_s('2026-12-20.3', array[row(0, 'gps', 30, '{coast}', '{84000}'), row(5, 'gps', 30, '{nowhere}', '{84150}')]::app.ride_position[]),
   null, 'and there is no slow stretch to tell');
-select is(app.leg_recheck('2026-12-20.3', array[row(0, 'interpolated', null, '{coast}', '{84000}'), row(5, 'interpolated', null, '{nowhere}', '{84150}'),
-  row(10, 'interpolated', null, '{coast}', '{84300}')]::app.ride_position[]), '{F}', 'an interpolated sample without a path: refused');
+select is((app.leg_recheck('2026-12-20.3', array[row(0, 'interpolated', null, '{coast}', '{84000}'), row(5, 'interpolated', null, '{nowhere}', '{84150}'),
+  row(10, 'interpolated', null, '{coast}', '{84300}')]::app.ride_position[])).failed, '{F}', 'an interpolated sample without a path: refused');
 
 -- ---- the tampered rides of section 5 -------------------------------------------------------------
 create temp table tampered (name text, rule text, p jsonb);
@@ -280,7 +280,7 @@ select is((select max(chunk_count)::int from app.rides), 2, 'in two chunks');
 select is_empty($$ select * from (select idx, row_number() over (partition by ride_id order by seq, pos) - 1 as place from app.samples) x
   where idx is distinct from place $$, 'the samples of a finished ride are numbered from 0 in upload order');
 update app.config set value = value - 'f5_station_stop_split_s' where key = 'filter_recheck';
-select is(app.leg_recheck('2026-12-20.3', pg_temp.exact(pg_temp.train(82200, 95020))), '{C,D,F}', 'a missing limit refuses');
+select is((app.leg_recheck('2026-12-20.3', pg_temp.exact(pg_temp.train(82200, 95020)))).failed, '{C,D,F}', 'a missing limit refuses');
 update app.config set value = value - 'f4_min_speed_mps' where key = 'filter_recheck';
 select is(app.slow_stretch_s('2026-12-20.3', pg_temp.exact(pg_temp.train(82200, 95020))), null, 'and gives no slow stretch');
 

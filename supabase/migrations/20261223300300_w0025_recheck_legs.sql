@@ -2,15 +2,15 @@
 -- (docs/plans/2026-12-23-server-recheck.md, section 1: C, D, F and G).
 --
 -- - C: between the moving groups there are train steps, or a track stop of the filter.
--- - D: no stay in the zone of a station on the way.
+-- - D: no stay in the zone of a station on the way, a stand at its edge included (ticket 0050).
 -- - F: interpolated samples lie evenly between their two neighbours.
 -- - G: no slow stretch of more than c7_max_slow_stretch_s, by position only. Its check is C7,
 --   a failure of the others is C3.
 --
--- The ride has passed C2 and A0: offsets rise, every sample has a kept line, and extrapolated
--- samples lie only at the two ends, each row beside a gps sample. As in the migration before,
--- a rule refuses only when it fails for every kept line, `e` is position_tol_m, and a missing
--- path, value or config refuses the ride without raising.
+-- The ride has passed C2: offsets rise. The finish asks the legs before the ends, so A0 has not
+-- been asked yet: a ride that fails it gets an answer here too and nothing raises. As in the
+-- migration before, a rule refuses only when it fails for every kept line, `e` is position_tol_m,
+-- and a missing path, value or config refuses the ride without raising.
 
 -- ---- samples in station zones --------------------------------------------------------------
 -- For each sample, in upload order: the places with a zone, grown by p_tol_m, that holds one of
@@ -86,9 +86,13 @@ begin
 end;
 $$;
 
--- Rules C, D and F. Returns the names of those that fail, '{}' when the ride passes. (All three
--- answer C3; the names are for the tests and the comparison with the model.)
-create function app.leg_recheck(p_geom_version text, p_positions app.ride_position[]) returns text[]
+-- Rules C, D and F. `failed` has the names of those that fail, '{}' when the ride passes. (All
+-- three answer C3; the names are for the tests and the comparison with the model.) `stood` has
+-- the places that rule H.2 rules out as ends of the ride: a part has a stand step there that is
+-- slow for certain by itself, and is no track stop of at most 480 s of its own. Null when the
+-- rules could not be asked; app.filter_recheck_ends refuses that.
+create function app.leg_recheck(p_geom_version text, p_positions app.ride_position[],
+  out failed text[], out stood text[])
 language plpgsql stable set search_path = ''
 as $$
 declare
@@ -109,7 +113,8 @@ declare
   st record;
   -- The gps samples 1..m: place in the ride, offset, speed, the last one so far that touches a
   -- grown zone. Step k goes from gps sample k to k + 1: seconds, the longest metres with their
-  -- line and direction, both ends in one station.
+  -- line and direction, both ends in one station (zones grown), and that station when it is the
+  -- only one that holds both.
   m int;
   idx int[];
   ts int[];
@@ -120,6 +125,7 @@ declare
   lines text[];
   dirs int[];
   in_station boolean[];
+  only_station text[];
   -- The visible moving groups.
   row_from int;
   row_m double precision;
@@ -141,9 +147,12 @@ declare
   part record;
 begin
   if n = 0 or e is null or vmin is null or max_gap is null or min_fixes is null or min_advance is null
-     or max_stay is null or max_stop is null then
-    return array['C', 'D', 'F'];
+     or max_stay is null or max_stop is null
+     or exists (select 1 from unnest(p_positions) s where s.t is null) then
+    failed := array['C', 'D', 'F'];
+    return;
   end if;
+  stood := '{}';
 
   select count(*), array_agg(x.o order by x.o), array_agg(x.t order by x.o), array_agg(x.speed order by x.o),
          array_agg(x.last_touch order by x.o),
@@ -151,8 +160,10 @@ begin
          array_agg(p.metres order by x.o) filter (where x.next_o is not null),
          array_agg(p.line_id order by x.o) filter (where x.next_o is not null),
          array_agg(p.direction order by x.o) filter (where x.next_o is not null),
-         array_agg(coalesce(x.touched && x.next_touched, false) order by x.o) filter (where x.next_o is not null)
-  into m, idx, ts, speeds, last_touch, secs, metres, lines, dirs, in_station
+         array_agg(coalesce(x.touched && x.next_touched, false) order by x.o) filter (where x.next_o is not null),
+         array_agg((select min(u.place_id) from unnest(x.touched) u(place_id)
+                    where u.place_id = any(x.next_touched) having count(*) = 1) order by x.o) filter (where x.next_o is not null)
+  into m, idx, ts, speeds, last_touch, secs, metres, lines, dirs, in_station, only_station
   from (select g.o, g.t, g.speed, g.touched, lead(g.o) over w as next_o, lead(g.t) over w as next_t,
                lead(g.touched) over w as next_touched,
                max(g.k) filter (where g.touched is not null) over (order by g.o) as last_touch
@@ -233,32 +244,63 @@ begin
     into chain_end
     from unnest(secs, metres, lines, dirs) with ordinality k(d, l, line_id, dir, o);
 
-    -- C. The steps of a part that are neither inside a station nor chain with a speed: no row of
-    -- them is slow for certain, else the part has to be a track stop. For that: every step at
-    -- most max_gap, one line kept by all samples, and no zone on the stretch between them.
+    -- C and D, on the parts in upload order. A part passes when
+    -- 1. its steps are train steps, and no station holds it for more than max_stay; or
+    -- 2. it is a track stop.
+    --
+    -- Train steps: the steps that are neither inside a station nor chain with a speed make rows,
+    -- and no row is slow for certain. The time in a station goes from the first to the last of
+    -- - the gps samples inside its zone, shrunk, on every kept line; none when the part is chain
+    --   from end to end, towards one end of the ride;
+    -- - both samples of each stand step that is slow for certain by itself. A stand step is at
+    --   most max_gap long, one station alone holds both its samples (zones grown), and it is not
+    --   chain with a speed. The filter saw such a step slow, so it kept both fixes in that
+    --   station, or all of the part is a track stop.
+    -- A track stop: between two groups, every step at most max_gap, one line kept by all samples,
+    -- no zone on the stretch between them, and the seconds below.
     for part in
       with steps as materialized (
-        select k.o, k.p, k.d, k.l, k.line_id, k.dir, max(k.d) over (partition by k.p) as longest,
-               (k.inside and k.d <= max_gap)
-               or (k.o <= chain_start and speeds[k.o] is not null)
-               or (k.o >= chain_end and speeds[k.o + 1] is not null) as good
-        from unnest(step_part, secs, metres, lines, dirs, in_station) with ordinality k(p, d, l, line_id, dir, inside, o)
+        select k.o, k.p, k.d, k.l, k.line_id, k.dir, (k.inside and k.d <= max_gap) or c.chained as good,
+               case when k.d <= max_gap and not c.chained and coalesce(k.l + slack < vmin * (k.d - 1), true)
+                    then k.station end as stand_in
+        from unnest(step_part, secs, metres, lines, dirs, in_station, only_station)
+          with ordinality k(p, d, l, line_id, dir, inside, station, o)
+        cross join lateral (select (k.o <= chain_start and speeds[k.o] is not null)
+                                   or (k.o >= chain_end and speeds[k.o + 1] is not null) as chained) c
         where k.p is not null
       ), zones as materialized (
         select z.line_id, z.zone_from + e as lo, z.zone_to - e as hi from app.place_lines(p_geom_version) z
-      ), failed as materialized (
-        select r.p, max(r.longest) as longest
-        from (select s.p, max(s.longest) as longest, array_agg(s.d order by s.o) as d, array_agg(s.l order by s.o) as l,
+      ), slow as materialized (
+        select distinct r.p
+        from (select s.p, array_agg(s.d order by s.o) as d, array_agg(s.l order by s.o) as l,
                      array_agg(s.line_id order by s.o) as line_ids, array_agg(s.dir order by s.o) as dirs
               from (select x.*, x.o - row_number() over (partition by x.p order by x.o) as island
                     from steps x where not x.good) s
               group by s.p, s.island) r
         where app.steps_slow(r.d, r.l, r.line_ids, r.dirs, vmin, slack, 0)
-        group by r.p
+      ), held as materialized (
+        select s.p, h.place_id, ts[g.k] as t
+        from (select z.held, (row_number() over (order by z.o))::int as k
+              from app.position_places(p_geom_version, p_positions, e) z
+              where (p_positions[z.o]).source = 'gps') g
+        cross join lateral unnest(g.held) h(place_id)
+        cross join lateral unnest(array[step_part[g.k - 1], step_part[g.k]]) s(p)  -- a part holds both its ends
+        where s.p is not null and part_to[s.p] - 1 > chain_start and part_from[s.p] < chain_end
+        union all
+        select k.p, k.stand_in, x.t
+        from steps k cross join lateral (values (ts[k.o]), (ts[k.o + 1])) x(t)
+        where k.stand_in is not null
+      ), stays as materialized (
+        select distinct x.p from (select h.p from held h group by h.p, h.place_id having max(h.t) - min(h.t) > max_stay) x
+      ), stands as materialized (
+        select k.p, array_agg(distinct k.stand_in) as places from steps k where k.stand_in is not null group by k.p
       )
-      select f.p, part_from[f.p] as a, part_to[f.p] as b,
-             between[f.p] and f.longest <= max_gap and coalesce(l.found, false) as stop
-      from failed f
+      select f.p, part_from[f.p] as a, part_to[f.p] as b, f.p in (select x.p from slow x) as slow,
+             f.p in (select x.p from stays x) as stay, d.places,
+             between[f.p] and coalesce(l.found, false)
+             and (select max(k.d) from steps k where k.p = f.p) <= max_gap as stop
+      from (select x.p from slow x union select x.p from stays x union select x.p from stands x) f
+      left join stands d on d.p = f.p
       left join lateral (
         select bool_or(not exists (
             select 1 from zones z
@@ -270,31 +312,26 @@ begin
               having count(distinct g.i) = part_to[f.p] - part_from[f.p] + 1) q) l on true
       order by f.p
     loop
-      if stop_to is null or last_touch[part.b] >= stop_to then
+      if part.places is not null and not coalesce(part.stop and ts[part.b] - ts[part.a] <= max_stop, false) then
+        stood := stood || part.places;
+      end if;
+      continue when not (part.slow or part.stay);
+      -- The sum starts again at the last gps sample before this part that touches a grown zone and
+      -- lies in no earlier stop. A stop touches no zone, so its own samples do not count.
+      if last_touch[part.a - 1] > stop_to then
         stop_n := 0;
         stop_s := 0;
       end if;
-      stop_s := stop_s + ts[part.b] - ts[part.a];
-      if not coalesce(part.stop and stop_s <= max_stop + stop_n, false) then
+      if coalesce(part.stop and stop_s + ts[part.b] - ts[part.a] <= max_stop + stop_n, false) then
+        stop_n := stop_n + 1;
+        stop_s := stop_s + ts[part.b] - ts[part.a];
+        stop_to := part.b;
+      elsif part.slow then
         bad_c := true;
-        exit;
+      else
+        bad_d := true;
       end if;
-      stop_n := stop_n + 1;
-      stop_to := part.b;
     end loop;
-
-    -- D. The time between the first and last gps sample of a part in one station. A part that
-    -- is chain from end to end towards one end of the ride is left out.
-    bad_d := coalesce((
-      select bool_or(q.stay > max_stay)
-      from (select max(ts[g.k]) - min(ts[g.k]) as stay
-            from (select z.held, (row_number() over (order by z.o))::int as k
-                  from app.position_places(p_geom_version, p_positions, e) z
-                  where (p_positions[z.o]).source = 'gps') g
-            cross join lateral unnest(g.held) h(place_id)
-            cross join lateral unnest(array[step_part[g.k - 1], step_part[g.k]]) s(p)  -- a part holds both its ends
-            where s.p is not null and part_to[s.p] - 1 > chain_start and part_from[s.p] < chain_end
-            group by s.p, h.place_id) q), false);
   end if;
 
   -- F. For the samples between two gps neighbours x and y (at the ride's ends its outer sample):
@@ -324,7 +361,7 @@ begin
                 and abs(app.track_step(p_geom_version, k.line_id, k.m, b.line_id, b.m)
                         - w.l * ((p_positions[g.y]).t - (p_positions[s.o]).t) / w.d) <= w.tol))));
 
-  return array_remove(array[case when bad_c then 'C' end, case when bad_d then 'D' end, case when bad_f then 'F' end], null);
+  failed := array_remove(array[case when bad_c then 'C' end, case when bad_d then 'D' end, case when bad_f then 'F' end], null);
 end;
 $$;
 
@@ -367,8 +404,8 @@ end;
 $$;
 
 -- ---- the finish ----------------------------------------------------------------------------
--- C2 across chunks (offsets rise, last equals duration_s), C3 (the ends, then the legs), then
--- C7. Returns the failing check, or null with the station pair.
+-- C2 across chunks (offsets rise, last equals duration_s), C3 (the legs, then the ends without the
+-- places in which the ride stood), then C7. Returns the failing check, or null with the station pair.
 create or replace function app.finish_check(p_ride_id uuid, out check_name text, out from_station text,
   out to_station text)
 language plpgsql stable set search_path = ''
@@ -378,6 +415,7 @@ declare
   bad boolean;
   last_t int;
   positions app.ride_position[];
+  legs record;
 begin
   select x.geom_version, x.duration_s into r from app.rides x where x.ride_id = p_ride_id;
   select bool_or(e.t <= e.prev), max(e.t) filter (where e.rn = e.n) into bad, last_t
@@ -389,9 +427,10 @@ begin
     return;
   end if;
   positions := app.ride_positions(r.geom_version, app.ride_samples_json(p_ride_id));
+  select l.failed, l.stood into legs from app.leg_recheck(r.geom_version, positions) l;
   select e.from_station, e.to_station into from_station, to_station
-  from app.filter_recheck_ends(r.geom_version, positions) e;
-  if from_station is null or not coalesce(app.leg_recheck(r.geom_version, positions) = '{}', false) then
+  from app.filter_recheck_ends(r.geom_version, positions, legs.stood) e;
+  if from_station is null or not coalesce(legs.failed = '{}', false) then
     check_name := 'C3';
   elsif not coalesce(app.slow_stretch_s(r.geom_version, positions)
                      <= (select (c.value->>'c7_max_slow_stretch_s')::int from app.config c where c.key = 'server_checks'),
