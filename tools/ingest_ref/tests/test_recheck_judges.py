@@ -1,10 +1,12 @@
-"""The judge of the kind `recheck` (supabase/harness/recheck_checks.py) fails what it
+"""The judges of the kinds `recheck` and `broken` (supabase/harness/recheck_checks.py) fail what they
 should. No database: a model on the server's full track plays it, with a fault planted in what it
 answers. The harness needs psycopg, which the CI job of this folder does not have, so the file is
 skipped there."""
 
+import contextlib
 import copy
 import functools
+import json
 import pathlib
 import sys
 from unittest import mock
@@ -124,3 +126,56 @@ def test_the_same_fault_on_a_ride_both_tracks_take(g, name):
     cfg, case = stand_moved(g, 6)
     assert judged(cfg, case) == ([], 0)
     assert judged(cfg, case, *FAULTS[name])[0]
+
+
+# ---- broken -----------------------------------------------------------------------------------
+def broken(cfg, index, seed=1, off=None):
+    """(the problems of the judge by labels, the report) of one ride, with one rule of the database off."""
+    case, report = one_case("broken", seed, index), judges.RecheckReport("broken")
+    with mock.patch.object(checks, off, lambda ride: None) if off else contextlib.nullcontext():
+        problems = report.run(ModelDb(cfg, case), case)
+    return [p for p in problems if "off the train pass" in p], report
+
+
+@pytest.fixture(scope="module")
+def cfg_of_cases(g):
+    return base_config(g)
+
+
+def test_a_stay_shown_as_interpolated_samples_fails_without_rule_c(cfg_of_cases):
+    facts = one_case("broken", 1, 34)["facts"]
+    assert facts["off_s"] <= judges.OFF_TRAIN_S < facts["off_any"]["s"]
+    problems, report = broken(cfg_of_cases, 34, off="rule_c")
+    assert len(problems) == 1 and report.reasons[0][0] == "NO REASON"
+    assert broken(cfg_of_cases, 34)[0] == []
+
+
+def test_a_passing_ride_is_counted_by_both_measures(cfg_of_cases, capsys):
+    """broken/9509/597: 375 s without a fix. The slack it needs is in another place of the ride."""
+    problems, report = broken(cfg_of_cases, 597, seed=9509)
+    (reason, _, numbers, off), = report.reasons
+    assert problems == [] and reason == judges.SLACK
+    assert off == {judges.BY_GPS: 0, judges.BY_ANY: 375}
+    assert "taken from 1 m on" in numbers and "from 705 to 714 s" in numbers and "over 2 gps steps" in numbers
+    report.close()
+    printed = capsys.readouterr().out
+    assert "by gps samples: 0\n" in printed
+    assert "by samples of any source: 1 (1 within the position slack), the longest 375 s, broken/9509/597" in printed
+
+
+def test_a_kept_case_without_the_new_fact(cfg_of_cases):
+    case = copy.deepcopy(one_case("broken", 1, 34))
+    want = copy.deepcopy(case["facts"])
+    del case["facts"]["off_any"]
+    assert judges.with_any_source(case) == json.loads(json.dumps(want))
+    case["facts"]["off_s"] += 1
+    with pytest.raises(SystemExit):
+        judges.with_any_source(case)
+
+
+def test_the_longest_time_off_the_train():
+    def rows(*labels):
+        return [{"t": 100 + 5 * k, "label": label, "src": "gps" if k % 2 else "interpolated"} for k, label in enumerate(labels)]
+    assert recheck_cases.longest_off(rows("train", "tunnel")) == {"s": 0, "t": None}
+    assert recheck_cases.longest_off(rows("train", "home", "train")) == {"s": 0, "t": [5, 5]}
+    assert recheck_cases.longest_off(rows("walk", "walk", "train", "home", "indoors", "walk")) == {"s": 10, "t": [15, 25]}

@@ -21,13 +21,18 @@ filter's own pair of stations. The one refusal allowed is ticket 0032's: C7, for
 more than 600 s that the filter does not see, because a fast speed field lies in it.
 
 `broken` judges by the generator's labels, which neither side has seen. A ride that passes with more
-than 180 s of gps samples in a row from a rider off the train is a failure, unless one of the two
+than 180 s of samples in a row from a rider off the train is a failure, unless one of the two
 reasons of the plan ("Limit of any server check") is shown for this very ride, from the uploaded
-samples and the stations the database found (`why_it_passes`):
+samples and the stations the database found (`why_it_passes`). The time is measured twice, from the
+first sample of the row to the last: between gps samples in a row (`off_s`, the number quoted until
+2026-12-24), and between samples of any source in a row (`off_any`), which also counts time without
+a fix that the ride shows as interpolated samples. Either one above 180 s asks for a reason. The reasons:
 
 - another recording: the unchanged filter publishes the same ride from the recording that
   ingest_gen/twin.py builds, so no check of the upload can refuse it;
 - within the position slack: the model takes the ride, and refuses it when `position_tol_m` is 0.
+  position_slack.py adds the smallest `position_tol_m` that is enough and the row of steps that needs
+  it. That row need not lie in the time off the train: the reason is about the ride, not the stay.
 
 Each such ride is printed with its reason, and the reasons are counted. Every ride that passes and
 holds a sample the right filter does not publish is listed too, sorted by kind."""
@@ -36,13 +41,17 @@ from __future__ import annotations
 
 import collections
 import functools
+import json
+import random
 from unittest import mock
 
 from geometry_checks import full_track
+from position_slack import slack_of
 from rpcdb import diff
 
-from ingest_gen.recheck_cases import KINDS, refused_by  # noqa: E402  rpcdb puts tools/ingest_ref on sys.path
-from ingest_gen.recordings import world  # noqa: E402
+from ingest_gen.recheck_cases import KINDS, broken_ride, refused_by  # noqa: E402  rpcdb puts tools/ingest_ref on sys.path
+from ingest_gen.recordings import upload_samples, world  # noqa: E402
+from ingest_gen.switched_off import SWITCHES  # noqa: E402
 from ingest_gen.twin import twin_of  # noqa: E402
 from ingest_ref import checks  # noqa: E402
 from ingest_ref.config import load_config  # noqa: E402
@@ -55,6 +64,7 @@ AT_A_LIMIT = {"edge_stand", "edge_stops", "moved"}  # tampers that place a sampl
 OFF_TRAIN_S = 180
 SLOW_S = 600
 TWIN, SLACK = "another recording", "within the position slack"
+BY_GPS, BY_ANY = "gps samples", "samples of any source"
 
 __all__ = ["KINDS", "RecheckReport"]
 
@@ -86,8 +96,22 @@ def why_it_passes(samples, pair) -> tuple:
     g, cfg = world().bundle, load_config()
     with_slack, without = refused_by(g, samples, cfg), refused_by(g, samples, cfg, position_tol_m=0)
     if without and not with_slack:
-        return SLACK, f"with position_tol_m 0 rule {without} refuses it; no twin: {twin.why}"
+        return SLACK, f"with position_tol_m 0 rule {without} refuses it; {slack_of(g, samples, cfg, refused_by)}; no twin: {twin.why}"
     return None, f"no twin: {twin.why}; the model's rules that refuse it: {with_slack or 'none'}, without the slack: {without or 'none'}"
+
+
+def with_any_source(case) -> dict:
+    """The facts of a `broken` case with `off_any`. A file kept before that field came is asked for
+    the ride again, which its case_id makes; the samples and every other fact have to come out as kept."""
+    facts = case["facts"]
+    if "off_any" in facts:
+        return facts
+    switch = SWITCHES[int(case["case_id"].rsplit("/", 1)[1]) % len(SWITCHES)]
+    rows, again = broken_ride(random.Random(case["case_id"]), switch)
+    again = json.loads(json.dumps(again))
+    if {k: v for k, v in again.items() if k != "off_any"} != facts or upload_samples(rows) != uploaded(case):
+        raise SystemExit(f"{case['case_id']}: today's generator makes another ride, so the kept labels cannot be read")
+    return again
 
 
 def kind_of_pass(facts) -> str:
@@ -96,7 +120,7 @@ def kind_of_pass(facts) -> str:
     if not new:
         return "only samples on the train"
     if not facts["off_and_not_in_the_right_filters_rides"]:
-        return "a stay without a fix, interpolated"
+        return f"a stay without a fix, interpolated, {'above' if facts['off_any']['s'] > OFF_TRAIN_S else 'up to'} {OFF_TRAIN_S} s"
     long = "above" if facts["off_s"] > OFF_TRAIN_S else "up to"
     if "home" in new:
         return f"a stand beside the open track, {long} {OFF_TRAIN_S} s"
@@ -108,7 +132,7 @@ class RecheckReport:
         self.kind = kind
         self.n = collections.Counter()
         self.passed = []  # broken: the rides that pass with samples the right filter does not publish
-        self.reasons = []  # broken: (reason, case, the numbers) of those above 180 s off the train
+        self.reasons = []  # broken: (reason, case, the numbers, {measure: s}) of those above 180 s off the train
 
     def run(self, db, case) -> list:
         """The problems of one case."""
@@ -180,13 +204,16 @@ class RecheckReport:
             self.n["of them the switch changes", f["switch"], source] += source == f["source"]
         if not accepted:
             return []
+        f = with_any_source(case)
         if f["new"]:
             self.passed.append((kind_of_pass(f), f["switch"], case["case_id"], case["outcome"], f))
-        if f["off_s"] <= OFF_TRAIN_S:
+        off = {BY_GPS: f["off_s"], BY_ANY: f["off_any"]["s"]}
+        if max(off.values()) <= OFF_TRAIN_S:
             return []
         reason, numbers = why_it_passes(uploaded(case), pair)
-        self.reasons.append((reason or "NO REASON", case["case_id"], f"{f['switch']}, {f['off_s']} s off the train, {numbers}"))
-        return [] if reason else [f"{f['off_s']} s off the train pass, {kind_of_pass(f)}: {numbers}"]
+        time = f"{f['off_s']} s off the train by {BY_GPS}, {f['off_any']['s']} s by {BY_ANY} (from {f['off_any']['t'][0]} to {f['off_any']['t'][1]} s)"
+        self.reasons.append((reason or "NO REASON", case["case_id"], f"{f['switch']}, {time}, {numbers}", off))
+        return [] if reason else [f"{max(off.values())} s off the train pass, {kind_of_pass(f)}: {time}, {numbers}"]
 
     def close(self) -> int:
         """Prints the counts; the number of failures of the run as a whole."""
@@ -202,10 +229,15 @@ class RecheckReport:
             if found:
                 print(f"  {what}: " + ", ".join(f"{' '.join(str(x) for x in k if x is not None)} {v}" for k, v in found))
         if self.kind == "broken":
-            print(f"  passed with more than {OFF_TRAIN_S} s off the train: {len(self.reasons)}")
+            for measure in (BY_GPS, BY_ANY):
+                over = [r for r in self.reasons if r[3][measure] > OFF_TRAIN_S]
+                why = ", ".join(f"{count} {reason}" for reason, count in collections.Counter(r[0] for r in over).most_common())
+                most = max(over, key=lambda r: r[3][measure], default=None)
+                print(f"  passed with more than {OFF_TRAIN_S} s off the train by {measure}: {len(over)}"
+                      + (f" ({why}), the longest {most[3][measure]} s, {most[1]}" if over else ""))
             for reason, count in collections.Counter(r[0] for r in self.reasons).most_common():
                 print(f"  {count} {reason}")
-                for _, case_id, numbers in (r for r in self.reasons if r[0] == reason):
+                for _, case_id, numbers, _ in (r for r in self.reasons if r[0] == reason):
                     print(f"    {case_id} {numbers}")
             print(f"  passed with samples the right filter does not publish: {len(self.passed)}")
             for kind, count in collections.Counter(r[0] for r in self.passed).most_common():
