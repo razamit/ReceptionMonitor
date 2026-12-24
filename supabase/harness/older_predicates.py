@@ -23,6 +23,7 @@ import rpcdb  # noqa: F401  first: puts tools/ingest_ref on sys.path
 from ingest_ref.paths import SCHEMA  # noqa: E402  and this one tools/privacy_ref
 
 from gen.codec import decode_case  # noqa: E402
+from ingest_gen.slow_end import slow_end_s  # noqa: E402
 from privacy_ref.classify import classify, make_runs  # noqa: E402
 from privacy_ref.ends import near_stations  # noqa: E402
 from privacy_ref.geo import Bundle  # noqa: E402
@@ -30,7 +31,7 @@ from privacy_ref.legs import moving_groups  # noqa: E402
 
 CASES = SCHEMA / "fixtures" / "privacy" / "cases"
 P = json.loads((SCHEMA / "params.json").read_text())["filter"]
-TICK, OFFSET, LAT, LON, SOURCE, LINE, M = range(7)
+TICK, OFFSET, LAT, LON, SOURCE, LINE, M, _, SPEED = range(9)
 
 
 @functools.lru_cache(maxsize=None)
@@ -139,7 +140,7 @@ class Seen:
 
     def cuts(self):
         """F5 step 3: the stretches the filter cuts out, of which the ride holds a step or a tick
-        inside: [(seconds, reason, slowest step in m/s)]."""
+        inside: [(seconds, reason, slowest step in m/s, (first tick, last tick))]."""
         out, held = [], {s[TICK] for s in self.samples if s[SOURCE] != "extrapolated"}
         chain = self.chain_ticks()
         for run, fixes, g, h in self.stretches():
@@ -155,7 +156,7 @@ class Seen:
             why = self.why_no_track_stop(fixes, g, h)
             if why:
                 worst = min(abs(run.P[y] - run.P[x]) / self.seconds(x, y) for x, y in slow)
-                out.append((round(self.seconds(fixes[0], fixes[-1]), 1), why, round(worst, 2)))
+                out.append((round(self.seconds(fixes[0], fixes[-1]), 1), why, round(worst, 2), (fixes[0], fixes[-1])))
         return out
 
     def runs_of_f7(self):
@@ -235,6 +236,15 @@ class Seen:
                     best = (step[0], st)
         return best[1] if best else None
 
+    def slow_end(self, condemned):
+        """The seconds of the end that ingest_gen/slow_end.py describes, when this end is all that
+        condemns the ride, else None."""
+        if list(condemned) != ["slow into a zone"] or len(condemned["slow into a zone"]) != 1:
+            return None
+        first, last = condemned["slow into a zone"][0][3]
+        uploaded = [{"t_offset_s": s[OFFSET], "loc_source": s[SOURCE], "speed_mps": s[SPEED]} for s in self.samples]
+        return slow_end_s(uploaded, [i for i, s in enumerate(self.samples) if first <= s[TICK] <= last])
+
     # ---- the kinds of the rest ----------------------------------------------------------------
     def kind(self, cuts):
         """What today's filter does with the same ticks."""
@@ -262,5 +272,6 @@ def look(ride) -> dict:
     cuts = seen.cuts()
     found = {"slow F": seen.slow_f(), "past a station": seen.past_a_station(), "stay": seen.stay(),
              "slow into a zone": [c for c in cuts if c[1] == "zone"]}
-    return {"condemned": {k: v for k, v in found.items() if v}, "cuts": cuts,
+    condemned = {k: v for k, v in found.items() if v}
+    return {"condemned": condemned, "cuts": cuts, "slow_end_s": seen.slow_end(condemned),
             "kind": seen.kind([c for c in cuts if c[1] != "zone"])}

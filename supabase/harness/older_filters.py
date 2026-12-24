@@ -10,6 +10,8 @@ which of these a rule condemns, looking at the recording, the true times and the
 - A condemned ride that the database takes is a failure, unless ALLOWED names it with the
   sentence of SPEC.md F5, "What is still published", or of the plan it falls under. The entry
   names the predicates too, so another fault in the same ride is a failure again.
+- A ride whose only fault is a slow end of at most 15 s (ingest_gen/slow_end.py, from the uploaded
+  samples) is printed with that. Whether it passes is SLOW_ENDS_PASS.
 - The other rides are listed, sorted by what today's filter does with the same ticks."""
 
 from __future__ import annotations
@@ -30,9 +32,7 @@ FILTERS = {"2205a57^": "before the first fix round", "f7648b7^1": "before the se
 KEYS = ["tick", "t_offset_s", "lat", "lon", "loc_source", "line", "m", "accuracy_m", "speed_mps"]
 
 # Condemned rides that the server cannot refuse: (predicates that condemn it, the limit it falls
-# under). Shown one by one in docs/reports/W0025.md, section S7c. Two more rides of the first two
-# filters are taken and fall under no stated limit, so they are not here and fail:
-# e-trackwalk-575 and e-trackwalk-598, 15 s of slow interpolated samples at the end.
+# under). Shown one by one in docs/reports/W0025.md, section S7c.
 _ZONE = ("slow into a zone",)
 _TWIN = "plan, Limit of any server check: the right filter publishes the same ride from another recording"
 _BOTH = {
@@ -41,6 +41,10 @@ _BOTH = {
     ("e-trackwalk-115-atlit-dark-on-car20-v2-300s-25m", 0): (_ZONE, _TWIN),
     ("g0278", 0): (_ZONE, "plan, section 1, Slacks: 2e for two positions; without it rule C refuses the ride"),
 }
+# The conductor accepted one slow end per ride on 2026-12-24 (e-trackwalk-575 and e-trackwalk-598), as long
+# as the server lets no more through than that. It does: a ride can have such an end on both sides
+# (docs/reports/W0025.md, section S7c-2). So these rides stay failures until that is decided.
+SLOW_ENDS_PASS = False
 ALLOWED = {(rev, *key): why for rev in ("2205a57^", "f7648b7^1") for key, why in _BOTH.items()}
 
 RUN = r"""
@@ -86,10 +90,12 @@ def old_rides(rev: str, repo: Path = REPO) -> dict:
     return json.loads(res.stdout)
 
 
-def judge(rev: str, ride: dict, condemned: dict, outcome: str) -> str:
+def judge(rev: str, ride: dict, condemned: dict, outcome: str, slow_end_s: int | None = None) -> str:
     """'refused', 'allowed' or 'FAIL' for a condemned ride."""
     if outcome == "hard":
         return "refused"
+    if outcome == "accept" and slow_end_s is not None and SLOW_ENDS_PASS:
+        return "allowed"
     known = ALLOWED.get((rev, ride["case"], ride["ride"]))
     return "allowed" if outcome == "accept" and known and set(known[0]) == set(condemned) else "FAIL"
 
@@ -113,17 +119,21 @@ def run_prefix(db, upload, revs=tuple(FILTERS), dump: Path | None = None) -> int
                 if outcome == "other":
                     print(f"FAIL prefix {rev} {ride['case']} ride {ride['ride']}: {check}")
                 continue
-            verdict = judge(rev, ride, condemned, outcome)
+            end = seen["slow_end_s"]
+            verdict = judge(rev, ride, condemned, outcome, end)
             n["condemned"] += 1
             n[verdict] += 1
+            n["slow end"] += outcome == "accept" and end is not None
             for name in condemned:
                 by_rule[name, answer] += 1
             if verdict != "refused":
                 fails += verdict == "FAIL"
-                why = ALLOWED[rev, ride["case"], ride["ride"]][1] if verdict == "allowed" else ""
+                why = ALLOWED.get((rev, ride["case"], ride["ride"]), ("", ""))[1]
+                why += f"; its only fault is a slow end of {end} s" if end is not None else ""
                 print(f"{verdict} prefix {rev} {ride['case']} ride {ride['ride']}: {answer}, {condemned} {why}")
         print(f"prefix {rev}, {FILTERS.get(rev, 'by hand')}: {old['all']} rides, {len(old['rides'])} differ; "
-              f"{n['condemned']} condemned, {n['refused']} refused, {n['allowed']} taken and explained, {n['FAIL']} FAIL")
+              f"{n['condemned']} condemned, {n['refused']} refused, {n['allowed']} taken and explained, {n['FAIL']} FAIL; "
+              f"taken, and a slow end of at most 15 s is the only fault: {n['slow end']}")
         if old["errors"]:
             print(f"  recordings with another status than today's: {len(old['errors'])} {old['errors'][:5]}")
         for (name, answer), count in sorted(by_rule.items()):

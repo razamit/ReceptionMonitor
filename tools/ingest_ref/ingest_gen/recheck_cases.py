@@ -82,10 +82,11 @@ def moved_answers(g, samples, cfg) -> list:
     return sorted((list(a) for a in out - {own}), key=repr)
 
 
-def refused_by(g, samples, cfg) -> str:
+def refused_by(g, samples, cfg, **moved) -> str:
     """The rules that refuse the ride, each asked by itself: H stands for A, E and H, which look
-    for one pair of stations together. A0 speaks alone, the others trust it."""
-    track, ends = RideTrack.place(g, samples, Limits.load(cfg)), EndLimits.load(cfg)
+    for one pair of stations together. A0 speaks alone, the others trust it. moved: values of
+    Limits to use instead of the config's."""
+    track, ends = RideTrack.place(g, samples, dataclasses.replace(Limits.load(cfg), **moved)), EndLimits.load(cfg)
     if rule_a0(track):
         return "0"
     letters = "" if stations_pair(track, ends) else "H"
