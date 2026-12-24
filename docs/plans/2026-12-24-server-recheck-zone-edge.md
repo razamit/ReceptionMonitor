@@ -176,4 +176,23 @@ samples; H.2 off; H.2 without the track stop; `e` back to 10 m; `stood` dropped 
 **Stopping points.** Z1 the model, Z2 the SQL with pgTAP, Z3 the comparison, the mutants and the records. Until Z2 the database does not match the model.
 
 ## 7. Measured with the model as built
-Filled in at the end of Z1.
+Python model of Z1, geometry .3, on the phone bundle's track. "Refused" also counts a ride for which the server finds other stations than
+the filter.
+
+| Honest rides of the unchanged filter | rides | refused |
+|---|---|---|
+| stored expected rides (511 real, 179 synthetic; 108 with a run) | 690 | 0 |
+| fresh random rides, seeds 970400040 to 970401039 (474 with a part over 100 s) | 1,000 | 0 |
+| recordings with stands within 4.5 m of a zone's edge (235 rides still have a sample within 3 m of one in a part) | 691 | 0 |
+| recordings with stands 4 to 45 m from a junction (260 with a part over 100 s, 46 of them with a place on two lines) | 348 | 0 |
+
+Random short rides against the slow model, 3,000 for each rule; they agree on every one. Refused by one new part alone, at least 60 wanted:
+D by a stand step 161, H by a stand 68, S1 382, J 599.
+
+- **Fixtures.** `named-edge-way` is refused by D and `named-edge-end` by D and H, both as C3. The 188 files before them did not change with S1 and J.
+- **J reaches D and H too.** A stand where one of the two kept lines lies in a zone and the other does not was too long a step to be slow. Now it is a
+  stand step of that station, as D1 says.
+- **A mutant that no test can catch.** In S1, skipping a step whose inner sample is slow in place of ending the chain there changes nothing: that
+  sample is the outer one of the next step, which ends the chain by the old condition.
+- **Where the model shows J.** Of the junctions outside tunnels and zones only `coast` with `east` keeps two lines on this track, at most 30 m apart by
+  track. There J shows with a sample every 2 or 3 s. At 5 s it needs the server's track (pgTAP).
