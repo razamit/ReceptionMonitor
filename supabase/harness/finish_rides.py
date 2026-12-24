@@ -1,4 +1,5 @@
-"""The rides of time_finish.py, 3,600 samples each, one sample a second: geometry 2026-12-20.3.
+"""The rides of time_finish.py, 3,600 samples each, one sample a second (every two seconds in the
+rides at a zone edge, where a step of one second is never slow for certain): geometry 2026-12-20.3.
 
 A row is (where, speed or None, source). `where` is (line, metres), or (line, metres, other line) for
 the point halfway to the other line, which keeps both when the two tracks are close enough.
@@ -14,8 +15,12 @@ the point halfway to the other line, which keeps both when the two tracks are cl
   the end.
 - run: one trailing run of extrapolated samples. F and every sample of it keep two lines that do not
   serve the last station, which has a track point on three lines. The start is near two stations.
+- edge: at rest 1 m inside the edge of Caesarea's zone, all gps. So rule D has one part, each of whose
+  steps is a stand step that is slow for certain by itself.
+- edge_parts: the same edge, and after each fix at rest a moving group of three fixes. So there are
+  about 860 parts, each has two such steps and is a track stop, and the finish processes the ride.
 
-The hostile rides, but for the last two, have the most dropouts that the summary cap lets through."""
+The hostile rides, but for `gap` and `run`, have the most dropouts that the summary cap lets through."""
 
 from __future__ import annotations
 
@@ -86,7 +91,24 @@ def run():
     return before + chain + extra + [(("coast", 119900), None, EXTRA)]
 
 
-RIDES = {f.__name__: f for f in (honest, line_change, two_lines, gap, run)}
+def around_edge(middle):
+    """Binyamina to Hadera West at 30 m/s, `middle` at Caesarea."""
+    before = [(("coast", 71300 + 60 * k), 30, GPS) for k in range(36)]
+    after = [(("coast", 73600 + 60 * k), 30, GPS) for k in range(127)]
+    room = SAMPLES - len(before) - len(after) - 1
+    return before + [middle[k % len(middle)] for k in range(room)] + [(("coast", 73533), 30, GPS)] + after
+
+
+def edge():
+    return around_edge([(("coast", 73533), 0, GPS)])
+
+
+def edge_parts():
+    return around_edge([(("coast", m), v, GPS) for m, v in ((73533, 30), (73493, 30), (73533, 30), (73533, 0))])
+
+
+RIDES = {f.__name__: f for f in (honest, line_change, two_lines, gap, run, edge, edge_parts)}
+STEP_S = {"edge": 2, "edge_parts": 2}
 
 
 def samples(conn, name):
@@ -96,7 +118,7 @@ def samples(conn, name):
     points = conn.execute(PLACE, (Jsonb([list(r[0]) + [None] * (3 - len(r[0])) for r in rows]), GEOM, GEOM)).fetchone()[0]
     out = []
     for t, ((_, speed, source), (lat, lon)) in enumerate(zip(rows, points)):
-        s = {"t_offset_s": t, "loc_source": source, "lat": lat, "lon": lon, "rat": "LTE", "data_state": "connected",
+        s = {"t_offset_s": t * STEP_S.get(name, 1), "loc_source": source, "lat": lat, "lon": lon, "rat": "LTE", "data_state": "connected",
              "transport": "cellular", "in_service": t % 300 >= 10 if name == "honest" else t % 4 != 0,
              "cell_id": 1000 + t // 60, "rsrp": -90 - t % 20}
         if source == GPS:
