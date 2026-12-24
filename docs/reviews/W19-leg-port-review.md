@@ -5,10 +5,41 @@ Reviewer: fresh helper (Fable 5.2, high), 2026-12-24. Branch `port-legs-ios` at 
 lists in `docs/reports/W04.md`, the author's report `docs/reports/W19-leg-port.md`, and the Android review
 `docs/reviews/W11-leg-port-review.md` (branch `port-legs-android`) for where such ports go wrong.
 
-Status: **S1 and S2 done. S3 (the overall verdict at the top, all findings numbered) is not written.** Two
-reviewers, each stopped at the context guard after one stopping point; the handoff names the next step.
+Status: **S1, S2 and S3 done.** S1 was written by the first reviewer, S2 by a second fresh helper (Fable 5.2,
+high) from the handoff, S3 by a third (Fable 5.2) on the branch at d6a335e, after the author's fix of S2-1 and
+the merge of main.
 
 No product code was changed. Scripts are in `docs/reviews/W19-leg-port-tests/`.
+
+## Verdict
+
+**Merge.** No blocker and no should-fix is open on this branch.
+
+- The Swift filter equals SPEC.md and the model, by reading and on 360 recordings of the review's own (S1). The
+  recorder change of ticket 0041 is sound and a stored recording cannot be refused for its length (S2).
+- The one should-fix of this branch, S2-1, is fixed by tests only (e6dcf4b, 4245ea8), and the fix was checked
+  in S3: the six tests are the review's six recordings with the model's rides, and the stored case 851 is
+  written by the model. Since the S2 commit nothing under `ios/` changed but two test files.
+- Today the filter never runs in the app (`consent: { false }` until W22), so nothing of this branch reaches a
+  rider's data before W22. Ticket 0048 has to be decided before W22 opens that gate.
+
+What stays open is outside this branch: the NI-4 span of SPEC.md and the model (ticket 0047) and three notes on
+how the app runs the filter (ticket 0048).
+
+### All findings
+
+| No | Was | Severity | What | State |
+|---|---|---|---|---|
+| 1 | S2-1 | should-fix, tests of this branch | Nothing on iOS pinned that Sn moves inward after F7 named it, nor that the 300 m test is asked then. Failing input: `farFromTheZone` under mutants 2 and 3, which passed all 850 stored cases, the 360 recordings and every unit test | **Closed** (e6dcf4b `F7StationTests`, 4245ea8 stored case `e-stationclip-far-before-the-zone-arrive`, ticket 0046 done). Checked in S3 by reading and by the model's own check; the mutants were not run again by me |
+| 2 | S1-5 | should-fix for SPEC.md and the model's NI-4, not for this branch | NI-4 does not hold where a departure stretch ends at the previous leg's arrival extension. Failing input: `w920322`, in the model exactly as in the port. Not a leak of a place: both versions hold only samples on the train | Open, ticket 0047 |
+| 3 | S2-4 | note, app, before W22 | A trap inside the filter would end the app at every start for up to 7 days. No failing input is known | Open, ticket 0048 |
+| 4 | S2-3 | note, app, not from this diff | A filter error is shown as "Too short, nothing to upload" and is final for the recording | Open, ticket 0048 |
+| 5 | S2-5 | note, app, not from this diff | The geometry is made twice on the main thread at every process start (12 ms on Linux, no phone measured) | Open, ticket 0048 |
+| 6 | S2-2 | note | The price of ticket 0041: a wake 4 to 5 s late costs the slot after it as well (row K) | Open, nothing owed |
+| 7 | S1-2 | note, not from this diff | `RideWriter.round` rounds a half away from zero, the model to even. Inside the pass rule, no rule reads the value | Open, nothing owed, no ticket |
+| 8 | S1-3 | note, not from this diff | `TickClassifier.check` accepts a `fix_t_ms` or `wall_ms_at_t0` that is not a whole number. The app's adapter stores whole milliseconds | Open, nothing owed, no ticket |
+| 9 | S1-4 | note | F7 step 2: the model adds every underground station to the graph, the port only the one it asks for. No result changes on any geometry so far | Open, nothing owed, no ticket |
+| 10 | S1-1 | note | Nothing to fix in the filter for S1 | Nothing to close |
 
 ## S1. The Swift filter against SPEC.md
 
@@ -366,9 +397,59 @@ The whole package once, on the copy as it is at HEAD: 275 tests, 274 pass. The o
 `UploadCycleTests.noAddressMeansNoUploadAndNoTransport`, reads `ios/project.yml`, which my copy did not have;
 with the file in the copy it passes (second run).
 
-## Not checked (so far)
+## S3. The fix of S2-1, and the merge of main
 
-- S3: the overall verdict and the one list of findings.
+Third reviewer (Fable 5.2), on d6a335e. Only the fix of S2-1 was looked at; S1 and S2 stand as written.
+
+### Verdict on S3
+
+**The fix holds and nothing else moved.** No Swift and no Gradle run was needed.
+
+### What was checked
+
+- **Product code since the S2 commit.** `git diff 3063c07 HEAD -- ios` names two files, both tests:
+  `F7StationTests.swift` (new, 129 lines) and `FixtureTests.swift` (the count, 850 to 851). The merge of main
+  alone (`git diff 3063c07 c75520b -- ios`) is empty. So the filter that S1 and S2 read is the filter at
+  d6a335e.
+- **The six tests (e6dcf4b) are the review's cases.** The recordings `backOut`, `loop` and `farFromTheZone` and
+  the helpers `ride`, `missedStop` and `backwards` are the text of `stationCases` in `W19MutantProbe.swift`
+  (compared by script; comments, line breaks and one parameter name apart). The filter is made the same way (the bundled
+  geometry, the shared parameters, accuracy 8 m, 25 m/s).
+- **The expected values are right.** They are those of the probe and of Android's `F7StationTest`:
+
+  | Test | Expected |
+  |---|---|
+  | `aRideThatSawTheStationIsCutThere` | one ride Tel Aviv HaHagana to the airport, ticks 4 to 83; one leg, `f7End` the airport |
+  | `theSameForADeparture` | one ride the airport to Tel Aviv HaHagana, ticks 5 to 84; one leg, `f7Start` the airport |
+  | `aLegFromAndToTheSameStationIsNotPublished` | one leg `one_station`, no ride |
+  | `theSameLegBackwardsIsNotPublished` | one leg `one_station`, no ride |
+  | `theLastStationMovesInwardWhenTheTickBeforeItIsFar` | one ride Herzliya to Tel Aviv HaHagana, ticks 5 to 99; one leg, `f7End` the airport |
+  | `theFirstStationMovesInwardWhenTheTickAfterItIsFar` | one ride Tel Aviv HaHagana to Herzliya, ticks 90 to 184; one leg, `f7Start` the airport |
+
+- **Not weakened.** Each `#expect` compares a whole list (`rides.map(Summary.init) == [...]`,
+  `legs.map { ... } == [...]`), so the number of rides and legs, both stations and the first and last tick are
+  all pinned, as in the probe. Android has the two loop recordings in one test, iOS in two.
+- **Mutants 2 and 3 against it, reasoned from the S2 run, not run again.** On this same recording mutant 2 gave
+  `one_station` and no ride, mutant 3 a ride Herzliya to the airport over ticks 5 to 184. Neither equals the
+  ride Herzliya to Tel Aviv HaHagana over ticks 5 to 99 that the test and the stored case ask for. The author
+  reports both fail on the unit test and on the new case (`docs/reports/W19-leg-port.md`, last section).
+- **The stored case 851 (4245ea8) comes from the model.** `far_before_the_zone` in
+  `tools/privacy_ref/gen/edge_station_clip.py` has the numbers of `farFromTheZone`. The file has 190 ticks, a gap
+  of 15 s before tick 185 and no fix on ticks 188 and 189; expected is one kept leg 0 to 187 with `f7_end` the
+  airport (`profile`) and one ride Herzliya to Tel Aviv HaHagana, ticks 5 to 99, 95 samples. One run of the
+  model's own check on this branch, which makes every case anew and compares the bytes:
+  `python -B -m gen.make_fixtures --check` in `tools/privacy_ref` gave "fixtures match: 868 files" (851 cases,
+  16 geometries, the manifest). `git diff 34f5dab HEAD -- schema tools` names the new case, the manifest (530 to
+  531 edge cases, one id), the README and the generator, so the 850 older cases did not change.
+- The count is 851 in `FixtureTests` (Swift) and in Android's `FixtureTest` and `PropertyTest`. Both Android
+  files are tests.
+
+## Not checked
+
+- S3 ran no Swift and no Gradle. That the six tests compile and pass, that the whole package passes (281 tests)
+  and that mutants 2 and 3 now fail are the author's runs, not mine. Android was not run on the new case by me
+  (the author reports `FixtureTest` with 851 cases; `PropertyTest` not run by the author either).
+- The merge of main was looked at only under `ios/`. Its Android and server changes are not part of this review.
 - No Xcode and no device: the Apple-only code, the app (`ios/App` cannot be built here), the run time on a
   phone. Section 3 of S2 (threads, the main thread at a start, a kill half way, a trap) is read from the code,
   not run.
