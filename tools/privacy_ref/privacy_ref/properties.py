@@ -215,8 +215,17 @@ def slow_stretch_s(samples, bundle, p, fast_fix_ends=False):
     return longest
 
 
+def in_own_end_zone(ride, bundle):
+    """Invariant 9: the ticks of a ride placed in a zone of its own from_station or to_station. A sample
+    within 0.01 m of a zone end does not count: `m` is rounded to 0.01 m here."""
+    own = {ride["from_station"], ride["to_station"]}
+    zones = [(on["line"], *on["zone_m"]) for st in bundle.stations if st.id in own for on in st.on]
+    return [s["tick"] for s in ride["samples"]
+            if any(line == s["line"] and lo + 0.01 < s["m"] < hi - 0.01 for line, lo, hi in zones)]
+
+
 def check_invariants(rec, bundle, params, result):
-    """Invariants 1 to 5, 7 and 8 of SPEC.md section 5 (6, determinism, is checked by the
+    """Invariants 1 to 5 and 7 to 9 of SPEC.md section 5 (6, determinism, is checked by the
     callers that run a case twice); returns a list of failures."""
     bad = []
     seen = set()
@@ -243,6 +252,9 @@ def check_invariants(rec, bundle, params, result):
         if slow > params["server_checks"]["c7_max_slow_stretch_s"]:  # invariant 7
             bad.append(f"slow stretch of {slow} s without a fast fix outside the stations")
         bad += f7_steps(rec, ride, bundle, params["filter"])  # invariant 8
+        inside = in_own_end_zone(ride, bundle)  # invariant 9
+        if inside:
+            bad.append(f"{len(inside)} samples in the zone of the ride's own end station, first tick {inside[0]}")
         if ride["from_station"] == ride["to_station"]:
             bad.append("same station")
     if result["status"] == "ok" and not result["legs"] and result["rides"]:

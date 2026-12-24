@@ -40,6 +40,15 @@ def point_distance(p, q):
     return math.sqrt(dx * dx + dy * dy)
 
 
+def add_up(values) -> float:
+    """The plain sum in doubles, from left to right. Python's own `sum` corrects its rounding
+    since 3.12, so its last bit can differ from that of a loop on the phones."""
+    total = 0.0
+    for v in values:
+        total += v
+    return total
+
+
 def sign(x: float) -> int:
     return 1 if x > 0 else (-1 if x < 0 else 0)
 
@@ -94,9 +103,10 @@ class Line:
                     return True
         return False
 
-    def tunnel_length(self, m1, m2):
+    def tunnel_lengths(self, m1, m2):
+        """The length inside each tunnel range between two chainages, in bundle order."""
         lo, hi = min(m1, m2), max(m1, m2)
-        return sum(max(0.0, min(hi, r[1]) - max(lo, r[0])) for r in self.tunnels)
+        return [max(0.0, min(hi, r[1]) - max(lo, r[0])) for r in self.tunnels]
 
 
 @dataclass
@@ -293,14 +303,15 @@ class Bundle:
     # ---- junctions ---------------------------------------------------------------
     def junction_sign(self, line_a, m_a, line_b, m_b):
         """+1 when the chainages of two lines rise the same way through their junction,
-        -1 when they rise opposite ways (SPEC.md, Progress P). Cached."""
-        key = (line_a, m_a, line_b, m_b)
-        cache = self.__dict__.setdefault("_signs", {})
-        if key not in cache:
-            kx, ky = scales(self.latlon((line_a, m_a))[0])
-            (ax, ay), (bx, by) = (self._way(line, m, kx, ky) for line, m in ((line_a, m_a), (line_b, m_b)))
-            cache[key] = 1 if ax * bx + ay * by >= 0 else -1
-        return cache[key]
+        -1 when they rise opposite ways (SPEC.md, Progress P), for travel either way over it.
+        The scales are those at the junction's `a_m` on its line a, whichever line comes first here."""
+        signs = self.__dict__.setdefault("_signs", {})
+        if not signs:
+            for a, am, b, bm in self.junctions:  # listed twice, once each way: the later entry counts
+                kx, ky = scales(self.latlon((a, am))[0])
+                (ax, ay), (bx, by) = self._way(a, am, kx, ky), self._way(b, bm, kx, ky)
+                signs[a, am, b, bm] = signs[b, bm, a, am] = 1 if ax * bx + ay * by >= 0 else -1
+        return signs[line_a, m_a, line_b, m_b]
 
     def _way(self, line_id, m, kx, ky):
         """The way line_id's chainage rises at m: from 50 m before to 50 m after it."""
@@ -328,4 +339,4 @@ def along(pieces, s, start=None):
 
 
 def pieces_tunnel_length(bundle, pieces):
-    return sum(bundle.by_id[l].tunnel_length(m1, m2) for l, m1, m2 in pieces)
+    return add_up(x for l, m1, m2 in pieces for x in bundle.by_id[l].tunnel_lengths(m1, m2))

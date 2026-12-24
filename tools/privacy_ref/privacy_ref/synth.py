@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import math
 
-from .geo import scales
+from .geo import point_distance, scales
 
 T0_WALL_MS = 1797919200000  # 2026-12-22 08:00 Israel time (UTC+2)
 
@@ -66,6 +66,50 @@ def junction_bundle(geom_version):
     b["stations"].append({"id": "V", "he": "V", "en": "V", "underground": True,
                           "on": [{"line": "t", "m": 4000.0, "zone_m": [3600.0, 4400.0]}]})
     return b
+
+
+def many_tunnels_bundle(geom_version):
+    """An equator line with the underground station W at km 1.5, C at km 40 and five tunnels between W
+    and km 12.5. They cover 8,000.0 m of that way, so it is 3,000 m open. In doubles that depends on how
+    the five lengths are added: from left to right the open length comes out just above 3,000."""
+    b = equator_bundle(geom_version)
+    b["lines"][0]["tunnels_m"] = [[1500.0, 2638.9], [3316.7, 5753.3], [6092.3, 7273.7], [7863.2, 9236.9],
+                                  [10630.6, 12500.0]]
+    b["stations"] = [{"id": sid, "he": sid, "en": sid, "underground": under,
+                      "on": [{"line": "s", "m": mm, "zone_m": [mm - 400, mm + 400]}]}
+                     for sid, mm, under in (("W", 1500.0, True), ("B", 30000.0, False), ("C", 40000.0, False))]
+    return b
+
+
+def square_junction_bundle(geom_version):
+    """Two lines that meet at a right angle, for the latitude of the junction sign: 's' runs north-east,
+    't' south-east from a point 100 m north of the junction's point on 's'. The sign is +1 at the latitude
+    of the point on 's', and would be -1 at the one on 't'. No real junction is like this."""
+    lat0, lon0, step = 31.0, 35.0, 0.01
+    kx, ky = scales(lat0)
+    t_lat = lat0 + 100.0 / ky
+    kx_t, ky_t = scales(t_lat)
+    slope = ky / kx  # degrees east per degree north on 's'
+    # degrees south per degree east on 't': halfway between those at a right angle by either latitude
+    down = slope * ((kx / ky) ** 2 + (kx_t / ky_t) ** 2) / 2
+
+    def line(lid, points):
+        out, m = [], 0.0
+        for i, (lon, lat) in enumerate(points):
+            if i:
+                m += point_distance((points[i - 1][1], points[i - 1][0]), (lat, lon))
+            out.append([round(lon, 9), round(lat, 9), round(m, 6)])
+        return {"id": lid, "length_m": out[-1][2], "v": out, "tunnels_m": []}
+
+    s = line("s", [(lon0 + k * step * slope, lat0 + k * step) for k in range(-14, 21)])
+    t = line("t", [(lon0 + k * step, t_lat - k * step * down) for k in range(21)])
+
+    def st(sid, lid, mm):
+        return {"id": sid, "he": sid, "en": sid, "underground": False,
+                "on": [{"line": lid, "m": mm, "zone_m": [mm - 400, mm + 400]}]}
+    return {"format": 1, "geom_version": geom_version, "crs": "EPSG:4326", "lines": [s, t],
+            "stations": [st("A", "s", 8000.0), st("T", "t", 12000.0)],
+            "junctions": [{"a": "s", "a_m": s["v"][14][2], "b": "t", "b_m": 0.0}]}
 
 
 def beside(bundle, line_id, m, lateral_m):
