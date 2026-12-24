@@ -15,6 +15,12 @@ speed can gain outside the station zones. Inside a zone nothing bounds it (settl
 can publish a stay there for as long as a ride may last, 3,600 samples and 18,000 s. C4's 1,200 s does not stop it,
 because a little position noise restarts C4's stop.
 
+One more limit is stated here and not closed: a vehicle beside the track that never reaches 15 m/s. The filter drops
+a leg whose fastest moving fix is under 15 m/s (F5). The server cannot ask the same of a ride, because F6 can cut the
+fast fixes of an honest leg out of it. So a client without that limit gets a vehicle at 8 to 15 m/s published: a car
+at 14 m/s for 550 s from Akko to Nahariya passed rules A to H and C4 (`docs/reviews/W0025-model-review.md`, Q2,
+family V3). Ticket 0043 holds the question of a soft check.
+
 ## 0. First: the F7 profile fix (ticket 0036)
 Until that fix a run stood at F for minutes and then went at up to 130 m/s. Branch `fix4-w04-f7-profile` changes SPEC.md
 F7 step 6 to "cruise at v, then brake". It is merged into this branch before S1 starts. Two things here depend on it:
@@ -27,8 +33,14 @@ The numbers marked **[S3]** were measured in S3 with the model itself, on the me
 
 ## 1. The checks
 **Notation.** Samples in upload order. `D` is the difference of two `t_offset_s`. `L` is the track distance of two
-samples on the ride's own geometry. `gps` samples next to each other in the upload are on fixes next to each other in
-the leg, because the filter gives every tick between two of them a position.
+samples on the ride's own geometry.
+Two gps samples are **next to each other** when no other gps sample lies between them in the upload. The interpolated
+samples between them do not count: the filter gives every tick between two fixes a position, so the two stand for
+fixes next to each other in the leg. "Gps samples in a row", "the next gps sample" and "a gps step" are all meant
+this way. A gps step goes from one gps sample to the next: `D` is the difference of their two offsets and `L` the
+track distance of their two positions, and the samples between them take no part in it. The visible moving groups,
+the parts and rules B, C, D and E look at gps samples only. A sample of another source enters only where a rule names
+it: the run in A, the ride's outer sample in B and in the gap rule of C, and rules F, G and H.
 
 **Slacks, used everywhere.**
 - *Time.* Offsets are floored. If the true time is `x`, then `D < x + 1` and `D > x - 1`. For whole limits this is
@@ -47,7 +59,7 @@ the leg, because the filter gives every tick between two of them a position.
   one place only (up to 845 m, 40 m of `ayalon` and `a1` beside each other), and that place lies inside a station zone,
   where rule D counts the time without using `L`.
 - *Zones.* A rule that allows something because a sample is in a zone grows the zone by `e`; a rule that refuses
-  because of it shrinks the zone by `e`.
+  because of it shrinks the zone by `e`. Rule G is the one exception: it takes the zones as they are.
 - *Same place.* All rules see the merged stations of `f6_same_place`. Today a ride from `hamifratz-central` to
   `hamifratz-central-emek` passes C3; the filter never makes one.
 
@@ -66,12 +78,20 @@ one direction. One pass finds the worst part (the best sum so far, as for a maxi
 
 **Visible moving group**: gps samples in a row, each with `speed_mps >= 8`, each at most 15 s after the one before, at
 least 3 of them, with a summed `L` of at least 60 m less `2e` for each stretch. A row that holds the first or last gps
-sample of the ride counts with any length, because F6 may have cut the rest. Every moving fix of the filter (F4) that
-is in the ride is in such a group. The reverse is not true, which only makes the server milder.
+sample of the ride counts with any length, because F6 may have cut the rest.
+A row ends at a gps sample with a speed under 8 or without one, which is in no row, and at a step of more than 15 s
+to the next gps sample, which starts a new row. An interpolated sample between two gps samples never ends a row, so a
+phone that gets a fix at every second tick has groups like any other. The `L` that is summed is that of the row's gps
+steps. "Any length" means both limits: a row that holds the first or last gps sample of the ride needs neither three
+samples nor the 60 m.
+Every moving fix of the filter (F4) that is in the ride is in such a group. The reverse is not true, which only makes
+the server milder.
 
 **Parts.** Rules C and D look at the same parts of the ride: the gps samples from one visible moving sample to the
 next, where the two are not in one group; those before the first and after the last moving sample; and the whole ride
-when it has none. Each part lies inside one pair of moving fixes of the filter, or is F7 chain.
+when it has none. A part holds both of its end samples: the part before the first moving sample ends with that sample,
+and the part after the last one starts with it. A part needs two gps samples or more; a single one is no part. Each
+part lies inside one pair of moving fixes of the filter, or is F7 chain.
 
 **No gps sample** (SPEC.md F9 allows it: last fix in the start zone, next one in the end zone). Rules B, D, E and the
 parts of rule C have nothing to look at and pass. Rule F and the gap rule of C take the ride's first and last sample as x
@@ -87,12 +107,22 @@ such a row is a gps sample, called F. Today's functions check this, and both are
 
 For a run at the end (a start is the mirror image), a candidate end station U must meet all of these. The end station
 is chosen among the stations that pass, not nearest first.
+
+Condition 1 is asked of U once. Conditions 2 to 5 are asked of a pair: one kept position of F and one track point of
+U, of which a station has one for each line it is on. The path of 2 and 3 and the `d` of `hold` go from that position
+of F to that track point by the shortest path, not to the edge of the zone. The distances of 4 and 5 are track
+distances to the same track point. U passes when one pair passes all of 2 to 5. Two pairs that each pass a part of
+them do not add up.
+
 1. U is underground, and the last sample is within 300 m + `2e` of its zone (C3).
 2. The shortest path from F to U is at most `f7_max_track_m` [20000] + `2e`, with at most `f7_max_open_m` [3000] +
    `2e` outside tunnels.
 3. The path from F to U meets no zone of another station (zones shrunk by `e`). This replaces `app.in_other_zone`,
    which looks at samples only.
 4. The distance to U never grows from F outward by more than `2e` from one sample to the next.
+   Where a sample keeps more than one line, every kept line of every sample of the run counts, F included: 4 fails only
+   when the least distance of the outer sample is more than `2e` above the greatest distance of the inner one, and the
+   metres of a step in 5 are the greatest distance of the inner sample less the least of the outer one.
 5. The steps of the run, from F outward, are not slow for certain as a row, with `hold` more seconds: the limit is
    `8 * (sum(D) - 1 - hold)`. With d the path length of rule 2 less `2e`,
    `hold = (sqrt(d / 60) - sqrt(60))^2` for d < 3,600, else 0. *(S3)* The metres of a step are how much nearer U it comes,
@@ -115,9 +145,14 @@ is chosen among the stations that pass, not nearest first.
   or rule E. It stays for a later geometry and is tested on its function.
 
 ### B. F7 chain
-*(S3: rewritten.)* From F inward, one gps sample after the other, until a visible moving group is reached: three
-(`f4_min_fixes`) samples in a row with `speed_mps >= 8` and a summed `L` of at least 60 m less `2e` for each stretch. On
-the way each sample
+*(S3: rewritten.)* From F inward, one gps sample after the other, until a group is reached. **The group is reached**
+at the first sample with `speed_mps >= 8` where the samples with such a speed in a row up to it, counted from F or
+from the first such sample farther in than the last sample without a speed, are at least three (`f4_min_fixes`) and
+the `L` of all their steps, summed, is at least 60 m (`f4_min_advance_m`) less `2e` for each stretch. All of them
+are summed, however many: this is not a window of the last three. Rule B makes this test itself and does not take
+the visible moving groups of rule C, because there F's row counts with any length. The sample that completes the
+group is tested for nothing else: it needs no gps sample farther in, and 2 and 3 are not asked of it. Each sample
+before it, F included,
 1. has a speed of 8 or more, or no speed; a slower one fails;
 2. is at most `f4_max_fix_gap_s` [15] s from the next gps sample inward;
 3. and no row of the steps whose outer sample has no speed is slow for certain. A sample with a speed ends the row.
@@ -127,6 +162,9 @@ other end.
 - *Why no output fails.* These are the chain fixes of F7 step 1 down to G, and G lies in a moving group of at least 3
   fixes with gaps of at most 15 s. When G or a part of its group is not in the ride, F6 cut the next fix, so it lies at or
   before the last tick in the start station, and the first kept tick comes after it.
+- *Why all of them and not three.* A train at 9 m/s with a fix every 2 s covers 36 m in three samples, less than the
+  54 m that 60 m less `2e` asks on one stretch. A window of three never reaches a group, and the ride fails at the
+  first slow sample farther in. Summed over all, the group is reached at the fourth or fifth sample.
 - *What it stops*: a taxi beside the line without a fix, then a few fixes before Tunnel 3 and a run to Navon.
 - *What was wrong before S3.* The rule asked for 3 samples in F's row, of any kind, and of a missing speed only that F's
   own step is not slow for certain. Four rides passed the whole finish: 130 s on the platform of the airport without
@@ -149,6 +187,18 @@ holds:
    samples; the stretch between their smallest and largest chainage on it meets no station zone (shrunk by `e`); and
    the time from a to b, added to the earlier track stops since the last gps sample in a zone (grown by `e`), is at
    most `f5_track_stop_max_s` [480] plus 1 s for every earlier stop in the sum.
+
+**Which parts are stops, and the sum.** The parts are taken in upload order. A part that passes as train steps (1) is
+no stop and adds nothing to the sum, also on open track. Only a part that fails 1 is tested by 2. Without the other
+conditions of 2 the ride fails. With them the part is a **stop** of `D(a, b)` seconds, the difference of the offsets
+of its first and last sample. Let z be the last gps sample at or before b, the part's own samples included, that is
+in a station zone grown by `e` on at least one kept line. The earlier stops in the sum are the stops whose last
+sample comes after z, and all earlier stops when the ride has no such z. With n of them, the part passes when its own
+seconds plus theirs are at most `f5_track_stop_max_s` [480] + n.
+- *Why only a part that fails 1 counts.* A part can be minutes of fast travel, for example gps samples without a
+  speed between two groups. If every part on open track counted, two such parts would add up to more than 480 s and
+  an honest ride would fail.
+- *Why n.* Offsets are floored, so k stops with true times of 480 s together can show up to 480 + k - 1 whole seconds.
 
 And for every step, moving or not: `D > 15` and slow for certain fails (the gap rule). At the ride's ends the outer
 interpolated sample counts as a neighbour here, as in rule F.
@@ -193,6 +243,11 @@ difference from x to the sample s:
 SPEC.md section 5 as it stands: by position only, steps between samples of any source with `L < 8 * D`, both outside
 every zone; a run of them longer than `c7_max_slow_stretch_s` [600] s fails. SPEC.md gets one sentence (S8): where a
 sample keeps more than one line, the step is slow, and the sample outside the zones, only when that holds for all.
+
+Rule G uses no `e`. The zones are taken as they are, neither grown nor shrunk, and the step test is `L < 8 * D`
+without slack. The stretch is counted in offsets, from the first sample of its first slow step to the last sample of
+its last one.
+
 - *Named exception*: ticket 0032, a crawl of more than 600 s whose speed field reads 8 or more. Rules C and D let it
   pass, so C7 is the only check that refuses it. All five options of that ticket fit this plan: 1 to 4 change nothing
   here, option 5 is a config value or a small change in one function. The choice stays with the owner.
@@ -204,6 +259,10 @@ sample keeps more than one line, the step is slow, and the sample outside the zo
 - `app.in_station_zone` (no sample inside the end stations) stays, on merged stations. `from_station` and
   `to_station` then hold the merged id, as on the phone; S5 checks that `app.ride_route` (W24) still finds the route.
 - The F7 span check (1,200 + 1 s) stays.
+- *The pair.* Each station that passes at the start is paired with each that passes at the end, the two being
+  different after merging. The pair with the least sum of the two distances from the ride's outer samples to the
+  zones wins. On equal sums the pair whose `from` comes first in the bundle's order of stations wins, then the one
+  whose `to` does.
 
 ## 2. What the prototype showed
 The honest rides below are from the model of S2 and S3. The rest of this section is from a throwaway Python version of rules
@@ -337,6 +396,9 @@ model quarantines (C4), is refused by rule C on the server, and a moved interpol
 The model is written from this plan and SPEC.md, brute force, with the phone bundle and `privacy_ref.geo`. The SQL is
 written by other helper runs that do not copy it. The two use different track geometry, so a case where a value lies
 within `2e` of a limit is not compared; the harness counts those cases and fails above 2 percent.
+
+A ride where two passing station pairs have sums within `4e` of each other (rule H, "The pair") is not compared either:
+the two geometries can put the two pairs the other way round. The harness counts these rides, on their own.
 
 Two new kinds of random rides:
 - `recheck`: honest rides from the privacy generator (`gen.scenarios`, filtered by the model) with zero to two tampers
