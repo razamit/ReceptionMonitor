@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rzailabs.receptionmonitor.upload.queue.QueuedRide
 import com.rzailabs.receptionmonitor.upload.queue.RideStatus
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,12 +50,22 @@ data class UploadsUiState(
     val onServer: List<UploadRow> get() = rows.filter { it.onServer }
 }
 
+/** Which way the rider moved the upload switch when it could not be saved. */
+enum class SwitchNotSaved {
+    /** The next process may upload again. */
+    OFF,
+    /** Uploads stay off, also in the next process. */
+    ON,
+}
+
 /** The upload switch and the queue for My rides and Settings. Holds no upload logic. */
 class UploadsViewModel(
     private val available: Boolean,
     enabled: Flow<Boolean> = flowOf(false),
     rides: Flow<List<QueuedRide>> = flowOf(emptyList()),
+    /** Throws IOException when the switch is not saved. */
     private val onSetEnabled: (Boolean) -> Unit = {},
+    private val switchOffUnsaved: () -> Boolean = { false },
     private val onDelete: suspend (Long) -> Unit = {},
 ) : ViewModel() {
 
@@ -62,8 +73,24 @@ class UploadsViewModel(
         UploadsUiState(available = available, enabled = on, rows = list.sortedByDescending { it.order }.map(::toRow))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UploadsUiState(available))
 
+    private val _switchNotSaved = MutableStateFlow<SwitchNotSaved?>(null)
+
+    /** The switch is not saved (a full disk) and uploads are off for now; shown until dismissed. */
+    val switchNotSaved: StateFlow<SwitchNotSaved?> = _switchNotSaved.asStateFlow()
+
+    fun dismissSwitchNotSaved() {
+        _switchNotSaved.value = null
+    }
+
     fun setEnabled(on: Boolean) {
-        if (available) onSetEnabled(on)
+        if (!available) return
+        _switchNotSaved.value = try {
+            onSetEnabled(on)
+            null
+        } catch (e: IOException) {
+            // A switch off that is still not saved matters more than the failed switching on.
+            if (switchOffUnsaved()) SwitchNotSaved.OFF else SwitchNotSaved.ON
+        }
     }
 
     private val _deleteFailed = MutableStateFlow(false)

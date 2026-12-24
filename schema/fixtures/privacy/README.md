@@ -21,6 +21,9 @@ cd tools/privacy_ref
 - `cases/e-<rule>-<name>-at.json`: cases exactly on a threshold, on the equator bundles
   `synthetic.eq1` to `eq4`, where the distance formula is exact (SPEC.md section 5,
   "Exact cases"). Evaluate the formulas in the order SPEC.md writes them.
+- `cases/e-f7-profile_over_junction_<below|above>_<arrive|leave>-over.json`: an F7 run from one line
+  over a junction to an underground station on another, on `synthetic.4`
+  (`tools/privacy_ref/privacy_ref/edge_round5.py`).
 - `cases/e-real-<name>.json`: hand-made rides on the real phone bundle (`case.geometry`
   is the geometry version, `case.side` is `real`): a rider who leaves the train near an
   underground station, walks above a tunnel, or has iOS speeds missing.
@@ -42,9 +45,18 @@ cd tools/privacy_ref
   (`tools/privacy_ref/gen/edge_f7_run.py`).
 - `cases/e-turntie-*.json`: a turn-around whose last two fast fixes lie at one place, then 1,800 s
   at a home in another station's zone, none of it published (F5 rule 1); `*-one-fix-past-the-end`
-  and `*-no-repeated-fix` are the controls. `cases/e-line-end-*.json`: a tick placed past a
+  and `*-no-repeated-fix` are the controls. In `nahariya-way-back-starts-past-the-end` and
+  `nahariya-second-visit-past-the-end` the way back starts with fast fixes at the same place: a
+  filter in which the latest fix wins a tie fails them. `cases/e-line-end-*.json`: a tick placed past a
   line's end, before the junction (SPEC.md, "Position to coordinates"). Both from
   `tools/privacy_ref/gen/edge_turn_tie.py` and `edge_line_end.py`.
+- `cases/e-stationclip-*.json`: F7 names a station that the leg has fixes in (the phone missed the
+  ticks before the stop or after the start), so the ride is cut at those fixes
+  (`tools/privacy_ref/gen/edge_station_clip.py`). The two `seed-*` cases are rides that a filter which cuts
+  beside the extension tick drops.
+- `cases/e-f7-mean_speed_added_in_tick_order_*`, `e-f7-tunnel_lengths_added_in_bundle_order-over` (on
+  `synthetic.eq11`), `e-f5-junction_sign_*` (on `synthetic.5`) and `e-f10-too_long_and_too_short-over`: the order of
+  a sum, the latitude of the junction sign, and which outcome wins (`privacy_ref/edge_round6.py`).
 - `cases/e-junction-*.json`: rides over junctions where two lines run side by side (ticket
   0028): clean rides on whole routes and the three seeds that failed NI-4.
 - `cases/e-trackwalk-<NNN>-<station>-<kind>-v<speed>-<seconds>s-<metres>m.json`: a train to

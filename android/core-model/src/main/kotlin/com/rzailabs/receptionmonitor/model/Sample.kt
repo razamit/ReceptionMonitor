@@ -8,6 +8,10 @@ import kotlinx.serialization.Serializable
  * Position fields come from the privacy filter (snapped to the track); every other
  * field comes from the tick's readings, see [SampleAssembler]. Null means absent and
  * is omitted on the wire.
+ *
+ * [rat], [inService], [dataState] and [transport] are one group: all four, or none when
+ * the radio was not read at the tick. Without them every other radio field, up to
+ * [cellId], is absent too. The server refuses a ride with a partial group.
  */
 @Serializable
 data class Sample(
@@ -17,10 +21,10 @@ data class Sample(
     @SerialName("loc_source") val locSource: LocSource,
     @SerialName("accuracy_m") val accuracyM: Double? = null,
     @SerialName("speed_mps") val speedMps: Double? = null,
-    @SerialName("rat") val rat: Rat,
-    @SerialName("in_service") val inService: Boolean,
-    @SerialName("data_state") val dataState: DataState,
-    @SerialName("transport") val transport: Transport,
+    @SerialName("rat") val rat: Rat? = null,
+    @SerialName("in_service") val inService: Boolean? = null,
+    @SerialName("data_state") val dataState: DataState? = null,
+    @SerialName("transport") val transport: Transport? = null,
     @SerialName("display_override") val displayOverride: DisplayOverride? = null,
     @SerialName("rsrp") val rsrp: Int? = null,
     @SerialName("rsrq") val rsrq: Int? = null,

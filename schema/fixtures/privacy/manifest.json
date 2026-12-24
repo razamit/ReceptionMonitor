@@ -3,7 +3,7 @@
  "params_version": 1,
  "geom_version": "2026-12-20.3",
  "generated": 320,
- "edge": 506,
+ "edge": 530,
  "redrawn_for_margin": 3,
  "coverage": {
   "F1": {
@@ -523,7 +523,17 @@
   "e-turntie-beit-shean",
   "e-turntie-beit-shean-no-fix-on-the-way-back",
   "e-turntie-beit-shean-one-fix-past-the-end",
+  "e-turntie-nahariya-way-back-starts-past-the-end",
+  "e-turntie-nahariya-second-visit-past-the-end",
   "e-line-end-tick-before-the-junction",
+  "e-stationclip-fix-back-out-arrive",
+  "e-stationclip-fix-back-out-leave",
+  "e-stationclip-stand-at-the-stop-arrive",
+  "e-stationclip-stand-at-the-stop-leave",
+  "e-stationclip-through-and-back-arrive",
+  "e-stationclip-through-and-back-leave",
+  "e-stationclip-seed-600061-f7-at-both-ends",
+  "e-stationclip-seed-600206-f7-at-the-start",
   "e-grid-0000-w0-v1p4-in60-normal-stop-known",
   "e-grid-0067-w0-v1p4-in915-dark-off-every2",
   "e-grid-0134-w0-v3-in630-normal-home-none_after",
@@ -877,6 +887,20 @@
   "e-f5-station_stay_two_stations_100s_each-under",
   "e-f5-station_stay_only_the_second_station-over",
   "e-f5-station_stay_two_stations_200s_each-over",
-  "e-f5-station_stay_fixes_jump_out_of_the_zone-over"
+  "e-f5-station_stay_fixes_jump_out_of_the_zone-over",
+  "e-f4-fix_gap_15s_fix_3s_old-at",
+  "e-f7-chain_gap_15s_fix_3s_old-at",
+  "e-f4-fix_gap_15s_fix_3s_old-over",
+  "e-f7-chain_gap_15s_fix_3s_old-over",
+  "e-f7-profile_over_junction_below_arrive-over",
+  "e-f7-profile_over_junction_below_leave-over",
+  "e-f7-profile_over_junction_above_arrive-over",
+  "e-f7-profile_over_junction_above_leave-over",
+  "e-f7-mean_speed_added_in_tick_order_arrive-over",
+  "e-f7-mean_speed_added_in_tick_order_leave-over",
+  "e-f7-tunnel_lengths_added_in_bundle_order-over",
+  "e-f5-junction_sign_from_a_to_b-under",
+  "e-f5-junction_sign_from_b_to_a-under",
+  "e-f10-too_long_and_too_short-over"
  ]
 }

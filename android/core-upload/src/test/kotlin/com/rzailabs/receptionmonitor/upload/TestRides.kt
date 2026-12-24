@@ -16,8 +16,10 @@ import com.rzailabs.receptionmonitor.model.ThroughputReading
 import com.rzailabs.receptionmonitor.model.TickReadings
 import com.rzailabs.receptionmonitor.model.Transport
 import com.rzailabs.receptionmonitor.privacy.FilterParams
+import com.rzailabs.receptionmonitor.privacy.FilterRecording
 import com.rzailabs.receptionmonitor.privacy.GeometryBundle
 import com.rzailabs.receptionmonitor.privacy.PrivacyFilter
+import com.rzailabs.receptionmonitor.privacy.RawRecordingAdapter
 import com.rzailabs.receptionmonitor.upload.chunk.Gzip
 import com.rzailabs.receptionmonitor.upload.chunk.HeaderContext
 import java.io.File
@@ -36,7 +38,10 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 
 /** A recording made of raw ticks, as the recorder stores it. */
-class TestRecording(val ticks: List<RawTick>, val startElapsedMs: Long, val startWallMs: Long)
+class TestRecording(val ticks: List<RawTick>, val startElapsedMs: Long, val startWallMs: Long, val geomVersion: String) {
+    /** The recording as the filter takes it, on the case's own geometry version. */
+    fun toFilterInput(): FilterRecording = RawRecordingAdapter.toRecording(ticks, startElapsedMs, startWallMs, 1, geomVersion)
+}
 
 /** Shared inputs: the schema folder, the filter on the case's geometry, recordings with readings. */
 object TestRides {
@@ -75,7 +80,7 @@ object TestRides {
             )
             RawTick(index = i, elapsedMs = base + t, wallMs = wall0 + t, fix = fix, readings = readings(i))
         }
-        return filter(geometry) to TestRecording(ticks, base, wall0)
+        return filter(geometry) to TestRecording(ticks, base, wall0, geometry)
     }
 
     /** Readings of a phone on Cellcom with every part filled, varied per tick. */

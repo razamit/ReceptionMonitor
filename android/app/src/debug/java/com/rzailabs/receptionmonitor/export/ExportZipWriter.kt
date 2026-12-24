@@ -164,6 +164,8 @@ object ExportZipWriter {
 
 recording.json      local summary of the recording, no location
 raw_ticks.jsonl     every raw tick as stored on the phone, with raw GPS. Private: share only with yourself.
+                    A tick without "radio" was not read. No service is "inService":false.
+                    In recordings made before ticket 0027, false may also mean that the service state was missing.
 filter_result.json  the privacy filter's full answer, with track positions (line, m) for checks
 filter_trace.json   per tick: the filter's class (on, off, no_fix) and F1 verdict; the runs
 filter_error.txt    only when the filter or one of its files failed: the error text

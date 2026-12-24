@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -29,7 +30,12 @@ data class FilterParams(
     val f5StationStopSplitS: Double,
     val f5MinProgressM: Double,
     val f5MinPeakSpeedMps: Double,
+    val f5TrackStopMaxS: Double,
+    val f5TrackStopDM: Double,
+    val f5TrackStopMaxDM: Double,
     val f6MaxOvershootM: Double,
+    /** Groups of station ids that are one place; the first id a bundle has names it. */
+    val f6SamePlace: List<List<String>>,
     val f7MaxTrackM: Double,
     val f7MaxOpenM: Double,
     val f7MeanSpeedFixes: Int,
@@ -68,7 +74,13 @@ data class FilterParams(
                 f5StationStopSplitS = d(f, "f5_station_stop_split_s"),
                 f5MinProgressM = d(f, "f5_min_progress_m"),
                 f5MinPeakSpeedMps = d(f, "f5_min_peak_speed_mps"),
+                f5TrackStopMaxS = d(f, "f5_track_stop_max_s"),
+                f5TrackStopDM = d(f, "f5_track_stop_d_m"),
+                f5TrackStopMaxDM = d(f, "f5_track_stop_max_d_m"),
                 f6MaxOvershootM = d(f, "f6_max_overshoot_m"),
+                f6SamePlace = f.getValue("f6_same_place").jsonArray.map { group ->
+                    group.jsonArray.map { id -> id.jsonPrimitive.also { require(it.isString) }.content }
+                },
                 f7MaxTrackM = d(f, "f7_max_track_m"),
                 f7MaxOpenM = d(f, "f7_max_open_m"),
                 f7MeanSpeedFixes = i(f, "f7_mean_speed_fixes"),

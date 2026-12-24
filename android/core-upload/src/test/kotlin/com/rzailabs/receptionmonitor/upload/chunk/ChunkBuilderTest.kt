@@ -1,9 +1,12 @@
 package com.rzailabs.receptionmonitor.upload.chunk
 
+import com.rzailabs.receptionmonitor.model.DataState
+import com.rzailabs.receptionmonitor.model.RadioReading
+import com.rzailabs.receptionmonitor.model.Rat
 import com.rzailabs.receptionmonitor.model.TickReadings
+import com.rzailabs.receptionmonitor.model.Transport
 import com.rzailabs.receptionmonitor.privacy.KeptRides
 import com.rzailabs.receptionmonitor.privacy.PrivacyFilter
-import com.rzailabs.receptionmonitor.privacy.RawRecordingAdapter
 import com.rzailabs.receptionmonitor.upload.TestRecording
 import com.rzailabs.receptionmonitor.upload.TestRides
 import kotlinx.serialization.json.JsonObject
@@ -34,9 +37,7 @@ class ChunkBuilderTest {
     @Test
     fun chunksCarryExactlyTheFilterSamples() {
         val (filter, rec) = TestRides.fromCase(case)
-        val expected = filter.filter(
-            RawRecordingAdapter.toRecording(rec.ticks, rec.startElapsedMs, rec.startWallMs, 1, "2026-12-20.2"),
-        )
+        val expected = filter.filter(rec.toFilterInput())
         val rides = kept(filter, rec).rides
         assertEquals(2, rides.size)
         rides.forEachIndexed { i, ride ->
@@ -78,9 +79,7 @@ class ChunkBuilderTest {
     @Test
     fun readingsOutsideTheKeptLegsDoNotChangeOneByte() {
         val (filter, rec) = TestRides.fromCase(case)
-        val keptTicks = TestRides.filter("2026-12-20.2").filter(
-            RawRecordingAdapter.toRecording(rec.ticks, rec.startElapsedMs, rec.startWallMs, 1, "2026-12-20.2"),
-        ).rides.flatMap { r -> r.samples.map { it.tick } }.toSet()
+        val keptTicks = filter.filter(rec.toFilterInput()).rides.flatMap { r -> r.samples.map { it.tick } }.toSet()
         val (_, other) = TestRides.fromCase(case) { i ->
             if (i in keptTicks) TestRides.readingsFor(i) else TestRides.readingsFor(i + 1000, mccmnc = "42501")
         }
@@ -98,9 +97,7 @@ class ChunkBuilderTest {
     fun samplesWithoutARadioReadingAreSentAtTheirOwnPlaceAndTime() {
         val (filter, rec) = TestRides.fromCase(case)
         val full = kept(filter, rec).rides[0]
-        val legTicks = TestRides.filter("2026-12-20.2").filter(
-            RawRecordingAdapter.toRecording(rec.ticks, rec.startElapsedMs, rec.startWallMs, 1, "2026-12-20.2"),
-        ).rides[0].samples.map { it.tick }
+        val legTicks = filter.filter(rec.toFilterInput()).rides[0].samples.map { it.tick }
         // No radio on the first three samples, one in the middle and the last.
         val silent = (legTicks.take(3) + legTicks[legTicks.size / 2] + legTicks.last()).toSet()
         val (_, cut) = TestRides.fromCase(case) { i -> if (i in silent) TickReadings() else TestRides.readingsFor(i) }
@@ -116,9 +113,36 @@ class ChunkBuilderTest {
         assertEquals(legTicks.size, sent.size)
         sent.forEachIndexed { k, s ->
             val unread = legTicks[k] in silent
-            assertEquals("sample $k", unread, s.getValue("data_state").jsonPrimitive.content == "unknown")
+            for (field in listOf("rat", "in_service", "data_state", "transport")) {
+                assertEquals("sample $k, $field", unread, field !in s)
+            }
             assertEquals("no signal value is made up for sample $k", unread, "rsrp" !in s)
         }
+    }
+
+    @Test
+    fun lossOfServiceIsSentAsAValueBesideUnreadSamples() {
+        val lost = RadioReading(Rat.NONE, false, DataState.DISCONNECTED, Transport.NONE)
+        val (filter, rec) = TestRides.fromCase(case) { i ->
+            val all = TestRides.readingsFor(i)
+            when (i % 3) { 0 -> all; 1 -> all.copy(radio = lost); else -> all.copy(radio = null) }
+        }
+        val ride = kept(filter, rec).rides[0]
+        val p = built(builder.build(ride, TestRides.ctx))
+        p.chunks.forEach { assertEquals(emptyList<String>(), TestRides.schemaErrors("chunk", it)) }
+        val sent = samplesOf(p).map { it["in_service"]?.jsonPrimitive?.content }
+        assertEquals(ride.samples.map { it.readings.radio?.inService?.toString() }, sent)
+        assertEquals(setOf("true", "false", null), sent.toSet())
+    }
+
+    /** A ride whose radio was never read is a valid ride: the operator is known without it. */
+    @Test
+    fun aRideThatWasNeverReadIsSent() {
+        val (filter, rec) = TestRides.fromCase(case) { i -> TestRides.readingsFor(i).copy(radio = null) }
+        val p = built(builder.build(kept(filter, rec).rides[0], TestRides.ctx))
+        p.chunks.forEach { assertEquals(emptyList<String>(), TestRides.schemaErrors("chunk", it)) }
+        assertTrue(samplesOf(p).none { "rat" in it || "in_service" in it })
+        assertTrue("its tests are real", samplesOf(p).any { "latency_ms" in it })
     }
 
     @Test
