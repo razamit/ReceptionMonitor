@@ -3,7 +3,7 @@
  "params_version": 1,
  "geom_version": "2026-12-20.3",
  "generated": 320,
- "edge": 530,
+ "edge": 531,
  "redrawn_for_margin": 3,
  "coverage": {
   "F1": {
@@ -534,6 +534,7 @@
   "e-stationclip-through-and-back-leave",
   "e-stationclip-seed-600061-f7-at-both-ends",
   "e-stationclip-seed-600206-f7-at-the-start",
+  "e-stationclip-far-before-the-zone-arrive",
   "e-grid-0000-w0-v1p4-in60-normal-stop-known",
   "e-grid-0067-w0-v1p4-in915-dark-off-every2",
   "e-grid-0134-w0-v3-in630-normal-home-none_after",

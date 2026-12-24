@@ -4,9 +4,11 @@ no extension tick lies in it (the phone missed the ticks before the stop or afte
 Found by the review of the Android port (docs/reviews/W11-leg-port-review.md, finding S1-1). Until then the
 model put the cut beside the outermost extension tick, so the leg's own ticks inside the zone of the
 ride's end station were published: 39 samples in `stand-at-the-stop`, 32 of them the rider on the platform.
+In `far-before-the-zone` Sn moves inward after F7 named it: a filter that never does that passed every
+stored case before it (ticket 0046).
 
 Line a1, from HaHagana (its km 0) to the airport (zone 10,554 to 11,413 m), at 25 m/s with a fix
-every 5 s. A mirror is the same recording backwards in time. The last cases are two seeds of
+every 5 s. A mirror is the same recording backwards in time. Two cases are seeds of
 gen/airport_passes.py: rides that the old rule dropped. In 600061 F7 names the airport at both ends and S1 moves
 inward, in 600206 it names S1 and the leg's last tick there is from a later pass."""
 
@@ -18,16 +20,17 @@ from . import airport_passes
 
 A1, SPEED = "a1", 25.0
 HAHAGANA, AIRPORT, PAATEI_MODIIN = "tel-aviv-hahagana", "ben-gurion-airport", "paatei-modiin"
+HERZLIYA = "herzliya"
 STAND_M = 10942.0  # the platform
 
 
 class Way(Ticks):
-    """Ticks on a1, with ticks missed before the stop."""
+    """Ticks at 25 m/s, with ticks missed before the stop."""
 
-    def go(self, m_from, m_to, gap_ms=None):
+    def go(self, m_from, m_to, gap_ms=None, line=A1):
         d = SPEED * 5 if m_to > m_from else -SPEED * 5
         for k in range(int((m_to - m_from) / d) + 1):
-            self.on(A1, m_from + k * d, speed=SPEED, gap_ms=gap_ms if k == 0 else None)
+            self.on(line, m_from + k * d, speed=SPEED, gap_ms=gap_ms if k == 0 else None)
 
     def missed_stop(self):
         self.none()
@@ -69,6 +72,17 @@ def through_and_back(tk):
     tk.missed_stop()
 
 
+def far_before_the_zone(tk):
+    """From Herzliya, no tick for 15 s from 352 m before the airport zone, two fixes in it and the last one
+    back out. The tick before the zone is over 300 m from it, so Sn moves inward to HaHagana."""
+    tk.go(113600.0, 120600.0, line="coast")
+    tk.go(113.0, 5738.0, line="ayalon")
+    tk.go(77.0, 10202.0)
+    tk.go(10577.0, 10702.0, gap_ms=15_000)
+    tk.on(A1, 10400.0, speed=SPEED)
+    tk.missed_stop()
+
+
 def _case(name, ride, mirror, build_ticks):
     def build(bundle, geom):
         tk = Way(bundle)
@@ -102,4 +116,5 @@ CASES = [
     _case("through-and-back-leave", NONE, True, through_and_back),
     _seed("seed-600061-f7-at-both-ends", 600061, ([(HAHAGANA, AIRPORT, 255, 465)], ["kept"])),
     _seed("seed-600206-f7-at-the-start", 600206, ([(AIRPORT, PAATEI_MODIIN, 102, 216)], ["kept"])),
+    _case("far-before-the-zone-arrive", ([(HERZLIYA, HAHAGANA, 5, 99)], ["kept"]), False, far_before_the_zone),
 ]
