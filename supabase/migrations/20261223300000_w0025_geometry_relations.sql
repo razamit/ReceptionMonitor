@@ -37,6 +37,16 @@ create table app.track_node_dist (
   length_m double precision not null check (length_m >= 0),
   -- The node before to_node on the shortest path; null for the node itself.
   prev_node smallint,
+  -- For app.track_step, which has to find its rows with one look: each node's line and chainage, and
+  -- the chainages of the nodes beside it on the line (infinite at a line end).
+  from_line text not null,
+  from_after double precision not null,
+  from_m double precision not null,
+  from_before double precision not null,
+  to_line text not null,
+  to_after double precision not null,
+  to_m double precision not null,
+  to_before double precision not null,
   primary key (geom_version, from_node, to_node),
   foreign key (geom_version, from_node) references app.track_nodes on delete cascade,
   foreign key (geom_version, to_node) references app.track_nodes on delete cascade,
@@ -44,6 +54,7 @@ create table app.track_node_dist (
 );
 comment on table app.track_node_dist is
   'Shortest track path between every two nodes of a geometry version. Derived by app.derive_geometry.';
+create index track_node_dist_lines on app.track_node_dist (geom_version, from_line, to_line);
 
 create table app.station_near (
   geom_version text not null,
@@ -61,29 +72,25 @@ comment on table app.station_near is
 -- Shortest path length along the track graph from (line a, m a) to (line b, m b), or null
 -- when there is none (privacy_ref geo.Bundle.step). On one line it is the chainage
 -- difference. Else the path leaves line a at a node next to a and enters line b at a node
--- next to b, so the best of the at most four pairs is the shortest path.
+-- next to b, so the best of the at most four pairs is the shortest path. A node is next to a
+-- position when no other node lies between them: the position is beyond the node before it and
+-- short of the node after it.
+-- One generic plan: left to itself the planner makes a new plan at every call for some pairs of
+-- lines, which costs six times the query.
 create or replace function app.track_step(p_geom_version text, p_line_a text, p_m_a double precision,
   p_line_b text, p_m_b double precision) returns double precision
-language plpgsql stable set search_path = ''
+language plpgsql stable set search_path = '' set plan_cache_mode = force_generic_plan
 as $$
 begin
   if p_line_a = p_line_b then
     return abs(p_m_b - p_m_a);
   end if;
   return (
-    select min(abs(p_m_a - a.m) + d.length_m + abs(p_m_b - b.m))
-    from ((select n.node_id, n.m from app.track_nodes n
-           where n.geom_version = p_geom_version and n.line_id = p_line_a and n.m <= p_m_a order by n.m desc limit 1)
-          union
-          (select n.node_id, n.m from app.track_nodes n
-           where n.geom_version = p_geom_version and n.line_id = p_line_a and n.m >= p_m_a order by n.m limit 1)) a
-    cross join ((select n.node_id, n.m from app.track_nodes n
-           where n.geom_version = p_geom_version and n.line_id = p_line_b and n.m <= p_m_b order by n.m desc limit 1)
-          union
-          (select n.node_id, n.m from app.track_nodes n
-           where n.geom_version = p_geom_version and n.line_id = p_line_b and n.m >= p_m_b order by n.m limit 1)) b
-    join app.track_node_dist d
-      on d.geom_version = p_geom_version and d.from_node = a.node_id and d.to_node = b.node_id);
+    select min(abs(p_m_a - d.from_m) + d.length_m + abs(p_m_b - d.to_m))
+    from app.track_node_dist d
+    where d.geom_version = p_geom_version and d.from_line = p_line_a and d.to_line = p_line_b
+      and p_m_a > d.from_after and p_m_a < d.from_before
+      and p_m_b > d.to_after and p_m_b < d.to_before);
 end;
 $$;
 
@@ -262,9 +269,16 @@ begin
         end if;
       end loop;
     end loop;
-    insert into app.track_node_dist (geom_version, from_node, to_node, length_m, prev_node)
-    select p_version, s, x.o, x.d, x.p
-    from unnest(dist, prev) with ordinality x(d, p, o) where x.d is not null;
+    insert into app.track_node_dist
+    select p_version, s, x.o, x.d, x.p, a.line_id, a.after_m, a.m, a.before_m, b.line_id, b.after_m, b.m, b.before_m
+    from unnest(dist, prev) with ordinality x(d, p, o)
+    join (select n.*, coalesce(lag(n.m) over w, '-infinity') as after_m, coalesce(lead(n.m) over w, 'infinity') as before_m
+          from app.track_nodes n where n.geom_version = p_version
+          window w as (partition by n.line_id order by n.m)) b on b.node_id = x.o
+    join (select n.*, coalesce(lag(n.m) over w, '-infinity') as after_m, coalesce(lead(n.m) over w, 'infinity') as before_m
+          from app.track_nodes n where n.geom_version = p_version
+          window w as (partition by n.line_id order by n.m)) a on a.node_id = s
+    where x.d is not null;
   end loop;
 
   -- Stations near an underground one: from an end of a zone of the station the shortest path

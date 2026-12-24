@@ -278,15 +278,21 @@ begin
                   and app.filter_recheck_chain(p_geom_version, p_positions, false), false) then
     return;
   end if;
+  -- Materialized: rule A walks the whole run for a station, and must not do it once for each
+  -- station at the other end.
+  with a as materialized (
+    select x.station_id, x.d
+    from app.near_stations(p_geom_version, (p_positions[1]).line_ids, (p_positions[1]).ms, lim) x
+    where not coalesce(app.in_station_zone(p_geom_version, p_positions, array[x.station_id], tol, false), true)
+      and app.filter_recheck_f7(p_geom_version, p_positions, false, x.station_id) = '{}'
+  ), b as materialized (
+    select x.station_id, x.d
+    from app.near_stations(p_geom_version, (p_positions[n]).line_ids, (p_positions[n]).ms, lim) x
+    where not coalesce(app.in_station_zone(p_geom_version, p_positions, array[x.station_id], tol, false), true)
+      and app.filter_recheck_f7(p_geom_version, p_positions, true, x.station_id) = '{}'
+  )
   select a.station_id, b.station_id into from_station, to_station
-  from (select x.station_id, x.d
-        from app.near_stations(p_geom_version, (p_positions[1]).line_ids, (p_positions[1]).ms, lim) x
-        where not coalesce(app.in_station_zone(p_geom_version, p_positions, array[x.station_id], tol, false), true)
-          and app.filter_recheck_f7(p_geom_version, p_positions, false, x.station_id) = '{}') a,
-       (select x.station_id, x.d
-        from app.near_stations(p_geom_version, (p_positions[n]).line_ids, (p_positions[n]).ms, lim) x
-        where not coalesce(app.in_station_zone(p_geom_version, p_positions, array[x.station_id], tol, false), true)
-          and app.filter_recheck_f7(p_geom_version, p_positions, true, x.station_id) = '{}') b
+  from a, b
   where a.station_id <> b.station_id
   order by a.d + b.d, a.station_id collate "C", b.station_id collate "C"
   limit 1;

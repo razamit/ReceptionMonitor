@@ -387,6 +387,10 @@ for a hostile ride that changes line at every sample: the present search would r
 `rpc.finish_ride`, 3,600 samples, honest and hostile, ten runs each with the first one on a fresh connection, and
 reports the slowest run and the share of `ride_positions`. It also looks for the 14.4 s (first run, `explain (analyze,
 buffers)`, another load on the machine) and says so if it cannot find it. Stop and report if any run passes 4 s.
+*(S6b)* Measured with `supabase/harness/time_finish.py`: honest up to 13.8 s, hostile up to 19.9 s before, at most 3.2 s
+after. The 14.4 s are a nested loop of the ride with itself, for the statistics of `app.samples` expect one row for a new
+ride. `20261223300400_w0025_finish_cost.sql` takes that join out of `rpc.finish_ride` and `app.snap_ride`, and
+`track_node_dist` got the lines and chainages of its nodes, so `track_step` is one index look. No rule changed.
 
 **Config v1.** The generator names the file after `params_version`, which is still 1, and `check` compares that one
 file. The practice on main is to write a generated file again under its old timestamp while nothing is deployed (W24

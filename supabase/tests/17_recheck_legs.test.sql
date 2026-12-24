@@ -6,7 +6,7 @@
 -- HaMifratz and Center are at 26391 and 30557 m.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(161);
+select plan(164);
 
 -- ---- making rides (as in test 16) ------------------------------------------------------------
 -- Rows {line, m, v, src, dt}: dt is the time to the next row. go: from m0 up to, not at, m1.
@@ -274,6 +274,11 @@ select is(pg_temp.finish(102, pg_temp.wire(pg_temp.with_stops(460))), '200 accep
 select is(pg_temp.finish(103, pg_temp.wire(pg_temp.train(82200, 83000) || pg_temp.go('coast', 83000, 83590, 1, 9) || pg_temp.train(83590, 95020))),
   '200 accepted', 'with 590 s at 1 m/s and a speed field of 9');
 select is(pg_temp.finish(104, pg_temp.wire(pg_temp.go('coast', 82230, 95020, 30, null))), '200 accepted', 'without a speed');
+-- S6b: the place in the ride is counted from the sizes of the chunks before.
+select is(pg_temp.finish(105, pg_temp.wire(pg_temp.go('coast', 82230, 95020, 24, 24, 'gps', 1))), '200 accepted', 'a sample every second');
+select is((select max(chunk_count)::int from app.rides), 2, 'in two chunks');
+select is_empty($$ select * from (select idx, row_number() over (partition by ride_id order by seq, pos) - 1 as place from app.samples) x
+  where idx is distinct from place $$, 'the samples of a finished ride are numbered from 0 in upload order');
 update app.config set value = value - 'f5_station_stop_split_s' where key = 'filter_recheck';
 select is(app.leg_recheck('2026-12-20.3', pg_temp.exact(pg_temp.train(82200, 95020))), '{C,D,F}', 'a missing limit refuses');
 update app.config set value = value - 'f4_min_speed_mps' where key = 'filter_recheck';
