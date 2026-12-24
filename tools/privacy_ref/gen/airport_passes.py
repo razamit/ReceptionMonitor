@@ -309,7 +309,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     geom, params = latest_geom_version(), load_params()
     bundle = Bundle.load(bundle_path(geom))
-    n = {"recordings": 0, "f7_one_end": 0, "f7_both_ends": 0, "rides": 0, "rides_with_f7": 0, "failed": 0}
+    n = {"recordings": 0, "with_f7": 0, "f7_one_end": 0, "f7_both_ends": 0, "rides": 0, "rides_with_f7": 0, "failed": 0}
     with_rides = 0
     for seed in range(a.seed_base, a.seed_base + a.count):
         made, parts = build(bundle, seed, a.kind)
@@ -323,6 +323,7 @@ def main(argv=None):
         if res["status"] != "ok":
             bad.append(f"status {res['status']}")
         n["recordings"] += 1
+        n["with_f7"] += any(ends)
         n["f7_one_end"] += ends.count(1)
         n["f7_both_ends"] += ends.count(2)
         n["rides"] += len(res["rides"])
