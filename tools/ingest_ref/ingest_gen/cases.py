@@ -13,8 +13,9 @@ OUTCOMES = ("accept", "soft", "hard", "upgrade")
 
 
 def make_validation_case(rng, g, cfg, name=None):
+    pairs = R.pairs_past_a_station(g, 6000, 11000) if name == "edge_way" else None
     base = R.make_ride(rng, g, start_epoch=BASE - rng.randint(2, 30) * 3600, min_m=6000,
-                       max_m=11000, lean=rng.random() < 0.5)
+                       max_m=11000, lean=rng.random() < 0.5, pairs=pairs)
     name, ride, sizes = mutate(rng, base, g, BASE, name)
     m = Model(cfg, BASE)
     rec = Recorder(m)

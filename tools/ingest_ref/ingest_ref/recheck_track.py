@@ -3,7 +3,8 @@ section 1): the kept lines of every sample, steps, the row test, visible moving 
 parts. The rules that use them are in recheck_legs.py.
 
 Every rule refuses only what is certain, so each question about a sample has a mild answer:
-a step is as long as the longest over the kept lines of both samples (`step`), a sample is
+a step is as long as the longest over the kept lines of both samples (`step`, which between two
+gps samples keeps to the line of the first where it can: rule J), a sample is
 in a zone that allows something when one kept line is (`allowed_stations`), and in a zone
 that refuses something when all are (`certain_stations`)."""
 
@@ -44,7 +45,7 @@ class Limits:
 @dataclass(frozen=True)
 class Step:
     seconds: int  # difference of the two offsets
-    metres: float  # longest track distance over the kept lines
+    metres: float  # longest track distance over the kept lines (rule J: RideTrack._pairs)
     line: str | None = None  # None: the step goes over a junction
     direction: int = 0  # +1 or -1 along the line, 0 for a step without length
 
@@ -87,12 +88,22 @@ class RideTrack:
         return self.g.step(a, b)[0]
 
     def step(self, i, j) -> Step:
+        """The step from sample i to a later one, next to it among the gps samples or all samples."""
         if (i, j) not in self._steps:
-            metres, a, b = max(((self.length(a, b), a, b) for a in self.kept[i] for b in self.kept[j]),
-                               key=lambda r: r[0])
+            metres, a, b = max(((self.length(a, b), a, b) for a, b in self._pairs(i, j)), key=lambda r: r[0])
             line, direction = (a[0], sign(b[1] - a[1])) if a[0] == b[0] else (None, 0)
             self._steps[i, j] = Step(self.t[j] - self.t[i], metres, line, direction)
         return self._steps[i, j]
+
+    def _pairs(self, i, j):
+        """The pairs of kept positions that a step can join. Rule J: between two gps samples the
+        filter keeps the line of the earlier one while the later one is near it (SPEC.md F8a),
+        so a change of line counts only when the later sample does not keep that line."""
+        pairs = [(a, b) for a in self.kept[i] for b in self.kept[j]]
+        if self.source[i] == self.source[j] == "gps":
+            lines = {line for line, _ in self.kept[j]}
+            pairs = [(a, b) for a, b in pairs if a[0] == b[0] or a[0] not in lines]
+        return pairs
 
     def slow(self, i, j) -> bool:
         """The step from i to j is slow for certain."""

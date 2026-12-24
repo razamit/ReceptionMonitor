@@ -357,7 +357,10 @@ round"):
     the edge of a station zone. C and D share one walk over the parts, `recheck_legs.legs`. It also names
     the stations where the ride stood outside of any track stop (`stood`), and H takes none of these for an
     end station. H asks for them although C and D run after it, since they only refuse and do not choose
-    stations. **The database does not do this before stage Z2 of that plan.**
+    stations. Its rule S1 also asks the inner sample of an F7 chain step for a speed of 8 or more, or none
+    (`chain_steps`), so a fix at rest ends the chain. Rule J: between two gps samples a step keeps its line. A
+    pair of kept positions on two lines counts only when the later sample does not keep the line of the
+    earlier one (`RideTrack.step`). **The database does not do this before stage Z2 of that plan.**
 
 `ingest_ref/summaries.py` is the reference for what `process_ride` and staging compute
 from the samples of a ride: `events`, `class_rows`, `all_rows`, `ride_values`,
@@ -368,7 +371,7 @@ from the samples of a ride: `events`, `class_rows`, `all_rows`, `ride_values`,
 About a third of the generated rides have stretches without a reading, one in 40 has none
 at all (`rides.radio_gaps`, drawn from the ride ID). As many have stretches in service with
 a data state that is unread or not connected (`rides.data_gaps`). `validation` streams add the named
-mutations `partial_radio`, `radio_stretches`, `no_radio` and `data_unread`; the committed ones are
+mutations `partial_radio`, `radio_stretches`, `no_radio`, `data_unread`, `edge_end` and `edge_way`; the committed ones are
 `validation/named-*.json`.
 
 ## 6. Stability

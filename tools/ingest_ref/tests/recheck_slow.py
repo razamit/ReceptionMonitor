@@ -19,9 +19,12 @@ class Slow:
         return self.r.t[j] - self.r.t[i]
 
     def longest(self, i, j):
-        """(metres, line or None, signed metres) of the longest pair of kept positions."""
-        best = None
+        """(metres, line or None, signed metres) of the longest pair of kept positions. Rule J:
+        two gps samples change the line only when the later one is not on the earlier one's."""
+        best, gps = None, self.r.source[i] == "gps" and self.r.source[j] == "gps"
         for p, q in product(self.r.kept[i], self.r.kept[j]):
+            if gps and p[0] != q[0] and any(line == p[0] for line, _ in self.r.kept[j]):
+                continue
             metres = self.r.g.step(p, q)[0]
             if best is None or metres > best[0]:
                 best = (metres, p[0] if p[0] == q[0] else None, q[1] - p[1])
@@ -96,13 +99,16 @@ class Slow:
 
     # ---- F7 chain
     def chain(self, k, end):
-        """gps step k is chain towards the end (start): so are all farther out."""
+        """gps step k is chain towards the end (start): so are all farther out. The inner sample
+        of each may not be at rest either (rule S1)."""
         steps = list(zip(self.gps, self.gps[1:]))
         own = steps[k:] if end else steps[:k + 1]
         outer = [s[1] if end else s[0] for s in own]
+        inner = [s[0] if end else s[1] for s in own]
         none = [self.r.speed[i] is None for i in outer]
         return (all(self.d(*s) <= self.lim.max_fix_gap_s for s in own)
                 and all(x or self.fast(i) for x, i in zip(none, outer))
+                and all(self.r.speed[i] is None or self.fast(i) for i in inner)
                 and not any(all(none[a:b]) and self.slow(own[a:b])
                             for a in range(len(own)) for b in range(a + 1, len(own) + 1)))
 

@@ -26,6 +26,7 @@ EXPECT = {
     "foreign_operator": ("soft", None), "asn_mismatch": ("soft", None),
     "partial_radio": ("hard", "schema"), "radio_stretches": ("accept", None), "no_radio": ("accept", None),
     "data_unread": ("accept", None),
+    "edge_way": ("hard", "C3"), "edge_end": ("hard", "C3"),  # ticket 0050
 }
 
 
