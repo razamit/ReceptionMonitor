@@ -10,13 +10,17 @@ comparison, from the samples and through the finish, is stage S7.
   positions that app.ride_positions finds. There a sample keeps two lines and rule J decides, also with a
   sample every 5 s, which the simplified track of the whole rides (recheck_checks.py) does not show. The
   mode prints how many rides reach the rule, and for how many the model's answer hangs on it.
+- beside an edge: a slow way into every station zone from each side that has room, with one sample 5 mm
+  before the edge and one 5 mm after it. The made rides stand on an edge to the metre, and there an edge that is
+  1 cm off gives the same answer as a tie of floats; here it does not.
 - stored: the expected rides of the privacy fixtures, as they are and with one or two changes, on the
   positions that app.ride_positions finds.
 
 The answer is the names of the rules that refuse, the stations in which the ride stood (for rule H) and
 the seconds of the longest slow stretch. A
-difference that goes away when position_tol_m moves by a micrometre is a tie of floats, counted
-apart; any other fails."""
+difference is a tie of floats, counted apart, only when the model gives the database's whole answer with
+position_tol_m, or the zones of rule G, moved by a micrometre one way or the other. Each tie is printed with its
+ride and the samples that lie so close to an edge. Any other difference fails."""
 
 from __future__ import annotations
 
@@ -44,6 +48,8 @@ with p as materialized (select (select array_agg(row((r.v->>0)::int, r.v->>1, (r
   from jsonb_array_elements(%(rows)s) with ordinality r(v, o)) as s)
 select l.failed, l.stood, app.slow_stretch_s(%(v)s, p.s) from p, app.leg_recheck(%(v)s, p.s) l
 """
+TIE_M = 1e-6
+BESIDE_M = 0.005
 PLACE = "select jsonb_agg(jsonb_build_array(x.line_ids, x.ms) order by o) from unnest(app.ride_positions(%(v)s, %(rows)s)) with ordinality x(t, source, speed, line_ids, ms, o)"
 
 
@@ -187,9 +193,50 @@ def at_a_switch(g, rnd):
     return out
 
 
+def beside_the_edges(g):
+    """(label, samples, kept) for each edge of a zone with 200 m of its line outside it."""
+    for st in g.stations:
+        for on in st.on:
+            for edge, out in ((on["zone_m"][0], -1), (on["zone_m"][1], 1)):
+                way = [edge + out * (BESIDE_M + 20 * k) for k in range(10, -1, -1)] + [edge - out * (BESIDE_M + 20 * k) for k in range(2)]
+                if all(0 <= m <= g.by_id[on["line"]].length_m for m in way):
+                    yield (f"{st.id} {on['line']} {edge}", [{"t_offset_s": 5 * k, "loc_source": GPS} for k in range(len(way))],
+                           [[(on["line"], m)] for m in way])
+
+
 class _WithoutJ(RideTrack):
     def _pairs(self, i, j):
         return [(a, b) for a in self.kept[i] for b in self.kept[j]]
+
+
+class _ZonesMoved(RideTrack):
+    """The zones of rule G grown by `by` metres. Only G asks for a zone as it is, with 0; the other rules
+    ask with position_tol_m."""
+    def __init__(self, *args, by):
+        super().__init__(*args)
+        self.by = by
+
+    def stations_at(self, pos, grow_m):
+        return super().stations_at(pos, grow_m or self.by)
+
+
+def tie_of(have, full, samples, kept, limits):
+    """What a micrometre has to move for the model to give the database's answer, with the samples that
+    then lie on the other side of an edge; None when nothing does."""
+    def tol(by):
+        return RideTrack(full, samples, kept, dataclasses.replace(limits, position_tol_m=limits.position_tol_m + by))
+
+    def zones(by):
+        return _ZonesMoved(full, samples, kept, limits, by=by)
+
+    asked = (("position_tol_m", tol, lambda track, i: (track.allowed_stations(i), track.certain_stations(i))),
+             ("the zones of G", zones, lambda track, i: [track.stations_at(p, 0) for p in track.kept[i]]))
+    for what, moved, places in asked:
+        up, down = moved(TIE_M), moved(-TIE_M)
+        if have in (model(up), model(down)):
+            at = [f"sample {i} at {kept[i]}" for i in range(len(kept)) if places(up, i) != places(down, i)]
+            return f"{what} moved: {'; '.join(at) or 'no sample at an edge'}"
+    return None
 
 
 # ---- the comparison -----------------------------------------------------------------------------------
@@ -200,7 +247,7 @@ def _part(args):
     quicken(full)
     rnd = random.Random(f"legs {seed} {version} {part}")
     switches = random.Random(f"legs at a switch {seed} {version} {part}")  # its own, so the other rides stay as they were
-    blocks, maker, n, bad = Blocks(phone, rnd), Maker(phone, rnd), collections.Counter(), []
+    blocks, maker, n, bad, ties = Blocks(phone, rnd), Maker(phone, rnd), collections.Counter(), [], []
 
     def compare(kind, label, samples, kept):
         rows = [[s["t_offset_s"], s["loc_source"], s.get("speed_mps"), k] for s, k in zip(samples, kept)]
@@ -214,10 +261,9 @@ def _part(args):
         n["stood in", str(len(want[1]))] += 1
         if have == want:
             return
-        moved = [model(RideTrack(full, samples, kept, dataclasses.replace(limits, position_tol_m=limits.position_tol_m + a)))
-                 for a in (1e-6, -1e-6)]
-        if have in moved:
+        if tie := tie_of(have, full, samples, kept, limits):
             n["tie of floats", kind] += 1
+            ties.append(f"{version} {kind} {label}: database {have}, model {want}, {tie}")
         else:
             bad.append((f"{version} {kind} {label}: database {have}, model {want}", rows))
 
@@ -232,6 +278,8 @@ def _part(args):
         gps = list(zip(with_j.gps, with_j.gps[1:]))
         n["rule J", "reached"] += any(with_j.step(i, j) != without.step(i, j) for i, j in gps)
         n["rule J", "the answer hangs on it"] += model(with_j) != model(without)
+    for ride in list(beside_the_edges(full))[part::of]:
+        compare("beside an edge", *ride)
     for name, samples, _, _ in stored_rides("2026-12-20.3")[part::of]:
         for changed in (False, True):
             samples = maker.changed(samples) if changed else samples
@@ -240,17 +288,19 @@ def _part(args):
             kept = conn.execute(PLACE, {"v": version, "rows": json.dumps(samples)}).fetchone()[0]
             compare("stored, changed" if changed else "stored", name, samples, [list(zip(a, b)) for a, b in kept])
     conn.close()
-    return n, bad
+    return n, bad, ties
 
 
 def run_legs(db, seed: int, count: int, dump=None) -> int:
     versions = [r[0] for r in db.conn.execute("select geom_version from app.geom_versions order by 1")]
-    total, bad = collections.Counter(), []
+    total, bad, ties = collections.Counter(), [], []
     with multiprocessing.get_context("spawn").Pool(WORKERS) as pool:
-        for n, b in pool.imap_unordered(_part, [(v, seed, p, WORKERS, count) for v in versions for p in range(WORKERS)]):
-            total, bad = total + n, bad + b
+        for n, b, t in pool.imap_unordered(_part, [(v, seed, p, WORKERS, count) for v in versions for p in range(WORKERS)]):
+            total, bad, ties = total + n, bad + b, ties + t
     for what in ("rides", "samples", "refused by", "stood in", "rule J", "tie of floats"):
         print(f"legs: {what}:", ", ".join(f"{k[1]} {v}" for k, v in sorted(total.items()) if k[0] == what) or "none")
+    for text in ties:
+        print("  tie", text)
     print(f"legs: seed {seed}, {len(bad)} unexplained")
     for text, _ in bad[:12]:
         print("  FAIL", text)
