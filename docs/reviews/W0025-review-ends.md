@@ -269,7 +269,7 @@ second line within 20 km of an underground station.
   a sample that keeps two lines at an end.
 - `supabase test db` and the stored fixtures were not run by me.
 
-## The two harness kinds of S2: not seen yet
+## The two harness kinds of S2 (written before they ran, result below)
 
 `run_model_cases.py sequences --count 60 --seed 9312` and `concurrency --count 40 --seed 9312` are the only
 part of this half that has no result. Another helper's run held the shared machine lock from before 11:40
