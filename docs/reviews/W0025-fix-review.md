@@ -27,9 +27,10 @@ The fixes are text only, in the plan and in the sentence for the owner. No code 
 - The three gaps of the plan (zone edge, S1, J) are closed as far as the plan says. What stays open is in the plan or in
   the text below.
 
-Stopping points F1, F2a and F2b are written, and "The judges" (G2) holds the faults planted under the judges of the
-harness. The context guard spoke once for each of the first two helpers; a third helper wrote F2b's rest, the verdict and
-the judges.
+Stopping points F1, F2a and F2b are written. The verdict is about the fix itself. **The judges of the harness (G2) are
+not tested yet**: no fault was planted under `broken`, `prefix` or `_rounding`, and this report has no section "The
+judges". The context guard spoke once for each of three helpers; the third wrote F2b's rest and the verdict, and its
+handoff names what is left for the judges.
 
 ## F1, point 1: the SQL against the plan's text
 
@@ -493,3 +494,6 @@ are separate and each has its own tests, and the changed assertions follow the p
   equals the database's. The comparison of model and SQL on random rides is another helper's work and was not repeated.
 - What the ingest function (the HTTP layer) sends to the phone when `rpc.finish_ride` raises. Seen at the RPC only.
 - The numbers 3.78 m, 0.97 m and 7.07 m of the plan were taken as measured by the first review, not measured again.
+- The judges of the harness (`recheck_checks.py` with `twin.py`, `older_filters.py`, `older_predicates.py`, `slow_end.py`,
+  `_rounding`): read in part, no fault planted. The verdict above does not rest on them: it rests on the rides of F2a and
+  F2b, which were judged by the filter and the database directly.
