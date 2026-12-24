@@ -4,8 +4,8 @@ Reviewer: fresh helper (Fable 5.2, high), 2026-12-24. Branch `port-legs-android`
 diff `git diff main...HEAD` (android/core-privacy, android/core-upload). Sources: `schema/privacy/SPEC.md`,
 decisions 30 and 34, the port list in `docs/reports/W04.md`, the author's report `docs/reports/W11-leg-port.md`.
 
-Status: **S1 done. S2 started (reading only, see the end). S3 not reached.** The context guard fired after S1;
-the handoff names the next step.
+Status: **S1 and S2a done. S2b and S3 not reached yet.** S1 was written by the first reviewer, S2a and later
+by a second fresh helper (Fable 5.2) from the handoff.
 
 No product code was changed. Scripts are in `docs/reviews/W11-leg-port-tests/`. All runs of the port were made in
 a copy in `/tmp/w11rev` with one added test class (`ProbeTest.kt`, which only writes the port's results to files).
@@ -191,6 +191,128 @@ inward loop after F7 named S1; the order of stations in `stationStopSplit`; the 
 the early stop of Dijkstra at the target), a recording longer than `max_recording_s` (what the app does and tells
 the user), and on which thread and with what memory the filter runs.
 
+## S2a. What a rider would feel first
+
+None of this code is in the diff (the recorder, the app and `TickClassifier.validate` are as on main). The
+findings here are for the app, not against the port.
+
+### 1. A recording at and over `max_recording_s` (18,000 s)
+
+**Can a stored recording be longer than the filter accepts? Yes, but only after a stall at its very end.**
+
+How the two sides count:
+
+- Recorder (`RecordingSession.loop` and `tick`): before each tick it asks whether 18,000,000 ms have passed since
+  the start and ends with `MAX_DURATION` if so. It does **not** ask again after the tick's readings. The tick's
+  time is the clock after `radio.sample()` (limit 2 s), `netTests.takeFinished()` and `device.read()`.
+- Filter (`TickClassifier.validate`): `too_long_recording` when the last tick's time minus the first tick's time
+  is more than 18,000,000 ms. Exactly 18,000,000 passes.
+
+On time, the last tick is slot 3,599 at 17,995,000 ms, so there are 5 s of room, and a slow radio call can use at
+most 2 of them. The room is lost when the check passes just under the limit and the tick is stamped after it:
+
+- a call inside the last tick that blocks its thread for more than 5 s. `withTimeoutOrNull(2 s)` cannot cut it:
+  `TelephonyRadioSampler.sample` runs binder calls inside `withContext(io)`, and `device.read()` is a plain call;
+- a late wake of the tick loop (no free thread, a frozen process) that ends within the last tick's own reading
+  time of the limit. A stall in the middle of the recording is harmless, because the loop skips to the next
+  slot; only where the stall ends matters.
+
+In both cases the last tick's reading time must also be longer than the first tick's, because the span is counted
+from the first tick.
+
+Run (`MaxDurationProbeTest`, the real `RecordingSession` with the test fakes and a clock that can jump):
+
+| Recording | End | Ticks | Last minus first tick, ms | Filter |
+|---|---|---|---|---|
+| on time, radio answers at once | `MAX_DURATION` | 3,600 | 17,995,000 | accepts |
+| radio hangs at every tick (2 s limit) | `MAX_DURATION` | 3,600 | 17,995,000 | accepts |
+| radio hangs at the last tick only | `MAX_DURATION` | 3,600 | 17,997,000 | accepts |
+| a blocking call of 4.9 s inside the last tick | `MAX_DURATION` | 3,600 | 17,999,900 | accepts |
+| **a blocking call of 5.1 s inside the last tick** | `MAX_DURATION` | 3,600 | 18,000,100 | **refuses** |
+| **the last tick wakes 4.95 s late, its radio call takes 200 ms (the first tick's 100 ms)** | `MAX_DURATION` | 3,600 | 18,000,050 | **refuses** |
+| **a stall of 10 min that ends 150 ms before 5 h, radio 200 ms** | `MAX_DURATION` | 3,481 | 18,000,050 | **refuses** |
+
+And the filter on the longest real stored case (`S2aProbeTest`, `g0007`, 3,600 ticks, one ride Kiryat Gat to
+Beer Sheva Center with 317 samples), with only the last tick's time moved:
+
+| Last tick | `filter` | `keepForUpload` |
+|---|---|---|
+| as stored (span 17,995,149 ms) | ok, 1 ride, 317 samples | 1 ride |
+| span exactly 18,000,000 ms | ok, 1 ride, 317 samples | 1 ride |
+| span 18,000,001 ms | `too_long_recording`, 0 rides | error, 0 rides |
+| 5,100 ms late | `too_long_recording`, 0 rides | error, 0 rides |
+
+So one late tick at the end drops every ride of the 5 hours, also rides that ended hours earlier.
+
+How likely: low. It needs a recording that runs the full 5 hours (a rider who never presses Stop while the phone
+keeps seeing fixes on the track) and a stall of about 5 s in one given tick. I could not measure how often a
+telephony or battery binder call blocks that long on a phone.
+
+**What the rider is told** (read in the code, not seen on a device):
+
+- The notification at the end and the row in My rides say "5 hour limit" (`end_max_duration`), as for every full
+  recording.
+- The same row says "Privacy filter stopped (too_long_recording), nothing would be uploaded"
+  (`filter_failed` with the raw code; Hebrew text likewise with the English code inside).
+- The list of uploads shows nothing for the recording: `UploadManager.prepare` gets no rides, makes no entry and
+  marks the recording as prepared. It is never filtered again, also not by a later app version, and the raw ticks
+  go after 7 days.
+
+Nothing is uploaded that should not be: the failure is closed.
+
+### 2. Thread, process state, a kill half way
+
+Where the filter runs (every caller of `PrivacyFilter.filter`, `filterTraced` and `keepForUpload` in `app` and
+`core-upload`):
+
+| Caller | Thread | Process state |
+|---|---|---|
+| `UploadCoordinator.prepareFinished`, from `UploadCycle.runOnce`, from `UploadWorker.doWork` only | `CoroutineWorker`'s default, `Dispatchers.Default` | a WorkManager job with a network constraint: the app may be in the background, the job can be stopped and the process killed at any time. Not while a recording runs (the gate is asked before `prepareFinished`) |
+| `RideSummaryManager.summarize`, from `MainActivity` by `container.scope.launch` | `Dispatchers.Default` (the container's scope) | the app is open on My rides. One job per finished recording that has no summary yet, all started at once; summaries are kept in memory only, so again after every process start |
+| `ExportFilterStep` (debug builds only) | `Dispatchers.IO` | not in a release build |
+
+**The filter run never blocks the main thread.** Two things near it can:
+
+- `PhonePrivacy.load()` (the bundle, the params and the filter's tables: the same place merge, `TrackGraph`,
+  `ProgressCounter`, `NearStations`) runs inside `AppContainer.privacy by lazy`. Its first reader on a start with
+  a screen is `MainActivity`'s `RecorderViewModel` factory, on the main thread; on a start of the service alone it
+  is `trackJudge()` inside `RecordingManager.start`, which `RecorderService` calls from `lifecycleScope` (main).
+  Measured here: 104 ms for the first call in a new JVM, 9 to 15 ms after. Not measured on a phone. The diff adds
+  the merge and `ProgressCounter` to this work (the author: the filter is made in 32 ms).
+- The tick loop of a recording also runs on `Dispatchers.Default` (the same scope). Opening My rides during a
+  recording starts one filter run per finished recording; with as many of them as cores, a tick waits until one
+  ends. One run on the longest real case took 490 to 600 ms here and allocated 3 to 15 MB; a phone is slower by a
+  factor I did not measure. Ticks would be late, not lost (the loop skips slots only after 5 s).
+
+**A kill half way** (read in the code; the test named below was not run again by me):
+
+- The filter is pure and keeps nothing between calls. A kill during a run leaves the raw ticks in the recorder's
+  database and nothing in the queue; the recording is not marked, so the next `UploadWorker` run filters it again.
+  The same recording gives the same rides in the same order (invariant 6).
+- `UploadManager.prepare` then queues each ride with its bodies in one Room transaction (`insertWithBodies`) and
+  marks the recording last. A kill between two rides leaves whole rides only; the next run skips the leg numbers
+  already queued (`UploadManagerTest.aRecordingIsPreparedOnceAndALegIsNeverDoubled`).
+- A stopped worker: the filter call itself is not cancellable, it ends within its run time and the cancel takes
+  effect at the next store call.
+- `OutOfMemoryError` is not caught by `filterTraced` (only `Exception` and `StackOverflowError`); it would end the
+  worker and the recording would be tried again. At 3 to 15 MB per run I do not expect it.
+
+### Findings of S2a
+
+- **S2a-1, should-fix (recorder, not from this diff).** `RecordingSession.tick` can store a last tick stamped
+  after the 5 hour limit, and the filter then refuses the whole recording. Failing input: rows 5 to 7 of the first
+  table. Smallest fix: in `tick()`, after `nowElapsed` is read and before `store.appendTick`,
+  `if (stopPolicy.reachedMaxDuration(startElapsedMs, nowElapsed)) return EndReason.MAX_DURATION`. The first tick
+  is never before the start, so a last tick under 18,000,000 ms keeps the span under it. Rare, but it costs the
+  rider all rides of the recording.
+- **S2a-2, note (app).** A filter error is final for a recording (`markPrepared` also when `kept.error` is set)
+  and the rider sees only a raw code. For `too_long_recording` and for `internal` a sentence in words would help,
+  and for `internal` a later app version cannot try again.
+- **S2a-3, note (app).** `PhonePrivacy.load()` runs on the main thread at a cold start. Measure it once on a slow
+  phone; if it shows, read `container.privacy` first from `container.scope`.
+- **S2a-4, note (app).** Filter summaries and the tick loop share `Dispatchers.Default`. A limit of one summary at
+  a time (or `Dispatchers.Default.limitedParallelism(1)` for them) would keep ticks on time.
+
 ## How to run the S1 checks again
 
 ```
@@ -209,6 +331,15 @@ $V -B fixtures_amended.py                           # the amended model on the 8
 ```
 
 The copy with the results of this review is `/tmp/w11rev` (cases in `cases/`, logs beside them).
+
+The S2a probes (they assert nothing and write `/tmp/w11rev/s2a/recorder.txt` and `privacy.txt`): copy
+`MaxDurationProbeTest.kt` to core-recorder's `src/test/kotlin/.../recorder/session/` and `S2aProbeTest.kt` to
+core-privacy's tests in the copy, then
+
+```
+flock /tmp/rm-heavy.lock ./gradlew --no-daemon --max-workers=2 :core-privacy:test --tests '*S2aProbeTest*' \
+  :core-recorder:testDebugUnitTest --tests '*MaxDurationProbeTest*'
+```
 
 ## Not checked (so far)
 
