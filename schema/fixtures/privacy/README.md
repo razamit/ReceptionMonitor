@@ -50,6 +50,13 @@ cd tools/privacy_ref
   filter in which the latest fix wins a tie fails them. `cases/e-line-end-*.json`: a tick placed past a
   line's end, before the junction (SPEC.md, "Position to coordinates"). Both from
   `tools/privacy_ref/gen/edge_turn_tie.py` and `edge_line_end.py`.
+- `cases/e-stationclip-*.json`: F7 names a station that the leg has fixes in (the phone missed the
+  ticks before the stop or after the start), so the ride is cut at those fixes
+  (`tools/privacy_ref/gen/edge_station_clip.py`). The two `seed-*` cases are rides that a filter which cuts
+  beside the extension tick drops.
+- `cases/e-f7-mean_speed_added_in_tick_order_*`, `e-f7-tunnel_lengths_added_in_bundle_order-over` (on
+  `synthetic.eq11`), `e-f5-junction_sign_*` (on `synthetic.5`) and `e-f10-too_long_and_too_short-over`: the order of
+  a sum, the latitude of the junction sign, and which outcome wins (`privacy_ref/edge_round6.py`).
 - `cases/e-junction-*.json`: rides over junctions where two lines run side by side (ticket
   0028): clean rides on whole routes and the three seeds that failed NI-4.
 - `cases/e-trackwalk-<NNN>-<station>-<kind>-v<speed>-<seconds>s-<metres>m.json`: a train to

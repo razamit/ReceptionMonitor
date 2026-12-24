@@ -30,7 +30,7 @@ from privacy_ref.paths import SCHEMA, bundle_path, latest_geom_version, load_par
 from privacy_ref.properties import check_invariants, f7_failures, ground_truth, ni1, ni2, ni3, ni4
 
 from . import edge_f7_run, edge_grid, edge_grid_more, edge_junction, edge_line_end, edge_mutants, edge_real
-from . import edge_recheck, edge_station_stay, edge_track_stop, edge_track_walk, edge_turn_tie
+from . import edge_recheck, edge_station_clip, edge_station_stay, edge_track_stop, edge_track_walk, edge_turn_tie
 from .codec import encode_case
 from .scenarios import World, build_trace
 
@@ -146,7 +146,8 @@ def edge(params, bundle, geom):
         out.append({"case_id": f"e-{c['id']}", "kind": "edge", "rule": c["rule"], "side": "real",
                     "geometry": geom, "recording": rec, "expected": res})
     for c in (edge_recheck.CASES + edge_track_stop.CASES + edge_junction.CASES + edge_station_stay.CASES
-              + edge_mutants.CASES + edge_f7_run.CASES + edge_turn_tie.CASES + edge_line_end.CASES):
+              + edge_mutants.CASES + edge_f7_run.CASES + edge_turn_tie.CASES + edge_line_end.CASES
+              + edge_station_clip.CASES):
         rec, labels, check = c["build"](bundle, geom)
         debug = []
         res = filter_recording(rec, bundle, params, None, debug)

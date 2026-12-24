@@ -4,8 +4,8 @@ Status: written for W04 (plan section 4); W04 fix round 2026-12-22 (review
 `docs/reviews/W04-review.md`) changed F2, F6 and F7, and the second fix round (the
 review's re-check) changed F5, F6, F7 and NI-4, and the third (decision 24, ticket 0024)
 changed progress P, F5 and F6, and the fix round after its review changed F5 rule 2, and
-the fourth (ticket 0036) changed F7 step 6, and the re-check of the third changed F5 rule 1; see
-the change lists at the end. The Android filter (W11), the iOS filter (W19)
+the fourth (ticket 0036) changed F7 step 6, and the re-check of the third changed F5 rule 1, and
+the review of the Android port changed F6 step 2; see the change lists at the end. The Android filter (W11), the iOS filter (W19)
 and the Python reference model (`tools/privacy_ref/`) implement this text. Where the
 three disagree, this text decides; where this text is unclear, the reference model's
 output on the fixture set in `schema/fixtures/privacy/` decides until the text is fixed.
@@ -114,8 +114,8 @@ decide: count lengths within 0.001 m of each other as equal.
 - **Step** between two positions: on the same line, the straight stretch along that line
   (length `|m2 - m1|`, never through the graph); on different lines, the shortest graph
   path. A step is a list of stretches `(line, from_m, to_m)` in travel order (stretches
-  of zero length are left out) and a length, their sum. When no path exists, the step
-  does not exist.
+  of zero length are left out) and a length, their sum. The length of a path is added up in
+  doubles from node to node, from its start. When no path exists, the step does not exist.
 
 ## 3. Rules
 
@@ -198,6 +198,8 @@ chainages rise the same way there (+1) or they rise opposite ways (-1). For junc
 of section 2 at the latitude of the point `a_m` on a: `x = (lon2 - lon1) * kx`,
 `y = (lat2 - lat1) * ky`. The sign is +1 when `xa * xb + ya * yb >= 0`, else -1. It depends
 only on the bundle, so a platform can compute it once per junction when it loads the bundle.
+The same sign holds for travel from b to a. When the bundle lists a junction twice, once each
+way round, the later entry counts (in every geometry so far both give the same sign).
 
 Why the geometry: on one side of a junction the two lines run side by side, some for 1.5 km,
 and a fix there can be placed on either. The step from one line to the other then goes to
@@ -401,6 +403,8 @@ time order. Shown for the arrival; the departure is the mirror image.
    at the stations on its way, so a path through one could hide a rider who got off
    there (Paatei Modiin, whose zone is within reach of Modiin Center). The nearest
    qualifying station is used (bundle order on a tie). None: F7 does not apply.
+   Add the tunnel lengths in one plain sum from left to right: the stretches in travel order,
+   and on each its line's tunnel ranges in bundle order.
    **Station before the target**: a station other than the target is *near* it when
    the shortest graph path from an end of one of its zones to the target is at most
    `f7_max_track_m` long with at most `f7_max_open_m` open. F7 does not apply when an
@@ -423,7 +427,8 @@ time order. Shown for the arrival; the departure is the mirror image.
 4. **Speed**: v = mean `speed_mps` of the leg's last `f7_mean_speed_fixes` [12] moving
    fixes (for a departure its first 12; all of them when fewer). Moving fixes all have a
    speed of at least 8 m/s, so no missing speed enters the mean; before the fix round a
-   missing speed counted as 0 and stretched the profile past the arrival. With
+   missing speed counted as 0 and stretched the profile past the arrival. Add the speeds in tick
+   order, from left to right, in a plain sum: no corrected sum such as Python's `sum`. With
    `a = f7_brake_mps2` [0.5] and `dist` the path length, the profile lasts
    `D = dist / v + v / (2a)`: `dist` at v, plus `v / (2a)` more for the stop at the end.
 5. **Decide**:
@@ -476,9 +481,9 @@ time order. Shown for the arrival; the departure is the mirror image.
    only in the brake part. Stretch ticks after D are not part of the leg. When no stretch
    tick has `tau <= D`, F7 does not apply.
 
-When F7 applies, the station counts as touched (F6) even if no extension tick lands in
-its zone, provided the outermost extension tick is at most `f6_max_overshoot_m` [300]
-from that zone (F6 step 2). Otherwise F6 runs as if F7 had not set the station.
+When F7 applies, the station counts as touched (F6), after every tick of the leg at the end
+and before every tick at the start, even if no extension tick lands in its zone, provided the
+outermost extension tick is at most `f6_max_overshoot_m` [300] from that zone (F6 step 2). Otherwise F6 runs as if F7 had not set the station.
 
 The legs list reports `f7_end` or `f7_start` whenever F7 applied, also when F6 then did
 not use its station.
@@ -545,13 +550,17 @@ Over the positioned ticks of a leg, in tick order:
 2. **End**: likewise from the other side, among ticks after `a`: Sn is the station of the
    last touching tick, `b` the first positioned tick in Sn, and the last kept tick is the last
    positioned tick before `b`; more than 300 m short of Sn's zone moves Sn inward.
-   When F7 applied at the end and no tick lies in its station, `b` is the tick after the
-   last extension tick and Sn is that station, but only when that last extension tick
-   is at most `f6_max_overshoot_m` [300] short of the station's zone. When it is
-   farther (a tick gap before the profile ends), F7 does not set Sn and this step runs
-   as written above, over all positioned ticks. Same for the start, with the first
-   extension tick and "past". So every kept ride meets the server's C3 (invariant 3);
-   before the fix round this check was skipped when F7 set the station.
+   When F7 applied at the end, none of its extension ticks lies in its station and the last of
+   them is at most `f6_max_overshoot_m` [300] short of the station's zone, F7's station is the
+   last touch of the leg: Sn is that station, whichever stations other ticks touch, and `b` is
+   the first positioned tick after `a` that lies in it, or the tick after the last extension
+   tick when none does. The 300 m test above then runs on the tick before `b` as for any Sn,
+   and can move Sn inward. When the last extension tick is farther (a tick gap before the
+   profile ends), F7 does not set Sn and this step runs as written above, over all positioned
+   ticks. Same for the start: S1 is F7's station, `a` is the last positioned tick of the leg
+   that lies in it, or the tick before the first extension tick when none does. So every kept
+   ride meets the server's C3 (invariant 3), and no sample lies in a zone of the ride's own
+   end stations (invariant 9).
 3. The leg is dropped (`one_station`) when no S1 or Sn is found, S1 = Sn, or no tick lies
    between `a` and `b`. Otherwise it keeps the positioned ticks strictly between them.
 
@@ -584,7 +593,8 @@ each ride a new `ride_id` and `ride_secret`. No other clock value leaves the fil
 A kept leg is not uploaded when it has fewer than `f10_min_ticks` [60] samples
 (`too_short`), when the step length between its first and last sample position is less
 than `f10_min_length_m` [5000] (`too_short`), or when it has more than `f10_max_ticks`
-[3600] samples (`too_long`, the upload limit).
+[3600] samples (`too_long`, the upload limit). A leg that is both, too many samples over too
+little track, is `too_long`.
 
 ### F11 Fail closed
 
@@ -651,6 +661,12 @@ The rider's summary screen is built from `legs` and `rides`.
   as well: a filter in which the latest fix wins a tie fails them.
 - **A fix that is 3 s old beside a gap** (`e-*_fix_3s_old-*`): the gaps of F4, F7 step 1 and F5
   rule 2 by the `t_ms` of the ticks, not by `fix_t_ms`.
+- **F7's station with fixes in it** (`e-stationclip-*`): the phone missed the ticks before the stop, so no
+  extension tick lies in the airport's zone, but fixes of the leg do. A filter that cuts beside the
+  extension tick publishes them, one of them a stand of 160 s on the platform.
+- **Sums and the junction sign** (`e-f7-*_added_in_*`, `e-f5-junction_sign_*`): rides that a corrected sum, a
+  sum from the other end or the latitude of the wrong line changes, on the equator and on `synthetic.5`,
+  where two lines meet at a right angle.
 - **Past a line's end** (`e-line-end-*`): a tick without a fix that F8 places 0.05 m past the
   coast line's end, before the junction.
 
@@ -679,6 +695,10 @@ The rider's summary screen is built from `legs` and `rides`.
    the ticks' `t_ms`, with 0.05 m to spare for the rounding of `m`. And the track distance
    from F never shrinks from one sample outward to the next. The model also checks the exact
    shape of F7 step 6 against its own v, D and dist (`f7_profile` in `properties.py`).
+
+9. No sample of a ride lies in a zone of its own `from_station` or `to_station` (F6). When the
+   position comes from rounded values, leave the rounding to spare at the zone ends (0.01 m for the
+   `m` of the fixtures).
 
 ### Server check C7: the longest slow stretch
 
@@ -889,3 +909,19 @@ stays 1.
    (finding 5).
 3. Section 5: two more `e-turntie-*`, the pairs `e-*_fix_3s_old-*` for F4 and F7, and
    `e-f7-profile_over_junction_*`.
+
+## Changes after the review of the Android port (2026-12-24)
+
+From `docs/reviews/W11-leg-port-review.md` (S1) and `docs/reports/W11-leg-port.md`. `filter_version` stays 1.
+
+1. F6 step 2 with F7: F7 only names the station; the leg's own ticks in it set the cut, and the 300 m
+   test can move the station inward. Before, the text could be read so that the leg's own ticks inside
+   the zone of its end station were published, and the model did so (finding S1-1).
+2. Section 2: how the length of a path is added up. Text only, the model did this before.
+3. F7 steps 2 and 4: plain sums from left to right. The model used a corrected one, which differs in
+   the last bit.
+4. Junction sign: the latitude is that of `a_m` on line a for both ways of travel, as the text said and
+   the model did not; and which entry counts for a junction listed twice.
+5. F10: a leg that is too long and too short is `too_long`. Text only.
+6. Section 5: invariant 9, the cases `e-stationclip-*`, `e-f7-*_added_in_*`, `e-f5-junction_sign_*` and
+   `e-f10-too_long_and_too_short-over`.

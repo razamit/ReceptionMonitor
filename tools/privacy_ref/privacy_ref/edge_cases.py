@@ -6,10 +6,13 @@ assert the checks; the fixture writer stores the full results."""
 from __future__ import annotations
 
 from .geo import Bundle
-from .synth import EqTicks, Ticks, equator_bundle, junction_bundle, straight_bundle
+from .synth import EqTicks, Ticks, equator_bundle, junction_bundle, many_tunnels_bundle, square_junction_bundle, \
+    straight_bundle
 
 VARIANTS = {"synthetic.1": 50000.0, "synthetic.2": 39000.0, "synthetic.3": 47000.0}
 JUNCTION = "synthetic.4"  # an underground station past a junction (edge_round5)
+SQUARE, TUNNELS = "synthetic.5", "synthetic.eq11"  # edge_round6
+MADE = {JUNCTION: junction_bundle, SQUARE: square_junction_bundle, TUNNELS: many_tunnels_bundle}
 _BUNDLES = {}
 
 
@@ -20,13 +23,13 @@ def bundle_json(name):
     if name in EQ_VARIANTS:
         tunnel_from, c_m, *extra = EQ_VARIANTS[name]
         return equator_bundle(name, tunnel_from, c_m, extra=extra[0] if extra else ())
-    if name == JUNCTION:
-        return junction_bundle(name)
+    if name in MADE:
+        return MADE[name](name)
     return straight_bundle(name, VARIANTS[name], c_m=C_AT.get(name, 40000.0))
 
 
 def bundle_names():
-    return list(VARIANTS) + [JUNCTION] + list(EQ_VARIANTS)
+    return list(VARIANTS) + list(MADE) + list(EQ_VARIANTS)
 
 
 def bundle(name):
@@ -388,7 +391,7 @@ for _kind in ("geom_version", "filter_version", "tick_order", "bad_fix"):
 
 def build(c):
     """Return (recording, bundle, check) for a registered case."""
-    tk = (EqTicks if c["variant"] in EQ_VARIANTS else Ticks)(bundle(c["variant"]))
+    tk = (EqTicks if c["variant"] in EQ_VARIANTS or c["variant"] == TUNNELS else Ticks)(bundle(c["variant"]))
     _, check = c["build"](tk)
     rec = tk.recording(getattr(tk, "geom_override", c["variant"]))
     if hasattr(tk, "wall"):
@@ -403,3 +406,4 @@ from . import edge_round2  # noqa: E402,F401  registers the second fix round cas
 from . import edge_round3  # noqa: E402,F401  registers the third fix round cases
 from . import edge_round4  # noqa: E402,F401  registers the cases of the third round's review
 from . import edge_round5  # noqa: E402,F401  registers the cases of the F7 profile and tie review
+from . import edge_round6  # noqa: E402,F401  registers the cases of the Android port's review
