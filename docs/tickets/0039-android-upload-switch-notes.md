@@ -68,3 +68,15 @@ rare. The other notes break no promise.
 - Note 2: the texts, with the owner's look review of the other two.
 - Note 3: a job of its own for deletes, or a shorter fixed backoff.
 - Note 4: ask the gate again inside the lock, or accept it and write it down in the plan.
+
+## Added 2026-12-24, from the re-check (findings 9 to 11 and 14 of the same review)
+5. **A withdrawal whose note failed (finding 10).** "Off" reaches the disk only after the queue database
+   took the drop. Smallest fix: `switchOffUnsaved = true` in `UploadSettings.markWithdrawn` when the write
+   throws. By reading.
+6. **A process started without the screen (finding 11)** does not start the loop that saves again.
+   Smallest fix: one `retry.ask()` when the coordinator is made.
+7. **What is left of an unsaved "off" (finding 9).** Android freezes and then ends the app before the
+   disk is free and without a network: the next process has uploads on. Accepted, the dialog says so.
+8. **Two short sentences (finding 14).** The export README should say that in a recording from Android 10
+   made before 5a7e462 false may also mean that only voice was lost. Ticket 0013: an unknown stretch ends
+   a dropout only when service follows it.
