@@ -35,18 +35,18 @@ Beside it, a ride may pass **within the position slack**: the model takes it, an
 sample every second and places that go to and fro by 2 m or more, it adds up: a stand of 590 s on open track passes, and
 in a station zone without speeds one of 1,200 s (model only). That is ticket 0040. Both apps tick every 5 s.
 
-**2. A slow end.** At an end of the ride, interpolated samples of at most 15 s in all, with no gps sample among them, may
-be slower than a train. 15 s is `f4_max_fix_gap_s`: the gap rule of C asks only steps with `D > 15`. Two rides of older
-filters show it, e-trackwalk-575 and e-trackwalk-598: three samples on the track, 15 s and 49 m after the last train fix.
-**The server lets more through than this sentence says**, so `prefix` still fails these two rides (`SLOW_ENDS_PASS` in
-`older_filters.py`), as the conductor asked for in that case:
+**2. A slow end.** At each end of the ride, by itself, interpolated samples of at most 15 s, with no gps sample among
+them, may be slower than a train. 15 s is `f4_max_fix_gap_s`: the gap rule of C asks only steps with `D > 15`. Two rides of
+older filters show it, e-trackwalk-575 and e-trackwalk-598: three samples on the track, 15 s and 49 m after the last train
+fix. It is accepted as it really is, and rule C stays: the samples start at a train fix that is published anyway, lead
+along the track, and show no gps fix off the train and no stay. The close-by case below ends just inside a station zone.
+Only an app with an outdated filter makes them. `prefix` prints these rides by name and passes. How far the limit reaches:
 - *Both ends.* Each end counts alone. One recording with a dark walk before and after the train gives one ride of filter
   2205a57^ with 15 s at each end, 30 s in all, and the database takes it.
 - *A place close by.* The samples lead towards the next real fix. When that fix comes 16 s after the last train fix, just
   inside the zone, the last published sample is 1 s and 4 m from it. The upload does not show that it is near.
 - *What the times give away.* The pace of the samples is the distance to the next fix divided by the time to it. The
   distance is at least the way to the zone, so the pace shows a least time without a fix (575: 19 s), not a place.
-The wording that fits is "at each end of the ride, by itself". **Open, for the conductor.**
 
 ## 0. First: the F7 profile fix (ticket 0036)
 Until that fix a run stood at F for minutes and then went at up to 130 m/s. Branch `fix4-w04-f7-profile` changes SPEC.md
@@ -490,7 +490,7 @@ they fail when it is switched off:
 |---|---|---|
 | `expected` | all expected rides on real geometries (502 on 7510af9 **[S3]**) | none is refused |
 | `raw` | unchanged | far traces are refused |
-| `prefix` | three older filters, each with the `params.json` of its commit | see below; *(S7)* red until the slow end in "Limit of any server check" is decided |
+| `prefix` | three older filters, each with the `params.json` of its commit | see below; *(S8)* a slow end ("Limit of any server check") is printed and passes |
 | `config` | all keys of `filter_recheck` | equal to `params.json` |
 | `near` (new) | `station_near`, the tunnel ranges, the path scan of rule A and the line scan of section 1, per version | equal to the model; no own line lost |
 | `legs` (new, *(S6)*) | made and stored rides, rules C, D, F and G on the same positions, per version | equal to the model, but for ties of floats |
@@ -569,8 +569,8 @@ after steps 1 and 2 of section 6.
 - *Files*: the `recheck` and `broken` kinds in `ingest_gen/`, `run_model_cases.py`, the three baselines of `prefix`.
 - *Tests*: every random kind against the model, `prefix`, `broken` with its list of what passes.
 - *End state*: model and database agree, or a ticket names each difference.
-- **Done** *(S7a, S7b, S7c-1, S7c-2)*, but for `prefix`, which ends with exit code 1: 4 failures, the two rides of the slow end under
-  two filters. What differs from the text above:
+- **Done** *(S7a, S7b, S7c-1, S7c-2)*; `prefix` ends with exit code 0 since S8-0, where the slow end was accepted. What
+  differs from the text above:
   - `broken` has a judge of its own. A passing ride with more than 180 s off the train needs a reason, shown for that ride:
     another recording, or the position slack. New files: `ingest_gen/twin.py`, `ingest_gen/slow_end.py`.
   - `prefix` has a fourth predicate, past a station (F7 step 2). It lives in `older_filters.py` and `older_predicates.py`.

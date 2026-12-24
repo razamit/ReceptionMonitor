@@ -11,7 +11,7 @@ which of these a rule condemns, looking at the recording, the true times and the
   sentence of SPEC.md F5, "What is still published", or of the plan it falls under. The entry
   names the predicates too, so another fault in the same ride is a failure again.
 - A ride whose only fault is a slow end of at most 15 s (ingest_gen/slow_end.py, from the uploaded
-  samples) is printed with that. Whether it passes is SLOW_ENDS_PASS.
+  samples) falls under the plan's limit of that name. It is printed, and passes (SLOW_ENDS_PASS).
 - The other rides are listed, sorted by what today's filter does with the same ticks."""
 
 from __future__ import annotations
@@ -41,10 +41,11 @@ _BOTH = {
     ("e-trackwalk-115-atlit-dark-on-car20-v2-300s-25m", 0): (_ZONE, _TWIN),
     ("g0278", 0): (_ZONE, "plan, section 1, Slacks: 2e for two positions; without it rule C refuses the ride"),
 }
-# The conductor accepted one slow end per ride on 2026-12-24 (e-trackwalk-575 and e-trackwalk-598), as long
-# as the server lets no more through than that. It does: a ride can have such an end on both sides
-# (docs/reports/W0025.md, section S7c-2). So these rides stay failures until that is decided.
-SLOW_ENDS_PASS = False
+# The conductor accepted the slow end on 2026-12-24, at each end of the ride by itself (e-trackwalk-575 and
+# e-trackwalk-598). The judge is narrower: it takes a ride only when one slow end is its only fault, so a ride
+# with one at both ends would be a failure here. No stored recording gives such a ride.
+SLOW_ENDS_PASS = True
+_SLOW_END = "plan, Limit of any server check: a slow end"
 ALLOWED = {(rev, *key): why for rev in ("2205a57^", "f7648b7^1") for key, why in _BOTH.items()}
 
 RUN = r"""
@@ -128,7 +129,7 @@ def run_prefix(db, upload, revs=tuple(FILTERS), dump: Path | None = None) -> int
                 by_rule[name, answer] += 1
             if verdict != "refused":
                 fails += verdict == "FAIL"
-                why = ALLOWED.get((rev, ride["case"], ride["ride"]), ("", ""))[1]
+                why = ALLOWED.get((rev, ride["case"], ride["ride"]), ("", _SLOW_END if verdict == "allowed" else ""))[1]
                 why += f"; its only fault is a slow end of {end} s" if end is not None else ""
                 print(f"{verdict} prefix {rev} {ride['case']} ride {ride['ride']}: {answer}, {condemned} {why}")
         print(f"prefix {rev}, {FILTERS.get(rev, 'by hand')}: {old['all']} rides, {len(old['rides'])} differ; "
