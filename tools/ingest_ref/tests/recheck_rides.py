@@ -138,7 +138,7 @@ def refusals(ride, ends) -> list:
     names, choices = {"B"} if rule_b(ride) else set(), []
     for end in (False, True):
         near = [st for st in ride.g.stations if st.id in stations_within(ride, ends, len(ride) - 1 if end else 0)
-                and not passes_through(ride, ends, st.id)]
+                and not passes_through(ride, st.id)]
         run = run_at(ride, end)
         failures = {st.id: run_failures(ride, ends, run, st) if run else [] for st in near}
         names |= {"H"} if not near else set(min(failures.values(), key=len))

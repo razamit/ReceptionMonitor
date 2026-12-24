@@ -698,7 +698,8 @@ The rider's summary screen is built from `legs` and `rides`.
 
 9. No sample of a ride lies in a zone of its own `from_station` or `to_station` (F6). When the
    position comes from rounded values, leave the rounding to spare at the zone ends (0.01 m for the
-   `m` of the fixtures).
+   `m` of the fixtures). The server relies on this: a sample `position_tol_m` [3] m inside a zone rules its
+   station out as an end of the ride.
 
 ### Server check C7: the longest slow stretch
 
@@ -710,7 +711,8 @@ of their `t_offset_s`, and both samples lie outside every station zone. A slow s
 a run of consecutive slow steps; its length is the last `t_offset_s` minus the first. Where
 the server keeps more than one line for a sample (every line within `line_tol_m` [4] of its
 nearest distance), the step is slow, and the sample outside the zones, only when that holds
-for all of them. A ride with a slow stretch of more than `c7_max_slow_stretch_s` fails. A phone whose speed
+for all of them. Between two `gps` samples a pair of positions on two different lines counts only when the later
+sample does not keep the line of the earlier one, since F8a keeps a fix on its line there. A ride with a slow stretch of more than `c7_max_slow_stretch_s` fails. A phone whose speed
 field agrees with its positions never sends one: the filter's own limit is 480 s, and the
 120 s above it cover slow steps just before a and after b, whole second offsets and rounded
 positions. When the speed field reads 8 m/s or more while the positions advance slower than
@@ -935,3 +937,5 @@ From ticket 0025 and `docs/plans/2026-12-23-server-recheck.md`, section 1 G. `fi
 
 1. Section 5, server check C7: what the server does with a sample that keeps more than one line, and
    where the check is built. Text only: the filter, the invariants and the limit of 600 s are unchanged.
+2. Section 5 (ticket 0050): invariant 9 says what the server builds on it, and C7 which pairs of kept lines count between
+   two `gps` samples. Text only again.

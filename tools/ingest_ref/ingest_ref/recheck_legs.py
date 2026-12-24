@@ -5,9 +5,16 @@ zone, F interpolated samples, G the longest slow stretch
 Each rule takes a RideTrack and returns None when the ride passes, else a short reason. The
 reason is for tests and reports; the server answers C3 for C, D and F, and C7 for G. The
 rules trust that A0 and C2 passed: extrapolated samples lie only in a row at an end of the
-ride, next to a gps sample, and offsets rise."""
+ride, next to a gps sample, and offsets rise.
+
+C and D look at the same parts and share one walk, `legs`. Its third answer, the stations where
+the ride stood, is for rule H (recheck_ends.py). Why each stand step speaks for itself is in
+docs/plans/2026-12-24-server-recheck-zone-edge.md, section 1."""
 
 from __future__ import annotations
+
+import functools
+from dataclasses import dataclass
 
 from .recheck_track import RideTrack, Row, parts
 
@@ -35,27 +42,61 @@ def chain_steps(ride: RideTrack, end: bool) -> list:
     return chain
 
 
-# ---- C --------------------------------------------------------------------------------
+# ---- C and D --------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Legs:
+    """What rules C and D say of a ride. The reason is that of the first part that fails."""
+    slow: str | None  # C
+    stay: str | None  # D
+    stood: frozenset  # H: stations with a stand that no track stop explains, no end of this ride
+
+
+@functools.lru_cache(maxsize=4)  # C, D and H ask for the same ride
+def legs(ride: RideTrack) -> Legs:
+    """Every part of the ride is made of train steps with at most station_stop_s in each
+    station, or it is a track stop."""
+    lim = ride.limits
+    chains = [dict(zip(ride.gps, chain_steps(ride, end))) for end in (False, True)]
+    slow, stay, stood = None, None, set()
+    stops = []  # (first sample, last sample, seconds) of the track stops so far
+    for part in parts(ride):
+        a, b = part.samples[0], part.samples[-1]
+        seconds = ride.t[b] - ride.t[a]
+        stands = stand_steps(ride, part, *chains)
+        open_track = part.between and _on_open_track(ride, part)
+        if not (open_track and seconds <= lim.track_stop_s):
+            stood |= {station for _, _, station in stands}
+        trains, held = _train_steps(ride, part, *chains), held_times(ride, part, stands, chains)
+        longest = max(held.values(), default=0)
+        if trains and longest <= lim.station_stop_s:
+            continue
+        in_zone = max((i for i in ride.gps if i < a and ride.allowed_stations(i)
+                       and not any(first <= i <= last for first, last, _ in stops)), default=-1)
+        earlier = [s for _, last, s in stops if last > in_zone]
+        if open_track and seconds + sum(earlier) <= lim.track_stop_s + len(earlier):
+            stops.append((a, b, seconds))
+        elif trains:
+            stay = stay or f"{longest} s in {max(held, key=held.get)}"
+        else:
+            slow = slow or f"{'track stops' if open_track else 'slow'} from {ride.t[a]} to {ride.t[b]} s"
+    return Legs(slow, stay, frozenset(stood))
+
+
 def rule_c(ride: RideTrack) -> str | None:
     """Train steps and track stops."""
-    lim = ride.limits
     for i, j in _neighbours(ride):
-        if ride.t[j] - ride.t[i] > lim.max_fix_gap_s and ride.slow(i, j):
+        if ride.t[j] - ride.t[i] > ride.limits.max_fix_gap_s and ride.slow(i, j):
             return f"gap from {ride.t[i]} to {ride.t[j]} s"
-    to_start, to_end = (dict(zip(ride.gps, chain_steps(ride, end))) for end in (False, True))
-    stops = []  # (last sample, seconds) of the track stops so far
-    for part in parts(ride):
-        if _train_steps(ride, part, to_start, to_end):
-            continue
-        a, b = part.samples[0], part.samples[-1]
-        if not (part.between and _on_open_track(ride, part)):
-            return f"slow from {ride.t[a]} to {ride.t[b]} s"
-        in_zone = max((i for i in ride.gps if i <= b and ride.allowed_stations(i)), default=-1)
-        earlier = [seconds for last, seconds in stops if last > in_zone]
-        stops.append((b, ride.t[b] - ride.t[a]))
-        if ride.t[b] - ride.t[a] + sum(earlier) > lim.track_stop_s + len(earlier):
-            return f"track stops up to {ride.t[b]} s"
-    return None
+    return legs(ride).slow
+
+
+def rule_d(ride: RideTrack) -> str | None:
+    """Stay in a station zone."""
+    return legs(ride).stay
+
+
+def _chain_with_a_speed(ride, i, j, to_start, to_end):
+    return (to_start[i] and ride.speed[i] is not None) or (to_end[i] and ride.speed[j] is not None)
 
 
 def _train_steps(ride, part, to_start, to_end):
@@ -63,8 +104,7 @@ def _train_steps(ride, part, to_start, to_end):
     for i, j in zip(part.samples, part.samples[1:]):
         stands = (ride.t[j] - ride.t[i] <= ride.limits.max_fix_gap_s
                   and ride.allowed_stations(i) & ride.allowed_stations(j))
-        chain = (to_start[i] and ride.speed[i] is not None) or (to_end[i] and ride.speed[j] is not None)
-        if stands or chain:
+        if stands or _chain_with_a_speed(ride, i, j, to_start, to_end):
             row.clear()
         elif not row.add(ride.step(i, j)):
             return False
@@ -83,20 +123,29 @@ def _on_open_track(ride, part):
     return False
 
 
-# ---- D --------------------------------------------------------------------------------
-def rule_d(ride: RideTrack) -> str | None:
-    """Stay in a station zone."""
-    chains = [dict(zip(ride.gps, chain_steps(ride, end))) for end in (False, True)]
-    for part in parts(ride):
-        if any(all(chain[i] for i in part.samples[:-1]) for chain in chains):
-            continue
-        first = {}
+def stand_steps(ride, part, to_start, to_end) -> list:
+    """[(i, j, station)] of the part's stand steps that are slow for certain by themselves: the
+    filter then has both fixes in this station, or the part is a track stop."""
+    out = []
+    for i, j in zip(part.samples, part.samples[1:]):
+        both = ride.allowed_stations(i) & ride.allowed_stations(j)
+        if (len(both) == 1 and ride.t[j] - ride.t[i] <= ride.limits.max_fix_gap_s
+                and not _chain_with_a_speed(ride, i, j, to_start, to_end) and ride.slow(i, j)):
+            out.append((i, j, *both))
+    return out
+
+
+def held_times(ride, part, stands, chains) -> dict:
+    """{station: seconds} from the first to the last offset at which the train was in it for
+    certain: a sample surely in the zone, or a sample of a stand step."""
+    at = {}
+    if not any(all(chain[i] for i in part.samples[:-1]) for chain in chains):
         for i in part.samples:
             for station in ride.certain_stations(i):
-                seconds = ride.t[i] - first.setdefault(station, ride.t[i])
-                if seconds > ride.limits.station_stop_s:
-                    return f"{seconds} s in {station}"
-    return None
+                at.setdefault(station, []).append(ride.t[i])
+    for i, j, station in stands:
+        at.setdefault(station, []).extend((ride.t[i], ride.t[j]))
+    return {station: max(offsets) - min(offsets) for station, offsets in at.items()}
 
 
 # ---- F --------------------------------------------------------------------------------
