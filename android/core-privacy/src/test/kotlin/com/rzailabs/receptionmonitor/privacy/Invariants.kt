@@ -79,6 +79,15 @@ object Invariants {
             bad += RideMotion.slowStretch(ride, bundle, graph, zones).map { "7: ride $ri $it" }
             bad += RideMotion.f7Steps(case.recording, ride, bundle, graph).map { "8: ride $ri $it" }
         }
+
+        // 9. No sample in a zone of the ride's own end stations.
+        for ((ri, ride) in res.rides.withIndex()) {
+            val inside = ride.samples.filter { s ->
+                val station = zones.stationAt(TrackPos(bundle.lineIndex(s.line), s.m))
+                station != null && bundle.stations[station].id.let { it == ride.fromStation || it == ride.toStation }
+            }
+            if (inside.isNotEmpty()) bad += "9: ride $ri has ${inside.size} samples in its end stations, first tick ${inside[0].tick}"
+        }
         return bad
     }
 }
