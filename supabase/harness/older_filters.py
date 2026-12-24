@@ -12,7 +12,13 @@ which of these a rule condemns, looking at the recording, the true times and the
   names the predicates too, so another fault in the same ride is a failure again.
 - A ride whose only fault is a slow end of at most 15 s (ingest_gen/slow_end.py, from the uploaded
   samples) falls under the plan's limit of that name. It is printed, and passes (SLOW_ENDS_PASS).
-- The other rides are listed, sorted by what today's filter does with the same ticks."""
+- The other rides are listed, sorted by what today's filter does with the same ticks.
+
+Not guarded here: rule C on the open track. "slow into a zone" asks for a fix in a station zone, so a
+ride with a long slow stretch away from the stations is not condemned. When the database takes one, it
+only moves from "C3" to "taken" in the list (docs/reviews/W0025-fix-review.md, G2-4). Rule C on the open
+track rests on pgTAP 17 and on the comparison with the model, the kinds `broken` and `recheck` of
+run_model_cases.py and the mode `legs` of run_privacy_fixtures.py."""
 
 from __future__ import annotations
 

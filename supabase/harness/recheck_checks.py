@@ -34,6 +34,11 @@ a fix that the ride shows as interpolated samples. Either one above 180 s asks f
   position_slack.py adds the smallest `position_tol_m` that is enough and the row of steps that needs
   it. That row need not lie in the time off the train: the reason is about the ride, not the stay.
 
+`broken` does not guard rule H: its four switches make no ride that H alone refuses, so with half of
+H taken out no answer changed (72 rides, docs/reviews/W0025-fix-review.md, G2-3). H rests on the mode
+`ends` of run_privacy_fixtures.py and on pgTAP 16 (no sample in an end station) and 20 (the stations
+where the ride stood).
+
 Each such ride is printed with its reason, and the reasons are counted. Every ride that passes and
 holds a sample the right filter does not publish is listed too, sorted by kind."""
 
