@@ -11,14 +11,22 @@ import com.rzailabs.receptionmonitor.recorder.radio.RadioBounds.within
  * Turns the newest cell set and listener values into the tick's [RadioReading]. Pure:
  * no platform calls, no clock reads, so every rule below has a plain unit test.
  *
- * - Service: the service state listener; without one, a serving cell or a connected
- *   data state counts as in service. With none of the three the tick has no radio
- *   reading at all (null), rather than an invented "no service".
+ * A null result means the radio was not read at this tick. It is never the same as no
+ * service (ticket 0027; the rules are in docs/reports/T0027.md, "For the apps").
+ *
+ * - Service: the service state listener. Out of service comes from there only. Without a
+ *   service state, a serving cell or a connected data state proves service; with neither
+ *   there is no reading. On Android 10 the listener's "out of service" is about voice
+ *   only ([ServiceSnapshot.voiceOnly]): a connected data connection of a mobile network
+ *   type then counts as in service. A serving cell does not, since a phone limited to
+ *   emergency calls may list one. Data over Wi-Fi (IWLAN) has no mobile network type.
+ * - In service with no known network type there is no reading either. So rat is NONE
+ *   exactly when the reading is out of service.
  * - Out of service the reading has no cell values and no signal values: only the
  *   states (rat NONE, data state, transport, display override).
- * - rat: NONE out of service. Else the network type of a connected data connection,
- *   then the packet data registration of the service state, then the serving cell's
- *   technology. LTE with an NR leg (5G NSA) is NR; see the note at [build].
+ * - rat in service: the network type of a connected data connection, then the packet
+ *   data registration of the service state, then the serving cell's technology, then the
+ *   network type of a data connection that is not connected. LTE with an NR leg (5G NSA) is NR; see the note at [build].
  * - Cell values come from the serving (primary) cell of the data SIM's cell list. The
  *   NR values come from an NR primary cell (SA) or the NR secondary cell (NSA).
  * - Age limits ([RadioSamplerConfig]): a cell set older than maxCellSetAgeMs and
@@ -36,6 +44,7 @@ import com.rzailabs.receptionmonitor.recorder.radio.RadioBounds.within
  */
 object RadioReadingBuilder {
 
+    /** The reading of this tick, or null when the radio counts as not read. */
     fun build(
         cells: CellSet?,
         listeners: ListenerState,
@@ -47,8 +56,10 @@ object RadioReadingBuilder {
         val service = listeners.service
         val data = listeners.data
         val anyPrimary = usable?.let { pickPrimary(it.cells) }
-        if (service == null && data == null && anyPrimary == null) return null
-        val inService = service?.inService ?: (anyPrimary != null || data?.state == DataState.CONNECTED)
+        val provenService = anyPrimary != null || data?.state == DataState.CONNECTED
+        if (service == null && !provenService) return null
+        val mobileData = data?.state == DataState.CONNECTED && data.rat != null && data.rat != Rat.NONE
+        val inService = service == null || service.inService || (service.voiceOnly && mobileData)
 
         // Out of service nothing measured is sent; the cell set may be from before a tunnel.
         val inUse = usable?.takeIf { inService }
@@ -58,13 +69,14 @@ object RadioReadingBuilder {
             ?: list.firstOrNull { it.rat == CellRat.NR && it.role == CellRole.SECONDARY }
         val signal = listeners.signal?.takeIf { inService && ageMs(it.measuredAtMs, nowMs) <= limits.maxSignalAgeMs }
 
+        val foundRat = data?.rat?.takeIf { data.state == DataState.CONNECTED }
+            ?: service?.dataRat
+            ?: primary?.rat?.toRat()
+            ?: data?.rat
         val baseRat = when {
             !inService -> Rat.NONE
-            else -> data?.rat?.takeIf { data.state == DataState.CONNECTED }
-                ?: service?.dataRat
-                ?: primary?.rat?.toRat()
-                ?: data?.rat
-                ?: Rat.NONE
+            foundRat == null || foundRat == Rat.NONE -> return null
+            else -> foundRat
         }
         // 5G NSA: Android reports LTE; the NR leg shows as an NR secondary cell or as the
         // NR display override. The sample says NR, as iOS does for NR NSA, so "5G

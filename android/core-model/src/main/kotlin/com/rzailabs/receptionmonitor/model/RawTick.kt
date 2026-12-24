@@ -51,7 +51,11 @@ data class TickReadings(
     val device: DeviceReading? = null,
 )
 
-/** Radio state at the tick. Field meanings and ranges as in the sample schema. */
+/**
+ * Radio state at the tick. Field meanings and ranges as in the sample schema. A radio that
+ * was not read has no [RadioReading] at all (null); [inService] false means the platform
+ * itself reported no service.
+ */
 @Serializable
 data class RadioReading(
     val rat: Rat,
@@ -76,19 +80,7 @@ data class RadioReading(
     val neighbourCount: Int? = null,
     val cellInfoAgeMs: Int? = null,
     val cellId: Long? = null,
-) {
-    companion object {
-        /**
-         * What goes out for a tick with no radio reading (the sampler timed out). The
-         * sample schema has no nulls and requires these four fields, so they carry the
-         * "not known" values, the same as `RadioSnapshot.unknown` on iOS; every other
-         * radio field is left out. The server counts such a sample as out of service.
-         */
-        val NOT_READ = RadioReading(
-            rat = Rat.NONE, inService = false, dataState = DataState.UNKNOWN, transport = Transport.NONE,
-        )
-    }
-}
+)
 
 /**
  * Which network the phone is on, for the ride header. Android only. Build it with

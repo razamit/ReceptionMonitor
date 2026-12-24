@@ -17,11 +17,13 @@ data class PlacedPosition(
 object SampleAssembler {
 
     /**
-     * A tick with no radio reading still gives a sample, with [RadioReading.NOT_READ], so
-     * the ride keeps its true first and last position for the server's checks.
+     * A tick with no radio reading still gives a sample, without any radio field, so the
+     * ride keeps its true first and last position for the server's checks. All radio
+     * fields come from the one optional reading, so a partial group cannot go out.
      */
     fun assemble(tOffsetS: Int, position: PlacedPosition, readings: TickReadings): Sample {
-        val radio = readings.radio ?: RadioReading.NOT_READ
+        // A build before ticket 0027 stored NONE for an unknown type while in service.
+        val radio = readings.radio?.takeUnless { it.inService && it.rat == Rat.NONE }
         val probe = readings.probe
         val tp = readings.throughput
         val device = readings.device
@@ -32,28 +34,28 @@ object SampleAssembler {
             locSource = position.locSource,
             accuracyM = position.accuracyM.takeIf { position.locSource == LocSource.GPS },
             speedMps = position.speedMps,
-            rat = radio.rat,
-            inService = radio.inService,
-            dataState = radio.dataState,
-            transport = radio.transport,
-            displayOverride = radio.displayOverride,
-            rsrp = radio.rsrp,
-            rsrq = radio.rsrq,
-            rssi = radio.rssi,
-            sinr = radio.sinr,
-            cqi = radio.cqi,
-            timingAdvance = radio.timingAdvance,
-            nrSsRsrp = radio.nrSsRsrp,
-            nrSsRsrq = radio.nrSsRsrq,
-            nrSsSinr = radio.nrSsSinr,
-            pci = radio.pci,
-            tac = radio.tac,
-            arfcn = radio.arfcn,
-            band = radio.band,
-            bandwidthKhz = radio.bandwidthKhz,
-            neighbourCount = radio.neighbourCount,
-            cellInfoAgeMs = radio.cellInfoAgeMs,
-            cellId = radio.cellId,
+            rat = radio?.rat,
+            inService = radio?.inService,
+            dataState = radio?.dataState,
+            transport = radio?.transport,
+            displayOverride = radio?.displayOverride,
+            rsrp = radio?.rsrp,
+            rsrq = radio?.rsrq,
+            rssi = radio?.rssi,
+            sinr = radio?.sinr,
+            cqi = radio?.cqi,
+            timingAdvance = radio?.timingAdvance,
+            nrSsRsrp = radio?.nrSsRsrp,
+            nrSsRsrq = radio?.nrSsRsrq,
+            nrSsSinr = radio?.nrSsSinr,
+            pci = radio?.pci,
+            tac = radio?.tac,
+            arfcn = radio?.arfcn,
+            band = radio?.band,
+            bandwidthKhz = radio?.bandwidthKhz,
+            neighbourCount = radio?.neighbourCount,
+            cellInfoAgeMs = radio?.cellInfoAgeMs,
+            cellId = radio?.cellId,
             latencyMs = probe?.latencyMs,
             probeOk = probe?.probeOk,
             probeErr = probe?.probeErr,

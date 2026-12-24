@@ -61,7 +61,7 @@ class TelephonyRadioSamplerTest {
         port.sink().connected(now())
         port.immediate = CellResult.Cells(listOf(Cells.lte(now() - 300)))
         val sample = sampler.sample()!!
-        assertEquals(Rat.LTE, sample.radio.rat)
+        assertEquals(Rat.LTE, sample.radio!!.rat)
         assertEquals(300, sample.radio.cellInfoAgeMs)
         assertEquals(211, sample.radio.pci)
         val net = sample.network!!
@@ -116,7 +116,7 @@ class TelephonyRadioSamplerTest {
         val first = port.sink()
         first.connected(now(), rsrp = -90)
         port.immediate = CellResult.Cells(listOf(Cells.lte(now() - 1_000)))
-        assertEquals(-90, sampler.sample()!!.radio.rsrp)
+        assertEquals(-90, sampler.sample()!!.radio!!.rsrp)
 
         port.dataSub = 2
         port.immediate = null
@@ -126,12 +126,12 @@ class TelephonyRadioSamplerTest {
         assertTrue(port.registrations[0].closed)
         first.connected(now(), rsrp = -80) // a late callback for the old SIM
         advanceTimeBy(2_000)
-        assertNull("no values of the old SIM", afterSwitch.await())
+        assertNull("no values of the old SIM", afterSwitch.await()!!.radio)
         assertEquals(listOf(1, 2), port.requestSubs.toList())
 
         port.sink().connected(now(), rsrp = -70)
         advanceTimeBy(5_000)
-        assertEquals(-70, sampler.sample()!!.radio.rsrp)
+        assertEquals(-70, sampler.sample()!!.radio!!.rsrp)
     }
 
     @Test
@@ -143,7 +143,21 @@ class TelephonyRadioSamplerTest {
         assertNull(sampler.sample())
         port.throwOnIdentity = null
         port.throwOnRequest = SecurityException("no location")
-        assertNotNull("cells fail, listeners still count", sampler.sample())
+        assertNotNull("cells fail, listeners still count", sampler.sample()!!.radio)
+    }
+
+    /** The operator is known by itself; without it a ride with an unread radio has no header. */
+    @Test
+    fun aTickWithoutARadioReadingKeepsTheNetworkIdentity() = runTest {
+        port.refuse += ListenerKind.SERVICE
+        port.immediate = CellResult.Cells(emptyList())
+        port.identities[1] = NetworkIdentityRaw("42502", "Cellcom", "42502", false, 1)
+        val sampler = sampler()
+        sampler.start()
+        port.sink().onDataConnection(DataConnectionSnapshot(DataState.DISCONNECTED, null, now()))
+        val sample = sampler.sample()!!
+        assertNull("no service state and no proof of service", sample.radio)
+        assertEquals("42502", sample.network!!.operatorMccmnc)
     }
 
     @Test
@@ -153,16 +167,16 @@ class TelephonyRadioSamplerTest {
         port.sink().connected(now())
         port.immediate = CellResult.Cells(emptyList())
         port.transport = Transport.WIFI
-        assertEquals(Transport.WIFI, sampler.sample()!!.radio.transport)
+        assertEquals(Transport.WIFI, sampler.sample()!!.radio!!.transport)
         port.transport = Transport.NONE
-        assertEquals(Transport.NONE, sampler.sample()!!.radio.transport)
+        assertEquals(Transport.NONE, sampler.sample()!!.radio!!.transport)
     }
 
     @Test
     fun withoutStartTheFirstTickBindsLazily() = runTest {
         val sampler = sampler()
         port.immediate = CellResult.Cells(listOf(Cells.lte(now())))
-        assertNotNull(sampler.sample())
+        assertNotNull(sampler.sample()!!.radio)
         assertEquals(1, port.active.size)
     }
 
@@ -201,7 +215,7 @@ class TelephonyRadioSamplerTest {
         assertEquals(1, sampler.listenerRefusals)
         assertEquals(setOf(ListenerKind.DISPLAY), sampler.refusedListeners)
         first.sink.connected(now(), rsrp = -91)
-        assertEquals("the others work", -91, sampler.sample()!!.radio.rsrp)
+        assertEquals("the others work", -91, sampler.sample()!!.radio!!.rsrp)
 
         advanceTimeBy(30_000)
         sampler.sample()
@@ -220,7 +234,7 @@ class TelephonyRadioSamplerTest {
         assertEquals(2, sampler.listenerRefusals)
         assertEquals("first registration kept", false, first.closed)
         retry.sink.onDisplay(DisplaySnapshot(com.rzailabs.receptionmonitor.model.DisplayOverride.NR_NSA, now()))
-        assertEquals(Rat.NR, sampler.sample()!!.radio.rat)
+        assertEquals(Rat.NR, sampler.sample()!!.radio!!.rat)
 
         advanceTimeBy(120_000)
         sampler.sample()
@@ -235,9 +249,9 @@ class TelephonyRadioSamplerTest {
         val sampler = sampler()
         sampler.start()
         port.sink().connected(now(), rsrp = -93)
-        assertEquals(-93, sampler.sample()!!.radio.rsrp)
+        assertEquals(-93, sampler.sample()!!.radio!!.rsrp)
         advanceTimeBy(10_001)
-        val later = sampler.sample()!!.radio
+        val later = sampler.sample()!!.radio!!
         assertEquals(Rat.LTE, later.rat)
         assertNull("stale listener value", later.rsrp)
         assertNull(later.cellInfoAgeMs)

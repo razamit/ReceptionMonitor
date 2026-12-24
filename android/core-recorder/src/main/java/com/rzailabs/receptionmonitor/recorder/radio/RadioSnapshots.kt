@@ -88,6 +88,11 @@ data class ServiceSnapshot(
     /** Bandwidth of the primary serving carrier, from ServiceState.getCellBandwidths. */
     val primaryBandwidthKhz: Int? = null,
     val receivedAtMs: Long,
+    /**
+     * [inService] is the voice registration only: below Android 11 the platform gives no
+     * packet data registration. False then does not say that there is no data service.
+     */
+    val voiceOnly: Boolean = false,
 )
 
 /** Data connection state from the DataConnectionState listener. */

@@ -1,16 +1,6 @@
 package com.rzailabs.receptionmonitor.upload
 
 import androidx.test.core.app.ApplicationProvider
-import com.rzailabs.receptionmonitor.model.DataState
-import com.rzailabs.receptionmonitor.model.DeviceReading
-import com.rzailabs.receptionmonitor.model.NetworkIdentity
-import com.rzailabs.receptionmonitor.model.RadioReading
-import com.rzailabs.receptionmonitor.model.Rat
-import com.rzailabs.receptionmonitor.model.RawFix
-import com.rzailabs.receptionmonitor.model.RawTick
-import com.rzailabs.receptionmonitor.model.TickReadings
-import com.rzailabs.receptionmonitor.model.Transport
-import com.rzailabs.receptionmonitor.recorder.session.EndReason
 import com.rzailabs.receptionmonitor.recorder.store.RecordingOrigin
 import com.rzailabs.receptionmonitor.recorder.store.RecordingSummary
 import com.rzailabs.receptionmonitor.recorder.store.RideStore
@@ -19,19 +9,11 @@ import com.rzailabs.receptionmonitor.upload.chunk.HeaderContext
 import com.rzailabs.receptionmonitor.upload.queue.IngestCall
 import com.rzailabs.receptionmonitor.upload.queue.RideStatus
 import com.rzailabs.receptionmonitor.upload.queue.UploadQueue
-import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.double
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,36 +38,9 @@ class WithdrawalTest {
         return UploadCoordinator(
             service = app.service, settings = UploadSettings(settings), rides = rides,
             privacy = { app.container.privacy }, recording = { false }, consent = { true }, appVersionCode = 1,
-            header = { HeaderContext("0.2.0", "16", "samsung", "SM-S921B", consentVersion = consentNow) }, schedule = {},
+            header = { HeaderContext("0.2.0", "16", "samsung", "SM-S921B", consentVersion = consentNow) },
+            scope = app.container.scope, schedule = {},
         )
-    }
-
-    /** A recording of a real ride that the filter keeps, finished, in the app's store. */
-    private suspend fun addRecording(id: String, origin: RecordingOrigin?) {
-        val rec = Json.parseToJsonElement(File(System.getProperty("schemaDir")!!, "fixtures/privacy/cases/e-grid-break-012.json").readText())
-            .jsonObject.getValue("recording").jsonObject
-        val wall0 = rec.getValue("wall_ms_at_t0").jsonPrimitive.long
-        val base = 9_000_000L
-        val store = app.container.store
-        store.createRecording(id, wall0, base, origin)
-        val readings = TickReadings(
-            radio = RadioReading(Rat.LTE, inService = true, dataState = DataState.CONNECTED, transport = Transport.CELLULAR, rsrp = -100),
-            network = NetworkIdentity.cleaned("42502", "Cellcom", "42502", false, false),
-            device = DeviceReading(batteryPct = 80, charging = false, screenOn = false),
-        )
-        var last = 0L
-        rec.getValue("ticks").jsonArray.forEachIndexed { i, el ->
-            val a = el.jsonArray
-            last = a[0].jsonPrimitive.long
-            val fix = if (a.size == 1) null else RawFix(
-                lat = a[1].jsonPrimitive.double, lon = a[2].jsonPrimitive.double,
-                accuracyM = a[3].takeIf { it !is JsonNull }?.jsonPrimitive?.double?.toFloat(),
-                speedMps = a[5].takeIf { it !is JsonNull }?.jsonPrimitive?.double?.toFloat(),
-                elapsedMs = base + a[4].jsonPrimitive.long, wallMs = wall0 + a[4].jsonPrimitive.long,
-            )
-            store.appendTick(id, RawTick(i, base + last, wall0 + last, fix, readings), freshFix = fix != null)
-        }
-        store.finishRecording(id, wall0 + last, base + last, EndReason.USER)
     }
 
     private fun headers(): List<String> = transport.sent.filter { it.call == IngestCall.CHUNK }.map { Gzip.decompress(it.body).decodeToString() }
@@ -155,7 +110,7 @@ class WithdrawalTest {
 
     @Test
     fun recordingsMadeBeforeAWithdrawalAreNeverQueued() = runBlocking {
-        addRecording("before", RecordingOrigin(1, "0.1.0", "15"))
+        app.container.store.addRealRide("before", RecordingOrigin(1, "0.1.0", "15"))
         val settings = MemoryUploadSettingsStore()
         val c = coordinator(settings)
         c.markWithdrawn()
@@ -170,7 +125,7 @@ class WithdrawalTest {
 
     @Test
     fun theHeaderSaysWhatHeldWhenTheRecordingStarted() = runBlocking {
-        addRecording("old-text", RecordingOrigin(consentVersion = 1, appVersion = "0.1.0", osVersion = "15"))
+        app.container.store.addRealRide("old-text", RecordingOrigin(consentVersion = 1, appVersion = "0.1.0", osVersion = "15"))
         val c = coordinator(MemoryUploadSettingsStore().apply { since = 0 }, consentNow = 2)
         c.cycle.runOnce()
         val sent = headers()
@@ -183,7 +138,7 @@ class WithdrawalTest {
 
     @Test
     fun aRecordingFromBeforeTheOriginWasStoredGetsTodaysValues() = runBlocking {
-        addRecording("no-origin", null)
+        app.container.store.addRealRide("no-origin", null)
         coordinator(MemoryUploadSettingsStore().apply { since = 0 }, consentNow = 2).cycle.runOnce()
         assertTrue(headers().any { "\"consent_version\":2" in it && "\"app_version\":\"0.2.0\"" in it })
     }
