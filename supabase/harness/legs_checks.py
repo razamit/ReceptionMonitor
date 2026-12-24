@@ -6,6 +6,10 @@ comparison, from the samples and through the finish, is stage S7.
 - made: a path between two stations cut into blocks (fast fixes, stands, slow fixes, gaps,
   interpolated samples, crawls with a fast speed field, turns), many with a number at or beside a limit
   of a rule. One ride in four has samples with a second position.
+- at a switch: over a junction, from one line to the other, with a stand within 60 m of it, on the
+  positions that app.ride_positions finds. There a sample keeps two lines and rule J decides, also with a
+  sample every 5 s, which the simplified track of the whole rides (recheck_checks.py) does not show. The
+  mode prints how many rides reach the rule, and for how many the model's answer hangs on it.
 - stored: the expected rides of the privacy fixtures, as they are and with one or two changes, on the
   positions that app.ride_positions finds.
 
@@ -30,7 +34,7 @@ from rpcdb import connect
 from ingest_ref import recheck_legs as legs  # noqa: E402
 from ingest_ref.config import load_config  # noqa: E402
 from ingest_ref.paths import bundle_path  # noqa: E402
-from ingest_ref.recheck_track import Limits, RideTrack  # noqa: E402
+from ingest_ref.recheck_track import Limits, RideTrack, kept_lines  # noqa: E402
 from privacy_ref.geo import Bundle  # noqa: E402
 
 SQL = """
@@ -151,6 +155,43 @@ class Blocks:
         return samples, kept
 
 
+def at_a_switch(g, rnd):
+    """Samples of a ride over a junction of the track g, with a stand near it."""
+    def place(d):  # d metres after the junction, below 0 before it
+        return g.latlon((a, am - before * d) if d < 0 else (b, bm + after * d))
+
+    for _ in range(100):  # until a sample at the stand keeps two lines
+        a, am, b, bm = rnd.choice(g.junctions)
+        ways = [[w for w in (1, -1) if 0 <= m + w * 1500 <= g.by_id[line].length_m] for line, m in ((a, am), (b, bm))]
+        if not all(ways):
+            continue
+        (before, after), at = map(rnd.choice, ways), rnd.uniform(-60, 60)
+        if len(kept_lines(g, *place(at), 4.0)) > 1:
+            break
+    v, dt, field = rnd.choice((20, 30)), rnd.choice((2, 3, 5, 5, 5, 5, 15)), rnd.choice((0.0, 0.0, 0.0, 9.0, None, 7.9))
+    noise = rnd.choice((0, 0, 1, 5, 13))
+    seconds = rnd.choice((15, 60, 170, 200, 470, 480, 490, 590, 610, 1150)) + rnd.choice((0, 0, 1, 5))
+    source = rnd.choice((GPS, GPS, GPS, GPS, INTER))
+    rows = [(5, d, v, GPS) for d in range(-1500, int(at), 5 * v)]
+    rows += [(dt, at + (noise if k % 2 else -noise), field, source) for k in range(max(1, seconds // dt))]
+    if rnd.random() < 0.8:  # else the ride ends at rest
+        rows += [(5, d, v, GPS) for d in range(int(at) + v, 1500, 5 * v)]
+    if rnd.random() < 0.5:
+        rows = [(rows[k - 1][0], *r[1:]) for k, r in reversed(list(enumerate(rows)))]
+    t, out = 0, []
+    for step, d, speed, src in rows:
+        lat, lon = place(d)
+        out.append({"t_offset_s": t, "lat": round(lat, 5), "lon": round(lon, 5), "loc_source": src,
+                    **({"speed_mps": speed} if src == GPS and speed is not None else {})})
+        t += step
+    return out
+
+
+class _WithoutJ(RideTrack):
+    def _pairs(self, i, j):
+        return [(a, b) for a in self.kept[i] for b in self.kept[j]]
+
+
 # ---- the comparison -----------------------------------------------------------------------------------
 def _part(args):
     version, seed, part, of, count = args
@@ -158,6 +199,7 @@ def _part(args):
     phone, full = Bundle.load(bundle_path(version)), full_track(version)
     quicken(full)
     rnd = random.Random(f"legs {seed} {version} {part}")
+    switches = random.Random(f"legs at a switch {seed} {version} {part}")  # its own, so the other rides stay as they were
     blocks, maker, n, bad = Blocks(phone, rnd), Maker(phone, rnd), collections.Counter(), []
 
     def compare(kind, label, samples, kept):
@@ -181,6 +223,15 @@ def _part(args):
 
     for k in range(part, count, of):
         compare("made", f"part {part} ride {k}", *blocks.ride())
+    for k in range(part, count, of):
+        samples = at_a_switch(full, switches)
+        kept = conn.execute(PLACE, {"v": version, "rows": json.dumps(samples)}).fetchone()[0]
+        kept = [list(zip(a, b)) for a, b in kept]
+        compare("at a switch", f"part {part} ride {k}", samples, kept)
+        with_j, without = RideTrack(full, samples, kept, limits), _WithoutJ(full, samples, kept, limits)
+        gps = list(zip(with_j.gps, with_j.gps[1:]))
+        n["rule J", "reached"] += any(with_j.step(i, j) != without.step(i, j) for i, j in gps)
+        n["rule J", "the answer hangs on it"] += model(with_j) != model(without)
     for name, samples, _, _ in stored_rides("2026-12-20.3")[part::of]:
         for changed in (False, True):
             samples = maker.changed(samples) if changed else samples
@@ -198,7 +249,7 @@ def run_legs(db, seed: int, count: int, dump=None) -> int:
     with multiprocessing.get_context("spawn").Pool(WORKERS) as pool:
         for n, b in pool.imap_unordered(_part, [(v, seed, p, WORKERS, count) for v in versions for p in range(WORKERS)]):
             total, bad = total + n, bad + b
-    for what in ("rides", "samples", "refused by", "stood in", "tie of floats"):
+    for what in ("rides", "samples", "refused by", "stood in", "rule J", "tie of floats"):
         print(f"legs: {what}:", ", ".join(f"{k[1]} {v}" for k, v in sorted(total.items()) if k[0] == what) or "none")
     print(f"legs: seed {seed}, {len(bad)} unexplained")
     for text, _ in bad[:12]:

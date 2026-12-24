@@ -151,7 +151,7 @@ def switch_stand(rng, g, rows):
     t = rows[k]["t"] + rng.choice([2, 5])
     speeds = [12.0, *[field] * (seconds // tick - 1), 12.0]
     new = [_row(g, t + tick * x, pos, GPS, v) for x, v in enumerate(speeds)]
-    beside = [dict(r, src=GPS, speed=20.0) if r["src"] == INTER and k - 4 <= i <= k + 5 else r for i, r in enumerate(rows)]
+    beside = [dict(r, src=GPS, speed=20.0, acc=8.0) if r["src"] == INTER and k - 4 <= i <= k + 5 else r for i, r in enumerate(rows)]
     return beside[:k + 1] + new + _later(beside[k + 1:], new[-1]["t"] - rows[k]["t"])
 
 
