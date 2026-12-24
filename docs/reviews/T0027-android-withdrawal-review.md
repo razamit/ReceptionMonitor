@@ -1,12 +1,69 @@
 # T0027 Android: review of the withdrawal and the upload switch on a full disk
 
-Reviewer: Fable 5.2, fresh. Range `ee28a5f..4efc98d` on branch `w0027-android`. No product
-code was changed. Test scripts are in `docs/reviews/T0027-android-withdrawal-tests/`.
+Three reviewers, each Fable 5.2 and fresh: part 1, the re-check of the fix round, part 2 with
+this verdict. Range `ee28a5f..ccb01ff` on branch `w0027-android`: the withdrawal and the upload
+switch on a full disk (6ab9887, 8809d7a), Android 10 (5a7e462), the small items (264de6a) and
+the fix round (57027dd). No product code was changed by the review. Test scripts are in
+`docs/reviews/T0027-android-withdrawal-tests/`.
 
-Status: part 1 done (first reviewer). Re-check of the fix round `cc6675c..ccb01ff` done (second
-reviewer, also Fable 5.2, fresh): see "Re-check of the fix round" below. Part 2 (5a7e462,
-264de6a) done (third reviewer): see "Part 2" at the end. The overall verdict is not written
-yet.
+# Overall verdict: merge
+
+No blocker. The one should-fix (finding 1) is fixed and checked again. What is open are
+notes, and none of them has to hold the merge back.
+
+- **The promise holds.** In every order of taps, runs, process ends and disk faults that
+  the reviewers could build, nothing leaves the phone after a withdrawal or a switch off
+  while the process lives, and no dialog says something false. What is left is a process
+  that Android freezes before the disk is free again (finding 9); the dialog warns of it.
+- **Android 10 is right.** A loss of voice alone is no dropout while mobile data is
+  connected, a real loss still goes out, and nothing changes from Android 11 on.
+- **One thing to settle before dropout numbers are used, not in this branch:** finding 12.
+  A phone registered for calls over data can stay "in service" for Android after the mobile
+  network is gone. Those ticks are recorded as not read. Older than this ticket, on every
+  Android version, and in no report so far.
+
+| Finding | Severity | State |
+|---|---|---|
+| 1, the retry waits for a network | should-fix | Fixed in 57027dd, closed in the re-check |
+| 2, 3, 4, tests that were missing | note | Closed by the tests of the fix round |
+| 5 to 8, dialogs, a held-back delete call, the gate outside the lock, a clock set back | note | Open, in ticket 0039. Finding 8 is due before uploads reach real riders |
+| 9, a process that Android freezes | note | Open. For the owner: accept in words, maybe one sentence in `upload_off_not_saved` |
+| 10, the "off" of a failed note waits for the queue database | note | Open. One line in `UploadSettings.markWithdrawn` |
+| 11, a process that starts without the screen does not start the loop | note | Open. One `retry.ask()` when the coordinator is made |
+| 12, registered for calls over data, "in service" after the network is gone | note, not from this change | Open. Needs a ticket and two device checks |
+| 13, Android 10 without voice: "no service" whenever data is not connected | note | Accepted in the rule table. Nothing to change |
+| 14, two sentences of `264de6a` are a little short | note | Open. Half a sentence each |
+
+For the conductor to decide: 9, 10, 11 and 14 (small, can follow the merge), and a ticket
+for 12.
+
+## What was checked
+
+- Part 1: the withdrawal and the switch on a full disk. Every order of its steps up to
+  depth 6 on the real files and classes (202778 nodes, nothing found), 10 breaks, the texts
+  in both languages. Lists: "What I ran" and "Checked and found right" in part 1.
+- The fix round: the retry inside the process, by reading, by the exploration at depth 5
+  with a retry step (32661 nodes, nothing found), by a race test on the real loop (300
+  rounds) and by breaks. Lists in "Re-check of the fix round".
+- Part 2: the Android 10 mapping against the rule table and against the source of Android
+  10 (and of 11 to 14 for the service state), the three test classes once (35 tests, 0
+  failed), 6 breaks on a copy (6 caught), the two small items by reading. Lists in part 2.
+
+## What was not checked
+
+- No device, by any of the three reviewers. That covers a real full disk, WorkManager's
+  real constraints, a frozen process, an Android 10 phone, a tunnel, a phone maker's build.
+- The full suite on the head. The reviewers ran `:app` classes (parts 1 and re-check) and
+  three classes of `:core-recorder` (part 2). The author's last full run is in S4 of
+  `docs/reports/T0027-android.md`, on 57027dd.
+- Release unit tests, `assembleRelease`, `LocalStackE2eTest` and CI on GitHub.
+- A queue database that fails (finding 10 is by reading), and the screen after the
+  activity is made again in the same process.
+- Five of the nine breaks of the re-check, and the race test under any break.
+- How long a phone stays registered for VoLTE after it lost the network, and Android 15
+  and 16 for finding 12.
+- The per-part lists are under "Not checked", "Not checked in the re-check" and "Not checked
+  in part 2".
 
 # Part 1: a withdrawal or a switch that does not reach the disk
 
