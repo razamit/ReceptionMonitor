@@ -147,6 +147,11 @@ The fixtures and the CLI write the same case objects, described in
   (phone state per ride: `status`, `answer`, `reason`, `delete_pending`,
   `waiting_update`) and `server` (the `rpc` view). Status is one of `queued`,
   `uploading`, `uploaded`, `rejected`, `too_short`, `deleted`, `delete_failed`.
+- `honest`, `recheck` and `broken` cases (streamed only, no fixtures): one ride of the privacy
+  filter each, as it is, with zero to two tampers, or from the filter with one rule switched off.
+  Beside `events` and `final` they hold `refused_by` (the rules that refuse the ride), `near`
+  (the model's other answers when its position limits move by what the server's track can differ
+  from the phone's) and `facts`. `ingest_gen/recheck_cases.py` describes them.
 - `sequences`, `limits` and `client` cases carry `tags`, the situations the case reached.
 
 ## 3. Streaming generated cases
@@ -155,8 +160,8 @@ The fixtures and the CLI write the same case objects, described in
 .venv/bin/python -m ingest_gen.cli <kind> --count N --seed S [--offset K] [--resolve] [--no-header]
 ```
 
-`kind` is `validation`, `sequences`, `limits`, `publication`, `client` or
-`concurrency`. Output is JSON lines: first a header `{"header": true, "kind", "seed",
+`kind` is `validation`, `sequences`, `limits`, `publication`, `client`, `concurrency`,
+`honest`, `recheck` or `broken`. Output is JSON lines: first a header `{"header": true, "kind", "seed",
 "offset", "count", "geom_version", "config"}`, then one case per line with a `case_id`
 of `<kind>/<seed>/<index>`. Each case is seeded by its `case_id`, so case 7 of seed 3 is
 the same in a run of 10 and a run of 10,000, and `--offset` splits a run into shards.
@@ -165,7 +170,7 @@ A failing case is reproduced alone with `--offset <index> --count 1`.
 CI (plan section 5): 500 cases per kind on every run, with the run number as seed; 10,000
 nightly, in shards of 500 with `--offset`, seed from the date. A failure report names
 the `case_id`. Rough cost of generation: under 0.3 s a case for validation, sequences,
-client and concurrency, about 0.7 s for limits and 1.7 s for publication.
+client and concurrency, about 0.7 s for limits and 1.7 s for publication, 1 s for honest and recheck, 3 s for broken.
 
 ## 4. How each package drives the model
 
