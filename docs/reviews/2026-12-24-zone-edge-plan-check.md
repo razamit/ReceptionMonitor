@@ -84,7 +84,7 @@ No change of the rule; the sentence should say "at an edge that is not the end o
   | only the accepted 15 s | passes | passes | passes | passes |
 
 - S1 is one condition in the chain function. S2 needs the *sure group*: eight conditions, a loop in the SQL and in both models, and five of the
-  eight mutants of S.
+  six mutants of S.
 - **Proposal.** S1 alone, and in "Left open": "A last sample at rest without a speed still passes, 15 s and then the 15 s of decision 36. Both apps
   send a speed with nearly every fix." What is lost is the second line of the table. If that is too much to leave open, keep S2 as written.
 
