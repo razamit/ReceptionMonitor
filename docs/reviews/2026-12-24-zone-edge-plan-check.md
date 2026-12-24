@@ -69,3 +69,83 @@ North and HaHagana the end of a line is 0 to 29 m from the platform's centre, an
 Rosh HaAyin North: 300 and 450 s, 1 m before the end of `east`, are refused by D (the samples next to the stand lie surely in the zone, or the
 part has no line in common). Concluded, not run: at a terminus it needs a jump over the whole zone within 15 s on both sides.
 No change of the rule; the sentence should say "at an edge that is not the end of a line".
+
+## C2. Rules S and J
+
+### 5. Choice, not a fault: S2 is sound, but S1 alone closes nearly all of finding 6
+- **Seen run**, Binyamina to Hadera West, a last gps sample at rest 15 s after the last fast one, then the 15 s of decision 36:
+
+  | Ride | today | S1 alone | S2 alone | both |
+  |---|---|---|---|---|
+  | last sample with speed 0 | passes | C | C | C |
+  | last sample without a speed | passes | **passes** | C | C |
+  | speeds at every second fix, last sample with 0 | passes | C | **passes** | C |
+  | speeds at every second fix, last sample without one | passes | passes | passes | passes |
+  | only the accepted 15 s | passes | passes | passes | passes |
+
+- S1 is one condition in the chain function. S2 needs the *sure group*: eight conditions, a loop in the SQL and in both models, and five of the
+  eight mutants of S.
+- **Proposal.** S1 alone, and in "Left open": "A last sample at rest without a speed still passes, 15 s and then the 15 s of decision 36. Both apps
+  send a speed with nearly every fix." What is lost is the second line of the table. If that is too much to leave open, keep S2 as written.
+
+### 6. Note: the numbers in J's proof are too small, the conclusion holds
+"it is at most 4 m from it on the server's track, and at most 3 m of simplification come on top". The 4 m count from the *nearest*
+line, and the phone's own line can itself be up to 3.78 m away. So the bound is 4 + 3.78 + 3 = 10.8 m, not 7. That is still below the 15 m of
+F8a. Measured on 309,809 uploaded places (every 2 m, 5 decimals): at most 7.07 m. Put the 10.8 m in the text.
+
+### 7. Note: beside the switch J leaves a little open
+"Left open: nothing for positions the app uploads." The long pair still counts when the later sample does not keep the earlier one's other
+line. Seen run at 21 m along `east`, a sample every 5 s, 1,150 s: at rest C and G refuse. Going to and fro by 4 to 20 m, C refuses and G is silent.
+By 26 m both are silent, while the same 26 m on plain track is refused. Not worth a rule. The sentence should say "nothing for a stand; places that go
+to and fro by 26 m beside the switch pass".
+
+## C3. The work plan
+
+### 8. Should change: files the table does not name
+- `SPEC.md` section 5, server check C7. It says that with more than one kept line a step is slow "only when that holds for all of them". J changes
+  that for G. The table says only invariant 9 gets a sentence.
+- `tools/ingest_ref/tests/recheck_rides.py`: `refusals` finds the stations by `passes_through` and asserts that this agrees with `stations_pair`. With
+  `stood` it does not agree any more. Also `test_recheck_ends.py`, `test_recheck_legs.py` and `test_recheck_honest.py`, which use it.
+- `tools/ingest_ref/INTERFACE.md`: the C3 item of the W06 fix round (10 m inside, `c1_max_track_distance_m`) and item 15 (the order of the rules).
+- `supabase/tests/09_filter_recheck_f7.test.sql` calls `app.filter_recheck_ends` with two arguments, and `18_recheck_pieces` in
+  `w0025-server-recheck` calls `leg_recheck`, whose result changes. The plan names 16, 17, 19 and 20.
+- `finish_check` in 300200 calls `filter_recheck_ends` too. 300300 replaces it, but the file should be right by itself: pass `'{}'` there.
+
+### 9. Should change: tests that pass while the rule is wrong
+- *Model against slow model.* Both are written from the plan's text, so both would hold the fault of finding 1 and agree. Only honest rides show
+  it, and the edge generator has ticks of 1 to 10 s. Add the ride of finding 1 as a fixed test, and ticks of 200 to 900 ms to the generator.
+- *J in the Python model.* The model's track is the phone bundle. There the place 21 m along `east` keeps **one** line, on the server's track
+  two (both seen run). So a model test at the real switch passes with J on or off. The tests at the switch belong in pgTAP. In Python J needs
+  rides from `placed`, with two lines given by hand, as `test_recheck_random.py` does.
+- *With finding 2:* tests for a step of 25.9 and 26.1 m in 5 s, and "at least 2 percent" for D and H.2 as planned. *With rows kept:* also at least 1
+  percent of rides with a row that is slow only as a whole, else the random rides cannot tell rows from single steps.
+- *Mutants.* With rows kept: "forward offset also as an end" and "backward offset also as a start". Both must fail.
+
+### 10. The claims about migrations and order hold
+- The last migration of main is 20261223200000. No branch has a number after 20261223300400. Five branches hold 300200 and 300300, all with the same
+  text. So editing in place is safe. 300400 comes after them and only calls `finish_check`, whose signature stays.
+- `mutants_track.py` quotes the text of `position_step` in four places. J must update those too, after the merge as the plan says.
+- `w0025-server-recheck` (4f997df) does not hold the two S8 commits with the records and the method page, this branch does. The merge before Z2 brings both
+  together; Z1 does not depend on it.
+- The estimate of 3.5 s for the finish is only needed with rows. With finding 2 there is no new work per sample.
+
+## Attacked without breaking it
+- **Random honest rides aimed at the proofs**, 706 rides, 375 of them with the odd stretch inside the ride: stands only inside one zone, track stops 0.02 to 4 m outside
+  an edge (up to 478 s), fast fixes to and fro over an edge, steps at 8.03 m/s, gaps of exactly 15 s, ticks from 250 ms, missing and odd speeds, both ways,
+  often at Kiryat Haim and Kiryat Motzkin and at line ends. No ride was refused by D2 as written, as changed in finding 1, or with single steps. The server
+  found the filter's own pair every time. For 569 of these rides the server's track was the phone bundle, for 137 the full track.
+- **S**: 133 honest rides with an F7 run to or from Navon and chains of up to 9 odd fixes (speed field of 8 at rest or going back, no speed at 8.05 m/s, gaps of 14, 14.999 and
+  15 s). S shortens the server's chain in every one, none was refused.
+- **H.1**: 309,809 places, geometry .3: chainage at most 0.93 m off, the phone's own line never lost and at most 3.74 m away. 3 m is enough.
+- **H.2, D2**: every place with two lines inside a zone (only `ayalon` beside `a1` at HaHagana) has both lines in the same station. No two zones on a line are
+  nearer than 207 m, so "S is the only station" never fails today.
+- **By argument, no fault found**: the restart of the 480 s sum (a track stop has no fix in a zone, also not a or b); H.2 with F7 chains; sure groups lie in one
+  moving group also after a turn; an off fix always shows as an interpolated sample; J's "previous on fix" is the earlier upload also after F6 cuts, dropped fixes
+  and at the first fix of a leg.
+- **Gaps**: a stand cut in pieces by fast steps (D2 spans them); edge and end; a stand partly deeper than 3 m; a stand with chain steps in it.
+
+## Not checked
+- Nothing ran on a database: no SQL, no pgTAP, no finish time. The statement that two rides of pgTAP 19 change their answer is read, not run.
+- The planner's table of measurements, the broken filters and the three older filters were not run again.
+- The scans and rides used geometry 2026-12-20.3 only. For .1 and .2 only the zones were compared.
+- F7 at Modiin Center, and rides with a run at both ends.
