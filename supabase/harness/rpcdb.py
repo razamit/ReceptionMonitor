@@ -46,12 +46,14 @@ def key_hash(text: str) -> bytes:
 class RpcDb:
     def __init__(self, conn=None):
         self.conn = conn or connect()
+        self.cfg = None  # the config of the case, as the model has it
         self.keys = {}  # key hash -> address key text
         self.files = {"archive": set(), "staged": set()}
 
     # ---- case setup --------------------------------------------------------------------
     def reset(self, cfg: dict, start: int):
         """Empty every ride and control table, write the case's config and clock."""
+        self.cfg = cfg
         with self.conn.transaction():
             self.conn.execute("truncate " + ", ".join(RIDE_TABLES) + " cascade")
             for k, v in cfg.items():

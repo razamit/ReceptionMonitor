@@ -158,6 +158,7 @@ def broken_ride(rng, switch):
     return rows, {"switch": switch, "source": source, "parts": parts, "recordings": dict(tries),
                   "from": ride["from_station"], "to": ride["to_station"],
                   "off_s": longest_s(rows, lambda label: label not in ON_TRAIN),
+                  "off_any": longest_off(rows),
                   "on_foot_s": longest_s(rows, lambda label: label in ON_FOOT),
                   "off_labels": dict(collections.Counter(r["label"] for r, _ in off)),
                   "off_and_not_in_the_right_filters_rides": sum(n for _, n in off),
@@ -181,6 +182,21 @@ def off_spans(rows, new) -> list:
                     "mps": round(checks.chord_m(a, b) / seconds, 1) if seconds else None,
                     "gps": len(group), "new": sum(n for _, n in group)})
     return out
+
+
+def longest_off(rows) -> dict:
+    """The longest time off the train in samples of any source in a row, from the first of them to the
+    last (offsets of the upload). It counts what the ride shows as interpolated samples while the
+    phone had no fix, which `off_s` does not."""
+    best, start = {"s": 0, "t": None}, None
+    for r in rows:
+        if r["label"] in ON_TRAIN:
+            start = None
+            continue
+        start = r["t"] if start is None else start
+        if best["t"] is None or r["t"] - start > best["s"]:
+            best = {"s": r["t"] - start, "t": [start - rows[0]["t"], r["t"] - rows[0]["t"]]}
+    return best
 
 
 def longest_s(rows, wanted) -> int:
