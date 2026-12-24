@@ -6,7 +6,7 @@
 -- to 2515 m, and the track point of Modiin Center is at 6913 m.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(80);
+select plan(84);
 
 -- One position: a time, a source, a speed, and the kept lines as 'line:metres line:metres'.
 create function pg_temp.p(t int, places text, v double precision default 30, src text default 'gps')
@@ -60,14 +60,19 @@ select is(pg_temp.zones(x.places), x.zones, 'zones of ' || x.places) from (value
   ('coast:73900 coast:75000', 'touched '), ('coast:73900 coast:74000', 'touched held')) x(places, zones);
 
 -- ---- F7 chain, counted from one end --------------------------------------------------------------------
+-- The speeds are those of the samples from that end inward, one more than the steps.
 create function pg_temp.chain(metres double precision[], speeds double precision[]) returns int language sql as $$
   select app.chain_length(array_fill(5, array[n]), metres, array_fill('a'::text, array[n]), array_fill(1, array[n]), speeds, 8, 6, 15)
   from cardinality(metres) n $$;
-select is(pg_temp.chain('{150,150,150}', '{30,8,30}'), 3, 'chain: a fix at 8 m/s goes on');
-select is(pg_temp.chain('{150,150,150}', '{30,7.9,30}'), 1, 'chain: 7.9 m/s end it');
-select is(pg_temp.chain('{30}', '{null}'), 1, 'chain: 30 m in 5 s without a speed are not slow for certain');
-select is(pg_temp.chain('{150,30,30,30,150}', '{30,null,null,null,30}'), 2, 'chain: it ends inside a row without speeds, before the step that makes it slow');
-select is(pg_temp.chain('{150,150,150,30,30}', '{30,null,null,null,null}'), 4, 'chain: fast steps of the row before it count');
+select is(pg_temp.chain('{150,150,150}', '{30,8,30,30}'), 3, 'chain: a fix at 8 m/s goes on');
+select is(pg_temp.chain('{150,150,150}', '{30,7.9,30,30}'), 0, 'chain: 7.9 m/s end it before the step to that fix');
+select is(pg_temp.chain('{150,150,150}', '{30,30,30,8}'), 3, 'chain: the last step has an inner fix at 8 m/s');
+select is(pg_temp.chain('{150,150,150}', '{30,30,30,7.9}'), 2, 'chain: with 7.9 m/s it is not chain');
+select is(pg_temp.chain('{150,150,150}', '{30,30,30,null}'), 3, 'chain: without a speed it is');
+select is(pg_temp.chain('{150,40,40}', '{30,null,null,0}'), 2, 'chain: nor in a row without speeds');
+select is(pg_temp.chain('{30}', '{null,30}'), 1, 'chain: 30 m in 5 s without a speed are not slow for certain');
+select is(pg_temp.chain('{150,30,30,30,150}', '{30,null,null,null,30,30}'), 2, 'chain: it ends inside a row without speeds, before the step that makes it slow');
+select is(pg_temp.chain('{150,150,150,30,30}', '{30,null,null,null,null,30}'), 4, 'chain: fast steps of the row before it count');
 
 -- ---- E and A on the pairs of a run -----------------------------------------------------------------------
 create function pg_temp.f7(place text, variadic s app.ride_position[]) returns text language sql as $$
@@ -127,7 +132,7 @@ select is(pg_temp.cut_group(300), true, 'with every value the chain passes');
 select is(pg_temp.without(x.k, x.f, 'select pg_temp.cut_group(300)'), 'false', 'B: no ' || x.f || ', refused')
 from (values ('server_checks', 'position_tol_m'), ('filter_recheck', 'f4_min_speed_mps'), ('filter_recheck', 'f4_max_fix_gap_s'),
              ('filter_recheck', 'f4_min_fixes'), ('filter_recheck', 'f4_min_advance_m')) x(k, f);
-select is(pg_temp.without(x.k, x.f, $$ select app.leg_recheck('2026-12-20.3', array[pg_temp.p(0, 'coast:84000'), pg_temp.p(5, 'coast:84150')]) $$),
+select is(pg_temp.without(x.k, x.f, $$ select (app.leg_recheck('2026-12-20.3', array[pg_temp.p(0, 'coast:84000'), pg_temp.p(5, 'coast:84150')])).failed $$),
   '{C,D,F}', 'C, D, F: no ' || x.f || ', refused')
 from (values ('server_checks', 'position_tol_m'), ('filter_recheck', 'f4_min_speed_mps'), ('filter_recheck', 'f4_max_fix_gap_s'),
              ('filter_recheck', 'f4_min_fixes'), ('filter_recheck', 'f4_min_advance_m'), ('filter_recheck', 'f5_track_stop_max_s')) x(k, f);
@@ -172,8 +177,8 @@ select is((select n.line_id from (select extensions.st_transform(extensions.st_s
 select ok('A3' = any(app.filter_recheck_f7('2099-01-01.2', array[pg_temp.p(0, 'a:20000'), pg_temp.e(5, 'a:20000')], true, 'u')),
   'A3: F at the track point itself has no path, its own place is asked all the same');
 create function pg_temp.between_zones(m0 double precision, m1 double precision) returns text[] language sql as $$
-  select app.leg_recheck('2099-01-01.2', array[pg_temp.p(0, 'a:19000'), pg_temp.p(5, 'a:19150'), pg_temp.p(10, 'a:19300'),
-    pg_temp.p(15, 'a:' || m0, 0), pg_temp.p(30, 'a:' || m1, 0), pg_temp.p(35, 'a:21000'), pg_temp.p(40, 'a:21150'), pg_temp.p(45, 'a:21300')]) $$;
+  select (app.leg_recheck('2099-01-01.2', array[pg_temp.p(0, 'a:19000'), pg_temp.p(5, 'a:19150'), pg_temp.p(10, 'a:19300'),
+    pg_temp.p(15, 'a:' || m0, 0), pg_temp.p(30, 'a:' || m1, 0), pg_temp.p(35, 'a:21000'), pg_temp.p(40, 'a:21150'), pg_temp.p(45, 'a:21300')])).failed $$;
 select is(pg_temp.between_zones(20320, 20390), '{}', 'C: 70 m in 15 s inside one station');
 select is(pg_temp.between_zones(20390, 20460), '{C}', 'C: from one station into the next is not inside a station');
 

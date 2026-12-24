@@ -48,6 +48,17 @@ Only an app with an outdated filter makes them. `prefix` prints these rides by n
 - *What the times give away.* The pace of the samples is the distance to the next fix divided by the time to it. The
   distance is at least the way to the zone, so the pace shows a least time without a fix (575: 19 s), not a place.
 
+*(Ticket 0050)* The fix for stands at the edge of a station zone leaves more limits. All of them, with numbers and arguments, are in
+`docs/plans/2026-12-24-server-recheck-zone-edge.md`, sections 2, 4 and 5. The main ones:
+- **A stand of up to 180 s within 3 m outside a zone's edge** counts as a stand in the station, also right after a track stop.
+- **A track stop up to 3 m inside a zone.** Between fast samples it may last 480 s and not 180. An honest signal stop 1 m outside looks the same.
+- **A sample every 1 or 2 s at a zone's edge.** Every second, a stand there has no hard limit; every 2 s only when its places move by 2 m or more.
+  Ticket 0040. Both apps tick every 5 s.
+- **Kiryat Motzkin and Kiryat Haim**, 207 m apart: a ride may end or begin with a stand of up to 180 s in the nearer one. The
+  unchanged filter publishes the same.
+- **A last (first) gps sample at rest without a speed**, at most 15 s after a fast one, counts as F7 chain, and the 15 s of limit 2 may
+  follow it. Both apps send a speed with nearly every fix.
+
 ## 0. First: the F7 profile fix (ticket 0036)
 Until that fix a run stood at F for minutes and then went at up to 130 m/s. Branch `fix4-w04-f7-profile` changes SPEC.md
 F7 step 6 to "cruise at v, then brake". It is merged into this branch before S1 starts. Two things here depend on it:
@@ -82,9 +93,16 @@ it: the run in A, the ride's outer sample in B and in the gap rule of C, and rul
   keep more than one line.
 - **A rule refuses only when it fails for every kept line.** So `L` in a speed test is the longest over the kept lines
   of both samples; a sample counts as in a zone, where that allows something, when one kept line is in it; and as in a
-  zone, where that refuses, when all are. The price is small: two kept positions are more than 32 m apart by track in
-  one place only (up to 845 m, 40 m of `ayalon` and `a1` beside each other), and that place lies inside a station zone,
-  where rule D counts the time without using `L`.
+  zone, where that refuses, when all are.
+- *A step keeps its line (rule J, ticket 0050).* `L` of a step between two gps samples next to each other is the longest over their pairs of
+  kept positions, but a pair on two different lines counts only when the later sample does not keep the line of the earlier one. So does F8a: an
+  on fix stays on the line of the one before it while that line is less than 15 m farther than the nearest, and here it is at most
+  10.8 m farther. A step with a sample of another source takes the longest of all pairs.
+- *What two kept lines cost.* Of the positions a phone can upload (on its bundle line, 5 decimals), 98 outside
+  every zone keep two lines, up to 42.0 m apart by track, six of them 34 m or more: after the switches at `coast` km 76.368 and
+  `a1` km 6.814. Rule J keeps a stand there from looking fast. The one place with more, up to 845 m (40 m of `ayalon` and `a1` beside each
+  other), lies inside a station zone, where rule D counts the time without using `L`. *(The first version said that no place outside the zones has more
+  than 32 m. Its scan took points on the full track.)*
 - *Zones.* A rule that allows something because a sample is in a zone grows the zone by `e`; a rule that refuses
   because of it shrinks the zone by `e`. Rule G is the one exception: it takes the zones as they are.
 - *Same place.* All rules see the merged stations of `f6_same_place`. Today a ride from `hamifratz-central` to
@@ -206,8 +224,8 @@ holds:
 1. **Train steps.** Every step is one of:
    - both samples in one station (zone grown by `e`) and `D <= 15`;
    - *F7 chain*: every gps step from here to the end of the ride has `D <= 15` and an outer sample with a speed of 8
-     or more, or no speed; no row of these steps without a speed is slow for certain; and the outer sample of this
-     step has a speed. The mirror image counts at the start;
+     or more, or no speed; no row of these steps without a speed is slow for certain; the inner sample of this step has a speed of 8
+     or more, or none *(rule S, ticket 0050)*; and the outer sample of this step has a speed. The mirror image counts at the start;
    - any other step. Each row of these is not slow for certain. A step of the first two kinds ends the row and does
      not count in it.
 2. **Track stop.** The part lies between two moving samples a and b; every step has `D <= 15`; one line is kept by all
@@ -215,13 +233,16 @@ holds:
    the time from a to b, added to the earlier track stops since the last gps sample in a zone (grown by `e`), is at
    most `f5_track_stop_max_s` [480] plus 1 s for every earlier stop in the sum.
 
-**Which parts are stops, and the sum.** The parts are taken in upload order. A part that passes as train steps (1) is
-no stop and adds nothing to the sum, also on open track. Only a part that fails 1 is tested by 2. Without the other
-conditions of 2 the ride fails. With them the part is a **stop** of `D(a, b)` seconds, the difference of the offsets
-of its first and last sample. Let z be the last gps sample at or before b, the part's own samples included, that is
+**Which parts are stops, and the sum.** *(Ticket 0050.)* The parts are taken in upload order. A part whose steps are train steps (1) and
+whose held time (D) is at most 180 s in every station is no stop and adds nothing to the sum, also on open track. Only a part
+that fails one of the two is tested by 2. When it does not pass there, the ride fails: C when the steps are not train steps, else D.
+When it does, the part is a **stop** of `D(a, b)` seconds, the difference of the offsets
+of its first and last sample. Let z be the last gps sample before a and in no earlier stop that is
 in a station zone grown by `e` on at least one kept line. The earlier stops in the sum are the stops whose last
 sample comes after z, and all earlier stops when the ride has no such z. With n of them, the part passes when its own
 seconds plus theirs are at most `f5_track_stop_max_s` [480] + n.
+- *Why the stops' own samples do not count for z.* A track stop touches no zone, so in the filter none of its fixes starts the sum
+  again. When they did here, two stops of 470 s passed, the first one 1 m outside a zone.
 - *Why only a part that fails 1 counts.* A part can be minutes of fast travel, for example gps samples without a
   speed between two groups. If every part on open track counted, two such parts would add up to more than 480 s and
   an honest ride would fail.
@@ -240,13 +261,22 @@ interpolated sample counts as a neighbour here, as in rule F.
   publishes both halves of such a trip as rides of their own.
 
 ### D. Stay in a station zone (F5 rule 2)
-In each part, the gps samples in one station's zone (shrunk by `e`) span at most `f5_station_stop_split_s` [180] s. A
-part that is F7 chain from end to end is left out: every step is chain towards the same end, with or without a speed.
+*(Rewritten with ticket 0050: the first version took only the samples in the shrunk zone, and nobody counted a stand in the 3 m inside an
+edge.)* A gps step inside a part is a **stand step of S** when `D <= 15`, both samples lie in the zone of S grown by `e` (each on at
+least one kept line), S is the only station for which that holds, and the step is not chain with a speed (C.1). The **held
+time** of a station S in a part is the greatest less the least of these offsets:
+- of every gps sample in the zone of S shrunk by `e` on every kept line. None when the part is F7 chain from end to end: every
+  step is chain towards the same end, with or without a speed;
+- of both samples of every stand step of S that is slow for certain by itself.
+
+In each part the held time of every station is at most `f5_station_stop_split_s` [180] s, or the part is a track stop (C.2, with the sum).
 - *(S2) Why the chain tests its steps without a speed as a row, and not one by one.* A step of 1 s is never slow for certain
   by itself. A ride with a sample every second and no speeds was chain from end to end, so rule D left it out, and a stay
   of 2,400 s in the zone of Caesarea passed every rule A to G. The filter asks 8 m/s of each such step (F7 step 1), so the
   row test of "slow for certain" refuses no output.
-- *Why no output fails.* The filter splits the leg there. Longest stay seen in an honest ride: 175 s. **[S3]**
+- *Why no output fails.* The filter saw a step that is slow for certain slow. It kept it in the leg as part of a track stop, and then C.2 passes, or as a
+  stand with both fixes in one zone, and D1 leaves only S for it. So every offset belongs to a fix in S, and above 180 s the filter
+  splits the leg there. The whole argument is in the plan of ticket 0050, section 1. Longest stay seen in an honest ride: 175 s. **[S3]**
 - *Still possible, as SPEC.md F5 says*: several stands under 180 s with fast fixes between them.
 
 ### E. Station before the target
@@ -281,8 +311,10 @@ its last one.
 
 ### H. C3 as it stands
 - The 300 m limit gets `2e`, since exactly 300 m is allowed on the phone. *(S3)* So does the C3 of chunk 0, and both take
-  the nearest of the kept lines. A station is ruled out by a sample 10 m (`c1_max_track_distance_m`) inside its zone, as
-  today, on every kept line.
+  the nearest of the kept lines.
+- *(Ticket 0050)* A station U is ruled out by a sample of any source `e` inside its zone on every kept line (before: 10 m). It is ruled out too
+  when some part has a stand step of U that is slow for certain by itself (D), and that part does not meet C.2 with its own seconds alone (at most
+  480, no sum). F6 publishes no sample in a zone of the ride's own end stations, so in an output such a step belongs to a track stop.
 - `app.in_station_zone` (no sample inside the end stations) stays, on merged stations. `from_station` and
   `to_station` then hold the merged id, as on the phone; S5 checks that `app.ride_route` (W24) still finds the route.
 - The F7 span check (1,200 + 1 s) stays.

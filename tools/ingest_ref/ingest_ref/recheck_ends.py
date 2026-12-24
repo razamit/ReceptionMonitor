@@ -19,6 +19,7 @@ from privacy_ref.ends import near_stations as stations_before  # noqa: E402
 from privacy_ref.geo import pieces_tunnel_length, point_distance  # noqa: E402
 from privacy_ref.legs import zone_distance  # noqa: E402
 
+from .recheck_legs import legs  # noqa: E402
 from .recheck_track import RideTrack, Row, Step, stretches  # noqa: E402
 
 HOLD_MPS = 60.0  # A5: the fastest mean speed field of a run that `hold` covers
@@ -27,7 +28,6 @@ HOLD_MPS = 60.0  # A5: the fastest mean speed field of a run that `hold` covers
 @dataclass(frozen=True)
 class EndLimits:
     max_overshoot_m: float
-    zone_tol_m: float  # a sample this far inside a zone rules its station out as an end
     max_track_m: float
     max_open_m: float
     max_run_s: int
@@ -36,8 +36,8 @@ class EndLimits:
     @staticmethod
     def load(cfg):
         sc, f = cfg["server_checks"], json.loads((SCHEMA / "params.json").read_text())["filter"]
-        return EndLimits(sc["c3_max_overshoot_m"], sc["c1_max_track_distance_m"], f["f7_max_track_m"],
-                         f["f7_max_open_m"], f["f7_max_extension_s"], f)
+        return EndLimits(sc["c3_max_overshoot_m"], f["f7_max_track_m"], f["f7_max_open_m"],
+                         f["f7_max_extension_s"], f)
 
 
 @dataclass(frozen=True)
@@ -192,16 +192,18 @@ def _far_away(g, position, on, reach_m):
 
 def end_stations(ride: RideTrack, ends: EndLimits, end: bool) -> dict:
     """{station id: metres from the outer sample to its zone} of the stations the ride can
-    start (end) at: near enough, no sample of the ride clearly inside, and when the end has a
-    run, one that this run can go to."""
+    start (end) at: near enough, not one it passes through, and when the end has a run, one that
+    this run can go to."""
     run, stations = run_at(ride, end), {st.id: st for st in ride.g.stations}
     return {sid: metres for sid, metres in stations_within(ride, ends, len(ride) - 1 if end else 0).items()
-            if not passes_through(ride, ends, sid) and not (run and run_failures(ride, ends, run, stations[sid]))}
+            if not passes_through(ride, sid) and not (run and run_failures(ride, ends, run, stations[sid]))}
 
 
-def passes_through(ride: RideTrack, ends: EndLimits, station_id) -> bool:
-    """A sample lies more than zone_tol_m inside a zone of the station on every kept line."""
-    return any(all(station_id in ride.stations_at(p, -ends.zone_tol_m) for p in kept) for kept in ride.kept)
+def passes_through(ride: RideTrack, station_id) -> bool:
+    """The station is no end of this ride: a sample of any source is surely in its zone, or the
+    ride stood there outside of any track stop. The filter publishes neither in an end station."""
+    return (station_id in legs(ride).stood
+            or any(station_id in ride.certain_stations(i) for i in range(len(ride))))
 
 
 def stations_pair(ride: RideTrack, ends: EndLimits):

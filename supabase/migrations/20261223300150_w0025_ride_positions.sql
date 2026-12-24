@@ -67,6 +67,12 @@ $$;
 -- The step between two samples: the longest track distance over the kept lines of both, on a
 -- tie the pair nearest to the samples, with its line and direction (+1, -1, or 0 without
 -- length). Over a junction the line is null. Null metres: no path.
+--
+-- a is the earlier sample. Between two gps samples a step keeps its line (rule J, ticket 0050): a
+-- pair on two different lines counts only when b does not keep the line of a. The filter leaves a
+-- fix on the line of the fix before it (F8a), and just after a switch the two kept positions of one
+-- place lie up to 42 m apart by track, so a phone at rest looked fast. The callers give two gps
+-- samples only when no other gps sample lies between them.
 create function app.position_step(p_geom_version text, a app.ride_position, b app.ride_position,
   out metres double precision, out line_id text, out direction int)
 language plpgsql stable set search_path = ''
@@ -77,6 +83,8 @@ begin
   direction := 0;
   for i in 1..coalesce(cardinality(a.line_ids), 0) loop
     for j in 1..coalesce(cardinality(b.line_ids), 0) loop
+      continue when a.source = 'gps' and b.source = 'gps' and a.line_ids[i] <> b.line_ids[j]
+                    and a.line_ids[i] = any(b.line_ids);
       len := app.track_step(p_geom_version, a.line_ids[i], a.ms[i], b.line_ids[j], b.ms[j]);
       if len > metres or (metres is null and len is not null) then
         metres := len;

@@ -37,7 +37,7 @@ TABLES = ("app.rides", "app.ride_chunks", "app.samples", "app.ride_segments", "a
 ALONE = {
     "ride_positions": "select app.ride_positions(%(v)s, app.ride_samples_json(%(rid)s))",
     "chain, both ends (B)": "select app.filter_recheck_chain(%(v)s, p, true), app.filter_recheck_chain(%(v)s, p, false) from s6b_positions",
-    "filter_recheck_ends (A0, A, B, E, H)": "select app.filter_recheck_ends(%(v)s, p) from s6b_positions",
+    "filter_recheck_ends (A0, A, B, E, H)": "select app.filter_recheck_ends(%(v)s, p, (app.leg_recheck(%(v)s, p)).stood) from s6b_positions",
     "leg_recheck (C, D, F)": "select app.leg_recheck(%(v)s, p) from s6b_positions",
     "slow_stretch_s (G)": "select app.slow_stretch_s(%(v)s, p) from s6b_positions",
     "soft_checks (C4, C5)": "select app.soft_checks(%(rid)s)",

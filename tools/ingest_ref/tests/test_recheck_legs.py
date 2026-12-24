@@ -6,7 +6,7 @@ import dataclasses
 
 import pytest
 
-from ingest_ref.recheck_legs import chain_steps, slow_stretch_s
+from ingest_ref.recheck_legs import chain_steps, held_times, slow_stretch_s
 from ingest_ref.recheck_track import Limits, RideTrack, Row, Step, moving_groups, parts
 
 from recheck_rides import EXTRA, GPS, INTER, along, go, placed, refused_by, samples_on, stand
@@ -118,12 +118,15 @@ def test_a_track_stop_touches_no_zone(lim):
     assert [refused_by(r) for r in after] == ["", "C"]
 
 
-def test_a_stop_that_ends_within_3_m_of_a_zone_does_not_count_for_the_next(lim):
-    def ride(last):  # 300 s up to a moving sample at `last`, a jump past the zone, 300 s more
+def test_the_samples_of_a_stop_do_not_start_the_sum_again(lim):
+    """Ticket 0050. Only a sample between the stops does, 3 m before a zone or farther in."""
+    def ride(last, *between):  # 300 s up to a moving sample at `last`, a jump past the zone, 300 s more
         first = along(0, last - 700, FAST, *stop(300))
-        t = first[-1][0] + 5
-        return placed(lim, first + along(t, 20500, FAST, *stop(300), FAST))
-    assert refused_by(ride(19597)) == "" and refused_by(ride(19596)) == "C"
+        t = first[-1][0]
+        middle = [(t + 5 * k, m, 30, GPS) for k, m in enumerate(between, 1)]
+        return placed(lim, first + middle + along(t + 5 * len(between) + 5, 20500, FAST, *stop(300), FAST))
+    assert refused_by(ride(19597)) == refused_by(ride(19596)) == "C"
+    assert refused_by(ride(19597, 19700)) == refused_by(ride(19500, 19597)) == "" and refused_by(ride(19500, 19596)) == "C"
 
 
 def test_a_track_stop_lies_on_one_line(lim):
@@ -223,7 +226,7 @@ def test_f7_chain_goes_by_the_speed_up_to_15_s_and_8_mps(lim):
     # the sample without a speed is slow neither in its own step nor in a row
     assert refused_by(ride()) == "" and chain_steps(ride(), True)[-3:] == [True] * 3
     assert chain_steps(ride(step=16), True)[-3:] == [False, False, True]
-    assert chain_steps(ride(speed=7.9), True)[-3:] == [False, False, True]
+    assert not any(chain_steps(ride(speed=7.9), True))  # rule S1: the last step starts from a slow fix
     assert refused_by(ride(step=16)) == "C" and chain_steps(ride(last_none=True), True)[-3:] == [True] * 3
     rows = along(0, 5000, FAST, (1, 5, 150, None), (1, 15, 0, 8), (1, 5, 40, 30))
     mirror = placed(lim, [(rows[-1][0] - t, m, v, s) for t, m, v, s in reversed(rows)])
@@ -259,14 +262,21 @@ def test_a_stay_is_left_out_only_where_one_chain_covers_the_part(lim):
 
 def test_a_stay_does_not_need_every_sample_in_the_zone(lim):
     stay = [(30 + 5 * k, 20390 if k % 9 else 20410, 0, GPS) for k in range(1, 60)]
-    assert "D" in refused_by(placed(lim, along(0, 18900, FAST) + stay + along(340, 21000, FAST)))
+    # the steps out of the zone are no stands, and slow: C speaks for the part, D would refuse it too
+    ride = placed(lim, along(0, 18900, FAST) + stay + along(340, 21000, FAST))
+    assert refused_by(ride) == "C"
+    part, = [p for p in parts(ride) if len(p.samples) > 50]
+    nowhere = [{}.fromkeys(ride.gps, False)] * 2
+    assert held_times(ride, part, [], nowhere) == {"q": 290}
 
 
 def test_a_stay_counts_only_when_every_kept_line_is_in_the_zone(lim):
-    def ride(kept):
-        rows = along(0, 18900, FAST) + [(30 + 5 * k, kept, 0, GPS) for k in range(1, 60)]
+    def ride(kept, dt=1):  # a step of 1 s is never a stand that is slow for certain
+        rows = along(0, 18900, FAST) + [(30 + dt * k, kept, 0, GPS) for k in range(1, 300 // dt)]
         return placed(lim, rows + along(340, 21000, FAST))
-    assert refused_by(ride([("a", 20000)])) == "D" and "D" not in refused_by(ride([("a", 20000), ("c", 20000)]))
+    two = [("a", 20000), ("c", 20000)]
+    assert refused_by(ride([("a", 20000)])) == "D" and "D" not in refused_by(ride(two))
+    assert refused_by(ride(two, 5)) == "D"  # a step keeps its line (rule J), so each is a stand in Q
 
 
 def test_a_visible_moving_group(lim):

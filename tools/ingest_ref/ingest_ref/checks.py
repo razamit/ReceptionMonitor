@@ -9,7 +9,8 @@ Model definitions where the plan is silent (see INTERFACE.md):
 - C3 at finish: the rules A to F and H of the re-check. from_station and to_station are the
   pair with the least summed distance, then bundle order, of the stations that pass them
   (recheck_ends.py); stations of one place (`f6_same_place`) are one station. The rules along
-  the ride are in recheck_legs.py.
+  the ride are in recheck_legs.py. Stands at the edge of a zone:
+  docs/plans/2026-12-24-server-recheck-zone-edge.md.
 - C7: rule G, the longest slow stretch.
 - Chunk 0 backs its declared count: the header's sample_count may be at most
   `max_chunks` times the samples of chunk 0, or `max_samples_per_chunk`, whichever is

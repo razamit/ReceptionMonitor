@@ -10,7 +10,9 @@ difference counts as rounding, and is printed, only when two things hold: the da
 is one that the model gives with its limits moved by what the two tracks differ (`near` of the
 case), and the model on the full track gives the database's answer. Any other difference is a
 failure. The plan's ceiling: at most 2 percent of the rides may lie so close to a limit that the
-moved limits change the answer, whether the two sides agree on them or not.
+moved limits change the answer, whether the two sides agree on them or not. Rides with a tamper of
+`AT_A_LIMIT` are put there on purpose. They are counted on a line of their own, and the ceiling is held
+against the others; what counts as rounding is the same for all.
 
 `honest` also asks what the model is not asked: the database must accept the ride with the
 filter's own pair of stations. The one refusal allowed is ticket 0032's: C7, for a slow stretch of
@@ -45,6 +47,7 @@ from ingest_ref.recheck_ends import EndLimits  # noqa: E402
 from ingest_ref.recheck_track import Limits, RideTrack  # noqa: E402
 
 CEILING = 0.02
+AT_A_LIMIT = {"edge_stand", "edge_stops", "moved"}  # tampers that place a sample within metres of a limit
 OFF_TRAIN_S = 180
 SLOW_S = 600
 TWIN, SLACK = "another recording", "within the position slack"
@@ -122,7 +125,9 @@ class RecheckReport:
     def _count(self, case, body):
         self.n["rides"] += 1
         self.n["samples"] += sum(len(e["body"].get("samples", [])) for e in case["events"])
-        self.n["close to a limit"] += bool(case["near"])
+        placed = bool(AT_A_LIMIT & set(case["tags"]))
+        self.n["placed at a limit"] += placed
+        self.n["close to a limit", placed] += bool(case["near"])
         self.n["answer", body.get("status"), body.get("check")] += 1
         self.n["refused by", case["refused_by"] or "none"] += 1
         for tag in case["tags"]:
@@ -167,8 +172,12 @@ class RecheckReport:
     def close(self) -> int:
         """Prints the counts; the number of failures of the run as a whole."""
         n = self.n
+        others, close = n["rides"] - n["placed at a limit"], n["close to a limit", False]
         print(f"  {n['rides']} rides of {n['samples']} samples; rounding {n['rounding']}, close to a limit "
-              f"{n['close to a limit']}, ticket 0032 {n['ticket 0032']}")
+              f"{close} of {others}, ticket 0032 {n['ticket 0032']}")
+        if n["placed at a limit"]:
+            print(f"  rides with {', '.join(sorted(AT_A_LIMIT))}, outside the ceiling: close to a limit "
+                  f"{n['close to a limit', True]} of {n['placed at a limit']}")
         for what in ("answer", "refused by", "tag", "switch", "recordings tried", "of them the switch changes"):
             found = sorted(((k[1:], v) for k, v in n.items() if k[0] == what), key=str)
             if found:
@@ -185,7 +194,7 @@ class RecheckReport:
                 for _, switch, case_id, outcome, f in sorted((r for r in self.passed if r[0] == kind), key=lambda r: r[1:3]):
                     print(f"    {case_id} {switch} {outcome}: {f['from']} > {f['to']}, new {f['new']}, "
                           f"off the train {[(x['labels'], x['t'], x['mps'], x['new'], x['gps']) for x in f['off_spans']]}, {f['parts']}")
-        above = n["close to a limit"] > CEILING * n["rides"]
+        above = close > CEILING * others
         if above:
             print(f"  FAIL: above {CEILING:.0%} of the rides lie close to a limit")
         return int(above)

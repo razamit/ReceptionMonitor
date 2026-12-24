@@ -6,7 +6,7 @@
 -- has each rule with its limits and the tampered rides.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(30);
 
 -- One sample at chainage m of a line.
 create function pg_temp.pt(m double precision, t int, src text, speed double precision default 30,
@@ -29,7 +29,7 @@ $$;
 
 create function pg_temp.ends(s jsonb) returns text language sql as $$
   select coalesce(e.from_station || ' > ' || e.to_station, 'C3')
-  from app.filter_recheck_ends('2026-12-20.2', app.ride_positions('2026-12-20.2', s)) e
+  from app.filter_recheck_ends('2026-12-20.2', app.ride_positions('2026-12-20.2', s), '{}') e
 $$;
 
 -- gps 11500 to 36400 m on a1 (167 samples, offsets 0 to 830); F is the last one.
@@ -57,8 +57,10 @@ select is(pg_temp.ends(pg_temp.run(70800, 4, 0, 'gps', 0.1)
   'a ride whose first samples lie on Binyamina''s platform is C3');
 select is(pg_temp.ends(pg_temp.run(70050, 74, 0, 'gps')), 'C3',
   'a ride that starts 248 m before Binyamina''s zone and passes through it is C3');
+select is(pg_temp.ends(jsonb_build_array(pg_temp.pt(71173, 0, 'gps')) || pg_temp.run(71300, 66, 5, 'gps')),
+  'binyamina > hadera-west', 'a first sample 2 m inside the zone is within the tolerance');
 select is(pg_temp.ends(jsonb_build_array(pg_temp.pt(71170, 0, 'gps')) || pg_temp.run(71300, 66, 5, 'gps')),
-  'binyamina > hadera-west', 'a first sample 5 m inside the zone is within the tolerance');
+  'C3', 'a first sample 5 m inside the zone is C3');
 select is(pg_temp.ends(jsonb_build_array(pg_temp.pt(71160, 0, 'gps')) || pg_temp.run(71300, 66, 5, 'gps')),
   'C3', 'a first sample 15 m inside the zone is C3');
 select is(pg_temp.ends(pg_temp.run(71300, 65, 0, 'gps') || jsonb_build_array(pg_temp.pt(81300, 330, 'gps'))),

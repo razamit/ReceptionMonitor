@@ -70,9 +70,7 @@ def moved_answers(g, samples, cfg) -> list:
     for kept in [k for i, k in enumerate(lines) if k not in lines[:i]]:
         for e in (-TRACK_M, TRACK_M):
             limits = dataclasses.replace(lim, position_tol_m=lim.position_tol_m + e)
-            for z in (-TRACK_M, TRACK_M):
-                out.add(_answer(RideTrack(g, samples, kept, limits),
-                                dataclasses.replace(ends, zone_tol_m=ends.zone_tol_m + z)))
+            out.add(_answer(RideTrack(g, samples, kept, limits), ends))
     if own[0] in (None, "C7"):
         for metres in (-2 * TRACK_M, 2 * TRACK_M):
             for zone_m in (-TRACK_M, TRACK_M):

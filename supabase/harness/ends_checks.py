@@ -48,14 +48,15 @@ WORKERS = 10
 
 SQL = """
 with p as materialized (select {positions} as s),
+l as materialized (select x.stood from p, app.leg_recheck(%(v)s, p.s) x),
 e as (select k.at_end, (p.s[case when k.at_end then cardinality(p.s) else 1 end]).* from p, (values (false), (true)) k(at_end))
 select jsonb_build_object(
   'kept', (select jsonb_agg(jsonb_build_array(x.line_ids, x.ms)) from p, unnest(p.s) x),
   'chain', (select jsonb_build_array(app.filter_recheck_chain(%(v)s, p.s, false), app.filter_recheck_chain(%(v)s, p.s, true)) from p),
-  'pair', (select jsonb_build_array(f.from_station, f.to_station) from p, app.filter_recheck_ends(%(v)s, p.s) f),
-  'near', (select coalesce(jsonb_agg(jsonb_build_array(e.at_end, n.station_id, n.d, app.in_station_zone(%(v)s, p.s, array[n.station_id], 10, false),
+  'pair', (select jsonb_build_array(f.from_station, f.to_station) from p, l, app.filter_recheck_ends(%(v)s, p.s, l.stood) f),
+  'near', (select coalesce(jsonb_agg(jsonb_build_array(e.at_end, n.station_id, n.d, app.in_station_zone(%(v)s, p.s, array[n.station_id], 3, false) or n.station_id = any(l.stood),
                                      app.filter_recheck_f7(%(v)s, p.s, e.at_end, n.station_id))), '[]')
-           from p, e, app.near_stations(%(v)s, e.line_ids, e.ms, 306) n))
+           from p, l, e, app.near_stations(%(v)s, e.line_ids, e.ms, 306) n))
 """
 PROJECTED = SQL.format(positions="app.ride_positions(%(v)s, %(rows)s)")
 GIVEN = SQL.format(positions="""(select array_agg(row((r.v->>0)::int, r.v->>1, (r.v->>2)::float8,
@@ -90,7 +91,7 @@ def model(track: RideTrack, ends: EndLimits):
     out = {"chain start": chains[False], "chain end": chains[True]}
     for end, run in runs.items():
         out["near " + ("end" if end else "start")] = {
-            sid: (d, re_ends.passes_through(track, ends, sid), _names(track, ends, run, stations[sid]))
+            sid: (d, re_ends.passes_through(track, sid), _names(track, ends, run, stations[sid]))
             for sid, d in re_ends.stations_within(track, ends, len(track) - 1 if end else 0).items()}
     out["pair"] = re_ends.stations_pair(track, ends) if all(chains.values()) else None
     return out
@@ -157,8 +158,7 @@ class Side:
     def __init__(self, g: Bundle, cfg, step_m):
         limits, ends = Limits.load(cfg), EndLimits.load(cfg)
         self.g, self.limits, self.ends = g, limits, ends
-        self.moved = [(dataclasses.replace(limits, position_tol_m=limits.position_tol_m + a * step_m),
-                       dataclasses.replace(ends, zone_tol_m=ends.zone_tol_m + b * step_m)) for a in (1, -1) for b in (1, -1)]
+        self.moved = [(dataclasses.replace(limits, position_tol_m=limits.position_tol_m + a * step_m), ends) for a in (1, -1)]
 
     def answers(self, samples, kept=None):
         """(track, the model's answer, [the answers with moved limits])"""
@@ -221,7 +221,7 @@ class Worker:
         quicken(phone)
         quicken(full)
         self.rules, self.full, self.phone = Side(full, cfg, EXACT_M), Side(full, cfg, STEP_M["full track"]), Side(phone, cfg, STEP_M["phone bundle"])
-        self.edge = Side(full, cfg, EDGE_M).moved[::3]
+        self.edge = Side(full, cfg, EDGE_M).moved
         self.count, self.bad = collections.Counter(), []
 
     def close(self):
