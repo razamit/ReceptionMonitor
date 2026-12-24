@@ -2,7 +2,7 @@
 "Server"), the database twin of tools/ingest_ref/tests/test_privacy_fixtures.py.
 
   tools/ingest_ref/.venv/bin/python supabase/harness/run_privacy_fixtures.py expected
-  ... raw | prefix [--rev 2205a57^] | config | near [--count 5000 --seed 1] | ends [--count 3000 --seed 1]
+  ... raw | prefix [--rev 2205a57^] | config | near [--count 5000 --seed 1] | ends [--count 3000 --seed 1] | legs [--count 300 --seed 1]
 
 - expected: every expected ride of every case on a real geometry version is accepted
   (processed or quarantined, never a hard check).
@@ -19,6 +19,8 @@
 - near: the geometry relations of the re-check equal the reference model on every geometry
   version (geometry_checks.py). Reads the database only.
 - ends: rules A, B, E and H on generated rides equal the reference model (ends_checks.py).
+  Reads the database only, on ten processes.
+- legs: rules C, D, F and G on generated rides equal the reference model (legs_checks.py).
   Reads the database only, on ten processes.
 
 Each ride runs on emptied ride tables (budgets and per address limits are not under test
@@ -37,6 +39,7 @@ from pathlib import Path
 
 from ends_checks import run_ends
 from geometry_checks import run_near
+from legs_checks import run_legs
 from rpcdb import REPO, RpcDb
 
 CASES = REPO / "schema" / "fixtures" / "privacy" / "cases"
@@ -157,7 +160,7 @@ def run_raw(db) -> int:
             refused += 1
         if far:
             must += 1
-            if outcome != "hard" or check not in ("C1", "C2", "C3", "limits"):
+            if outcome != "hard" or check not in ("C1", "C2", "C3", "C7", "limits"):
                 fails += 1
                 print(f"FAIL raw {name}: {outcome} {check}")
     print(f"raw: {must - fails}/{must} far traces refused ({refused} refused in all)")
@@ -258,19 +261,20 @@ def run_config(db) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("kind", choices=["expected", "raw", "prefix", "config", "near", "ends", "all"])
+    ap.add_argument("kind", choices=["expected", "raw", "prefix", "config", "near", "ends", "legs", "all"])
     ap.add_argument("--rev", default="2205a57^", help="commit of the pre-fix privacy model")
     ap.add_argument("--count", type=int, default=None,
-                    help="near: random points and random pairs per version (5000); ends: built rides per version (3000)")
-    ap.add_argument("--seed", type=int, default=1, help="near, ends: seed of the random numbers")
-    ap.add_argument("--dump", type=Path, help="ends: write the unexplained rides to this file")
+                    help="near: random points and random pairs per version (5000); ends: built rides per version (3000); legs: made rides per version (300)")
+    ap.add_argument("--seed", type=int, default=1, help="near, ends, legs: seed of the random numbers")
+    ap.add_argument("--dump", type=Path, help="ends, legs: write the unexplained rides to this file")
     a = ap.parse_args()
     db = RpcDb()
     fails = 0
-    for kind in (["config", "near", "ends", "expected", "raw", "prefix"] if a.kind == "all" else [a.kind]):
+    for kind in (["config", "near", "ends", "legs", "expected", "raw", "prefix"] if a.kind == "all" else [a.kind]):
         fails += {"expected": run_expected, "raw": run_raw, "config": run_config,
                   "near": lambda d: run_near(d, a.seed, a.count or 5000),
                   "ends": lambda d: run_ends(d, a.seed, a.count or 3000, a.dump),
+                  "legs": lambda d: run_legs(d, a.seed, a.count or 300, a.dump),
                   "prefix": lambda d: run_prefix(d, a.rev)}[kind](db)
     return 1 if fails else 0
 

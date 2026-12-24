@@ -371,7 +371,8 @@ Four migrations written by hand, after 20261223200000. None edits an applied fil
 | `app.filter_recheck_points` | ends | *(S5)* replaced: the C3 of chunk 0 with the same limit and lines |
 | `app.in_other_zone` | ends | dropped, rule A3 covers it |
 | `app.ride_route` | ends | *(S5)* replaced: a merged id finds a route that stops at another station of the place |
-| `app.leg_recheck(...)` | legs | new: rules C, D, F in one pass, returns true or false |
+| `app.position_places`, `app.chain_length` | legs | *(S6)* new: the zones of every sample; the length of the F7 chain from one end |
+| `app.leg_recheck(...)` | legs | new: rules C, D, F; *(S6)* returns the names of those that fail |
 | `app.slow_stretch_s(...)` | legs | new: rule G |
 | `app.finish_check` | both | replaced: C2, C3 (ends); the second file adds the legs and C7, in this order |
 
@@ -461,6 +462,7 @@ they fail when it is switched off:
 | `prefix` | three older filters, each with the `params.json` of its commit | see below |
 | `config` | all keys of `filter_recheck` | equal to `params.json` |
 | `near` (new) | `station_near`, the tunnel ranges, the path scan of rule A and the line scan of section 1, per version | equal to the model; no own line lost |
+| `legs` (new, *(S6)*) | made and stored rides, rules C, D, F and G on the same positions, per version | equal to the model, but for ties of floats |
 | `ends` (new, *(S5)*) | generated rides at every limit of A, B, E and H, per version | every part of the answer equal to the model; rounding differences named and counted |
 
 `prefix` baselines: 2205a57^ (before round 1), f7648b7^1 (before round 2) and f7648b7 (before round 3). The ticket's

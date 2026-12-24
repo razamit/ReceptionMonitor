@@ -1,0 +1,205 @@
+"""Mode `legs` of run_privacy_fixtures.py: rules C, D, F and G in SQL (migration 20261223300300)
+against the reference model, on the same positions, so only the rules can differ
+(docs/plans/2026-12-23-server-recheck.md, sections 1 and 4; stage S6). A quick look: the full
+comparison, from the samples and through the finish, is stage S7.
+
+- made: a path between two stations cut into blocks (fast fixes, stands, slow fixes, gaps,
+  interpolated samples, crawls with a fast speed field, turns), many with a number at or beside a limit
+  of a rule. One ride in four has samples with a second position.
+- stored: the expected rides of the privacy fixtures, as they are and with one or two changes, on the
+  positions that app.ride_positions finds.
+
+The answer is the names of the rules that refuse and the seconds of the longest slow stretch. A
+difference that goes away when position_tol_m moves by a micrometre is a tie of floats, counted
+apart; any other fails."""
+
+from __future__ import annotations
+
+import collections
+import dataclasses
+import json
+import multiprocessing
+import random
+
+from ends_checks import WORKERS, quicken
+from ends_rides import EXTRA, GPS, INTER, Maker, stored_rides
+from geometry_checks import full_track
+from rpcdb import connect
+
+from ingest_ref import recheck_legs as legs  # noqa: E402
+from ingest_ref.config import load_config  # noqa: E402
+from ingest_ref.paths import bundle_path  # noqa: E402
+from ingest_ref.recheck_track import Limits, RideTrack  # noqa: E402
+from privacy_ref.geo import Bundle  # noqa: E402
+
+SQL = """
+with p as materialized (select (select array_agg(row((r.v->>0)::int, r.v->>1, (r.v->>2)::float8,
+  array(select l.x->>0 from jsonb_array_elements(r.v->3) with ordinality l(x, o) order by l.o),
+  array(select (l.x->>1)::float8 from jsonb_array_elements(r.v->3) with ordinality l(x, o) order by l.o))::app.ride_position order by r.o)
+  from jsonb_array_elements(%(rows)s) with ordinality r(v, o)) as s)
+select app.leg_recheck(%(v)s, p.s), app.slow_stretch_s(%(v)s, p.s) from p
+"""
+PLACE = "select jsonb_agg(jsonb_build_array(x.line_ids, x.ms) order by o) from unnest(app.ride_positions(%(v)s, %(rows)s)) with ordinality x(t, source, speed, line_ids, ms, o)"
+
+
+def model(track):
+    names = [name for name, rule in (("C", legs.rule_c), ("D", legs.rule_d), ("F", legs.rule_f)) if rule(track)]
+    return names, legs.slow_stretch_s(track)
+
+
+# ---- made rides: rows [seconds to the next row, metres along the way, speed or None, source] ----------
+class Blocks:
+    def __init__(self, g, rnd):
+        self.g, self.rnd, self.maker = g, rnd, Maker(g, rnd)
+
+    def ride(self):
+        rnd = self.rnd
+        way = self.maker.way((False, False))
+        self.rows, self.d, self.stop = [], way.zone_edge(False) + rnd.uniform(5, 300), way.length - way.zone_edge(True) - 5
+        zones = way.other_zones(False, 3.0)
+        if rnd.random() < 0.15:  # the ride starts with interpolated samples
+            self.even()
+        calm = rnd.random() < 0.5  # mostly fast fixes, so that one block decides
+        while self.d < self.stop and len(self.rows) < 700:
+            self.fast()
+            if rnd.random() < (0.25 if calm else 0.8):
+                ahead = [z for z in zones if z > self.d]
+                if ahead and rnd.random() < 0.4:  # go to a place at the edge of a zone, or in it
+                    edge = ahead[0] + rnd.choice((0, 0.1, -0.1, 6, -6, 200, 400))
+                    while self.d < edge - 200:
+                        self.add(5, 150, 30)
+                    self.d = edge
+                rnd.choice((self.stand, self.stand, self.slow, self.gap, self.even, self.crawl, self.turns, self.quiet))()
+        if rnd.random() < 0.15:
+            self.even()
+        self.add(5, 0, rnd.choice((30, 30, None, 0)))
+        return self.placed(way)
+
+    def add(self, dt, metres, speed, source=GPS):
+        self.rows.append([dt, self.d, speed, source])
+        self.d += metres
+
+    def fast(self):
+        rnd = self.rnd
+        n, dt = rnd.choice((1, 2, 3, 3, 4, 10, 30)), rnd.choice((1, 2, 5, 5, 5, 15))
+        v = rnd.choice((9, 25, 30, 40))
+        step = rnd.choice((v * dt, v * dt, v * dt, 27, 26.9))
+        for _ in range(n):
+            self.add(dt, step, rnd.choice((v, v, v, v, v, v, 8)))
+
+    def stand(self):
+        rnd = self.rnd
+        seconds = rnd.choice((160, 180, 235, 240, 300, 475, 480, 600)) + rnd.choice((-1, 0, 0, 1, 5, -5))
+        dt, speed = rnd.choice((1, 5, 5, 5, 15)), rnd.choice((0, 0, 0, None, None, 7.9))
+        noise = rnd.choice((0, 0, 1, 5))
+        while seconds > 0:
+            self.add(min(dt, seconds), rnd.uniform(-noise, noise), speed)
+            seconds -= dt
+
+    def slow(self):
+        rnd = self.rnd
+        v, dt, speed = rnd.choice((1, 5, 6.9, 7.5, 8, 9)), rnd.choice((1, 5, 5, 12)), rnd.choice((None, None, 5))
+        for _ in range(rnd.choice((1, 2, 3, 8, 30, 60))):
+            self.add(dt, v * dt, speed)
+
+    def gap(self):
+        dt = self.rnd.choice((15, 16, 16, 17, 60, 600))
+        self.add(dt, max(0.0, 8 * (dt - 1) - 6 + self.rnd.choice((0, 0.1, -0.1, 5, -5, 500))), self.rnd.choice((30, None, 5)))
+
+    def even(self):
+        """Interpolated samples: even, or one of them at the slack of rule F."""
+        rnd = self.rnd
+        n, dt, v = rnd.choice((1, 3, 10, 40)), rnd.choice((1, 5, 5)), rnd.choice((5, 7, 8, 20, 30))
+        self.add(dt, v * dt, rnd.choice((30, None)), rnd.choice((GPS, GPS, INTER)) if self.rows else INTER)
+        length, seconds = v * dt * (n + 1), dt * (n + 1)
+        off = rnd.randrange(n) if rnd.random() < 0.5 and seconds > 1 else None
+        for k in range(n):
+            self.add(dt, v * dt, None, INTER)
+            if k == off:
+                self.rows[-1][1] += rnd.choice((1, -1)) * (length / (seconds - 1) + 6 + rnd.choice((0, 0.1, -0.1, 20)))
+
+    def crawl(self):
+        rnd, dt = self.rnd, self.rnd.choice((5, 5, 10))
+        source = rnd.choice((GPS, GPS, INTER))
+        for _ in range(600 // dt + rnd.choice((-20, -1, 0, 1))):
+            self.add(dt, dt * rnd.choice((1, 1, 1, 7.9)), 9 if source == GPS else None, source)
+
+    def turns(self):
+        rnd = self.rnd
+        dt, speed, step = rnd.choice((1, 2, 5)), rnd.choice((None, None, 9)), rnd.choice((3, 5, 10, 60))
+        for k in range(rnd.choice((4, 20, 60))):
+            self.add(dt, step if k % 2 else -step, speed)
+
+    def quiet(self):
+        """Train speed without a speed field."""
+        for _ in range(self.rnd.choice((2, 5, 40))):
+            self.add(5, 150, None)
+
+    def placed(self, way):
+        rnd, t, samples, kept = self.rnd, 0, [], []
+        doubles = rnd.random() < 0.25
+        for dt, d, speed, source in self.rows:
+            line, m = way.at(False, min(max(d, 0.0), way.length))
+            places = [(line, m)]
+            if doubles and rnd.random() < 0.1:
+                far = min(max(m + rnd.choice((2, -2, 30, 800, -800)), 0.0), self.g.by_id[line].length_m)
+                places.insert(rnd.randrange(2), (line, far))
+            samples.append({"t_offset_s": t, "loc_source": source, **({} if speed is None else {"speed_mps": speed})})
+            kept.append(places)
+            t += dt
+        return samples, kept
+
+
+# ---- the comparison -----------------------------------------------------------------------------------
+def _part(args):
+    version, seed, part, of, count = args
+    conn, limits = connect(), Limits.load(load_config())
+    phone, full = Bundle.load(bundle_path(version)), full_track(version)
+    quicken(full)
+    rnd = random.Random(f"legs {seed} {version} {part}")
+    blocks, maker, n, bad = Blocks(phone, rnd), Maker(phone, rnd), collections.Counter(), []
+
+    def compare(kind, label, samples, kept):
+        rows = [[s["t_offset_s"], s["loc_source"], s.get("speed_mps"), k] for s, k in zip(samples, kept)]
+        names, longest = conn.execute(SQL, {"v": version, "rows": json.dumps(rows)}).fetchone()
+        want = model(RideTrack(full, samples, kept, limits))
+        n["rides", kind] += 1
+        n["samples", kind] += len(samples)
+        refused = "".join(want[0]) + ("G" if want[1] > limits.slow_stretch_s else "")
+        n["refused by", refused or "none"] += 1
+        if (names, longest) == want:
+            return
+        moved = [model(RideTrack(full, samples, kept, dataclasses.replace(limits, position_tol_m=limits.position_tol_m + a)))
+                 for a in (1e-6, -1e-6)]
+        if (names, longest) in moved:
+            n["tie of floats", kind] += 1
+        else:
+            bad.append((f"{version} {kind} {label}: database {names} {longest}, model {want}", rows))
+
+    for k in range(part, count, of):
+        compare("made", f"part {part} ride {k}", *blocks.ride())
+    for name, samples, _, _ in stored_rides("2026-12-20.3")[part::of]:
+        for changed in (False, True):
+            samples = maker.changed(samples) if changed else samples
+            if EXTRA in {s["loc_source"] for s in samples} and changed:
+                continue  # a change can break A0, which these rules rely on
+            kept = conn.execute(PLACE, {"v": version, "rows": json.dumps(samples)}).fetchone()[0]
+            compare("stored, changed" if changed else "stored", name, samples, [list(zip(a, b)) for a, b in kept])
+    conn.close()
+    return n, bad
+
+
+def run_legs(db, seed: int, count: int, dump=None) -> int:
+    versions = [r[0] for r in db.conn.execute("select geom_version from app.geom_versions order by 1")]
+    total, bad = collections.Counter(), []
+    with multiprocessing.get_context("spawn").Pool(WORKERS) as pool:
+        for n, b in pool.imap_unordered(_part, [(v, seed, p, WORKERS, count) for v in versions for p in range(WORKERS)]):
+            total, bad = total + n, bad + b
+    for what in ("rides", "samples", "refused by", "tie of floats"):
+        print(f"legs: {what}:", ", ".join(f"{k[1]} {v}" for k, v in sorted(total.items()) if k[0] == what) or "none")
+    print(f"legs: seed {seed}, {len(bad)} unexplained")
+    for text, _ in bad[:12]:
+        print("  FAIL", text)
+    if dump:
+        dump.write_text(json.dumps(bad))
+    return len(bad)
