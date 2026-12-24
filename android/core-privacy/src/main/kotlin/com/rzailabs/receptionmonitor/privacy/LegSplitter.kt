@@ -32,17 +32,19 @@ class Leg(
     val groups: List<MovingGroup>,
 )
 
-/** F4 (moving groups) and F5 (legs, cut into train stretches). */
+/** F4 (moving groups) and F5 rules 1 and 2 (where a run is split); [TrainStretches] is step 3. */
 internal class LegSplitter(
+    bundle: GeometryBundle,
     private val zones: StationZones,
     private val p: FilterParams,
-    infos: List<TickInfo>,
+    private val infos: List<TickInfo>,
 ) {
+    private val stretches = TrainStretches(bundle, zones, p, infos)
+
     /** offBefore[i] = number of off ticks with index below i. */
     private val offBefore = IntArray(infos.size + 1).also { a ->
         for (i in infos.indices) a[i + 1] = a[i] + if (infos[i].cls == TickClass.OFF) 1 else 0
     }
-    private val tickTimes = LongArray(infos.size) { infos[it].tMs }
 
     private fun offBetween(t1: Int, t2: Int) = offBefore[t2] - offBefore[t1 + 1] > 0
 
@@ -91,125 +93,51 @@ internal class LegSplitter(
         return groups
     }
 
+    /** F5: the legs of [run] in tick order. */
     fun legs(run: Run, groups: List<MovingGroup>): List<Leg> {
-        val fx = run.fixes
-        val splits = mutableListOf<Int>()
-        for (k in 0 until groups.size - 1) {
-            val g = groups[k]
-            val h = groups[k + 1]
-            val split = if (g.direction != h.direction) {
-                var best = g.fixes.first()
-                for (i in g.fixes.first()..h.fixes.last()) {
-                    if (fx[i].p * g.direction > fx[best].p * g.direction) best = i
-                }
-                fx[best].tick
-            } else {
-                stationStopSplit(fx, g.fixes.last(), h.fixes.first())
-            }
-            if (split != null) splits += split
-        }
         val legs = mutableListOf<Leg>()
         var start = run.firstTick
+        val splits = groups.zipWithNext().mapNotNull { (g, h) ->
+            if (g.direction != h.direction) reversalSplit(run.fixes, g, h) else stationStopSplit(run.fixes, g, h)
+        }
         for (s in splits + run.lastTick) {
-            if (s < start) continue
-            legs += trainStretches(run, groups, start, s)
+            legs += stretches.cut(run, groups, start, s)
             start = s + 1
         }
         return legs
     }
 
-    private fun stationStopSplit(fx: List<OnFix>, gLast: Int, hFirst: Int): Int? {
-        val t0 = fx[gLast].tMs
-        val t1 = fx[hFirst].tMs
-        if (t1 - t0 <= p.f5StationStopSplitS * 1000) return null
-        val station = zones.stationAt(fx[gLast].pos) ?: return null
-        for (i in gLast..hFirst) if (zones.stationAt(fx[i].pos) != station) return null
-        val mean = (t0 + t1) / 2.0
-        var best = fx[gLast].tick
-        for (t in fx[gLast].tick..fx[hFirst].tick) {
-            if (abs(tickTimes[t] - mean) < abs(tickTimes[best] - mean)) best = t
+    /**
+     * F5 rule 1: the tick of the on fix from G's first to H's last farthest along G's
+     * direction, the earliest on a tie. When that fix is one of H's only, the turn had no
+     * fix (a terminus in a tunnel) and the split is the tick before it. Never before G's
+     * last fix: G's last fixes can have one progress (past a line's end, a repeated fix),
+     * and the last of them would start the way back and could join it over a stay.
+     */
+    private fun reversalSplit(fx: List<OnFix>, g: MovingGroup, h: MovingGroup): Int {
+        var turn = g.fixes.first()
+        for (i in g.fixes.first()..h.fixes.last()) {
+            if (fx[i].p * g.direction > fx[turn].p * g.direction) turn = i
         }
-        return best
+        val ofTheWayBack = turn in h.fixes && turn !in g.fixes
+        return maxOf(if (ofTheWayBack) fx[turn].tick - 1 else fx[turn].tick, fx[g.fixes.last()].tick)
     }
 
     /**
-     * F5 step 3: cut the split range [first, last] (ticks) into train stretches. Two
-     * consecutive moving fixes that share no moving group stay in one leg only when every
-     * step between consecutive on fixes from one to the other is a train step. A split
-     * range without moving fixes stays one leg over the whole range.
+     * F5 rule 2: the split tick when the on fixes from G's last to H's first (both included)
+     * that are placed in one station span more than the limit, else null. Where those two
+     * fixes lie, and what lies between the station's first and last fix, does not matter.
+     * With more than one such station the one met first.
      */
-    private fun trainStretches(run: Run, groups: List<MovingGroup>, first: Int, last: Int): List<Leg> {
-        val fx = run.fixes
-        val inRange = { i: Int -> fx[i].tick in first..last }
-        val fixes = fx.indices.filter(inRange)
-        val moving = groups.flatMap { it.fixes }.filter(inRange).distinct().sorted()
-        if (moving.isEmpty()) {
-            return listOf(makeLeg(run, groups, first, last, fixes, moving, first, last, outerFirst = true, outerLast = true))
+    private fun stationStopSplit(fx: List<OnFix>, g: MovingGroup, h: MovingGroup): Int? {
+        val seen = LinkedHashMap<Int, IntRange>() // station to its first and last fix, as met
+        for (i in g.fixes.last()..h.fixes.first()) {
+            val station = zones.stationAt(fx[i].pos) ?: continue
+            seen[station] = (seen[station]?.first ?: i)..i
         }
-        val member = HashMap<Int, MutableSet<Int>>()
-        for ((gi, g) in groups.withIndex()) for (k in g.fixes) member.getOrPut(k) { mutableSetOf() } += gi
-        val pieces = mutableListOf<List<Int>>()
-        var cur = mutableListOf(moving[0])
-        for (j in 1 until moving.size) {
-            val a = moving[j - 1]
-            val b = moving[j]
-            if (member.getValue(a).none { it in member.getValue(b) }) {
-                val joined = (a until b).all { trainStep(fx[it], fx[it + 1]) }
-                if (!joined) {
-                    pieces += cur
-                    cur = mutableListOf()
-                }
-            }
-            cur += b
-        }
-        pieces += cur
-        return pieces.mapIndexed { i, mv ->
-            val lo = fx[mv.first()].tick
-            val hi = fx[mv.last()].tick
-            makeLeg(
-                run, groups, lo, hi, fixes.filter { fx[it].tick in lo..hi }, mv, first, last,
-                outerFirst = i == 0, outerLast = i == pieces.lastIndex,
-            )
-        }
-    }
-
-    /**
-     * A train step between two consecutive on fixes: it advances at the F4 speed or more,
-     * or both fixes are placed in one station and at most the F4 fix gap apart.
-     */
-    private fun trainStep(x: OnFix, y: OnFix): Boolean {
-        val seconds = (y.tMs - x.tMs) / 1000.0
-        if (abs(y.p - x.p) / seconds >= p.f4MinSpeedMps) return true
-        if (seconds > p.f4MaxFixGapS) return false
-        val st = zones.stationAt(x.pos) ?: return false
-        return st == zones.stationAt(y.pos)
-    }
-
-    private fun makeLeg(
-        run: Run, groups: List<MovingGroup>, first: Int, last: Int, onFixes: List<Int>, moving: List<Int>,
-        splitFirst: Int, splitLast: Int, outerFirst: Boolean, outerLast: Boolean,
-    ): Leg {
-        val fx = run.fixes
-        var outcome = LegOutcome.KEPT
-        var firstDir = 0
-        var lastDir = 0
-        if (moving.isEmpty() || abs(fx[moving.last()].p - fx[moving.first()].p) < p.f5MinProgressM) {
-            outcome = LegOutcome.NO_PROGRESS
-        } else if (moving.maxOf { fx[it].speed } < p.f5MinPeakSpeedMps) {
-            outcome = LegOutcome.NO_PEAK
-        }
-        if (moving.isNotEmpty()) {
-            // F7 heading: the group that holds G and in which G is not the first fix
-            // (departure: not the last). At a reversal's turning fix this picks the group
-            // on the leg's own side. No such group: 0, and F7 does not apply.
-            val g = moving.last()
-            lastDir = groups.lastOrNull { g in it.fixes && it.fixes.first() != g }?.direction ?: 0
-            val h = moving.first()
-            firstDir = groups.firstOrNull { h in it.fixes && it.fixes.last() != h }?.direction ?: 0
-        }
-        return Leg(
-            run, first, last, onFixes, moving, firstDir, lastDir, outcome,
-            splitFirst, splitLast, outerFirst, outerLast, groups,
-        )
+        val stay = seen.values.firstOrNull { fx[it.last].tMs - fx[it.first].tMs > p.f5StationStopSplitS * 1000 } ?: return null
+        // The tick nearest to the middle; twice the times, so nothing is rounded.
+        val twiceMiddle = fx[stay.first].tMs + fx[stay.last].tMs
+        return (fx[stay.first].tick..fx[stay.last].tick).minBy { abs(2 * infos[it].tMs - twiceMiddle) }
     }
 }

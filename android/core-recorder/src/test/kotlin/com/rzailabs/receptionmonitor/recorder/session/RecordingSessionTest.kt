@@ -157,6 +157,47 @@ class RecordingSessionTest {
         assertEquals(3_599, rig.ticks.last().index)
     }
 
+    /** A 5 hour recording whose clock moves on by [stallMs] inside the tick of 17,995 s. */
+    private suspend fun TestScope.stalledInTheLastTick(stallMs: Long): Pair<EndReason, List<Long>> {
+        var stall: () -> Unit = {}
+        val radio = object : RadioSampler {
+            var calls = 0
+            override suspend fun sample(): RadioSample? {
+                if (++calls == 3_600) stall()
+                return null
+            }
+        }
+        val rig = Rig(this, radio = radio)
+        stall = { rig.clock.freeze(stallMs) }
+        val run = async { rig.session.run() }
+        runCurrent()
+        repeat(300) {
+            rig.location.emit(fix(rig.clock))
+            advanceTimeBy(60_000); runCurrent()
+        }
+        return run.await() to rig.times
+    }
+
+    // The filter refuses a whole recording whose ticks span more than 18,000,000 ms.
+
+    @Test
+    fun aTickThatAStallCarriesTo5HoursIsNotStored() = runTest {
+        for (stallMs in listOf(5_000L, 5_100L)) {
+            val (reason, times) = stalledInTheLastTick(stallMs)
+            assertEquals(EndReason.MAX_DURATION, reason)
+            assertEquals(17_990_000L, times.last())
+            assertEquals(3_599, times.size)
+        }
+    }
+
+    @Test
+    fun aTickOneMillisecondBefore5HoursIsStored() = runTest {
+        val (reason, times) = stalledInTheLastTick(4_999)
+        assertEquals(EndReason.MAX_DURATION, reason)
+        assertEquals(17_999_999L, times.last())
+        assertEquals(3_600, times.size)
+    }
+
     @Test
     fun endsOnLowBattery() = runTest {
         val rig = Rig(this)

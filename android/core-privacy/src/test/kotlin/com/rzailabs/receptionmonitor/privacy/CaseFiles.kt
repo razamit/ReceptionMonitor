@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
@@ -29,6 +30,12 @@ object CaseFiles {
     val fixtureDir = File(schemaDir, "fixtures/privacy")
 
     val params: FilterParams by lazy { FilterParams.fromParamsJson(File(schemaDir, "params.json").readText()) }
+
+    /** `server_checks.c7_max_slow_stretch_s`, the limit of invariant 7. The filter does not read it. */
+    val c7MaxSlowStretchS: Double by lazy {
+        Json.parseToJsonElement(File(schemaDir, "params.json").readText()).jsonObject
+            .getValue("server_checks").jsonObject.getValue("c7_max_slow_stretch_s").jsonPrimitive.double
+    }
 
     private val bundles = mutableMapOf<String, GeometryBundle>()
     private val filters = mutableMapOf<String, PrivacyFilter>()

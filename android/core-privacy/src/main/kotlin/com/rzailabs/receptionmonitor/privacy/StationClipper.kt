@@ -20,52 +20,46 @@ internal class StationClipper(
         val touch = placed.indices.map { if (placed[it].source == LocSource.INTERPOLATED) null else station[it] }
         val n = placed.size
 
-        // Start: a is the index of the last tick in S1. When F7 applied at the start and
-        // no tick lies in its station, that station is S1, but only when the first
-        // extension tick is at most the overshoot limit past its zone; otherwise the step
-        // runs as if F7 had not set it.
-        var s1: Int
-        var a: Int
-        val f7Start = start != null && station.none { it == start.station } &&
-            zones.distanceToZone(start.ticks.first().second, start.station) <= p.f6MaxOvershootM
-        if (f7Start) {
-            s1 = start.station
-            a = -1
-        } else {
-            s1 = touch.firstOrNull { it != null } ?: return null
-            a = station.lastIndexOf(s1)
-        }
-        while (!f7Start) {
+        // Start: a is the index of the last tick in S1, -1 when none lies in it. An applied F7
+        // touches its station at its outermost tick (F7, last paragraph), so it names S1
+        // wherever else the leg was; a tick of the leg in that station still sets the cut.
+        var s1 = touchedByF7(start, start?.ticks?.first()) ?: touch.firstOrNull { it != null } ?: return null
+        var a = station.lastIndexOf(s1)
+        while (true) {
             if (a + 1 >= n) return null
             if (zones.distanceToZone(placed[a + 1].pos, s1) <= p.f6MaxOvershootM) break
             val next = (a + 1 until n).firstOrNull { touch[it] != null } ?: return null
             s1 = touch[next]!!
-            a = (0 until n).last { station[it] == s1 }
+            a = station.lastIndexOf(s1)
         }
 
-        // End: b is the index of the first tick after a in Sn; the F7 case as for the
-        // start, with the last extension tick.
-        var sn: Int
-        var b: Int
-        val f7End = end != null && station.none { it == end.station } &&
-            zones.distanceToZone(end.ticks.last().second, end.station) <= p.f6MaxOvershootM
-        if (f7End) {
-            sn = end.station
-            b = n
-        } else {
-            val last = (n - 1 downTo a + 1).firstOrNull { touch[it] != null } ?: return null
-            sn = touch[last]!!
-            b = (a + 1 until n).first { station[it] == sn }
-        }
-        if (b - 1 <= a) return null
-        while (!f7End) {
+        // End: b is the index of the first tick after a in Sn, n when none lies in it; F7 as
+        // for the start, with the last extension tick.
+        var sn = touchedByF7(end, end?.ticks?.last())
+            ?: (n - 1 downTo a + 1).firstNotNullOfOrNull { touch[it] } ?: return null
+        var b = firstIn(sn, station, a)
+        while (true) {
             if (b - 1 <= a) return null
             if (zones.distanceToZone(placed[b - 1].pos, sn) <= p.f6MaxOvershootM) break
-            val prev = (b - 1 downTo a + 1).firstOrNull { touch[it] != null } ?: return null
-            sn = touch[prev]!!
-            b = (a + 1 until n).first { station[it] == sn }
+            sn = (b - 1 downTo a + 1).firstNotNullOfOrNull { touch[it] } ?: return null
+            b = firstIn(sn, station, a)
         }
         if (s1 == sn) return null
         return Clip(s1, sn, placed.subList(a + 1, b))
+    }
+
+    /** The first index after [a] with [wanted] in [station], the size of the list when none. */
+    private fun firstIn(wanted: Int, station: List<Int?>, a: Int): Int =
+        (a + 1 until station.size).firstOrNull { station[it] == wanted } ?: station.size
+
+    /**
+     * The station of an applied F7 extension when no extension tick lies in its zone but the
+     * [outermost] one is at most the overshoot limit from it. Null otherwise: a tick in the
+     * zone touches the station by itself, and one too far away does not touch it.
+     */
+    private fun touchedByF7(ext: Extension?, outermost: Pair<Int, TrackPos>?): Int? {
+        if (ext == null || outermost == null) return null
+        if (ext.ticks.any { zones.stationAt(it.second) == ext.station }) return null
+        return ext.station.takeIf { zones.distanceToZone(outermost.second, it) <= p.f6MaxOvershootM }
     }
 }
