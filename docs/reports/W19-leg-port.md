@@ -186,3 +186,29 @@ Two unit tests in `GeometryRuleTests` hold items 3 and 4, on lengths whose last 
 - New filter: 850 of 850 on the first run.
 - Whole Swift package, the command under "Tests": 108 + 41 + 22 + 69 + 35 = 275 tests pass, exit 0. NI-4 on 689
   rides, 0 failures.
+
+**S2: generated sets, made with the fixed model** (in `/tmp/legsios-gen`, not kept in git). The eight
+sets in `/tmp/rm-seeds` are from the old model and were not run again. Same checks per case as above, now
+with invariant 9.
+
+| Set | Cases | Changed recordings (NI-1 to 3) | Rides (all with NI-4) | Differences and failures |
+|---|---|---|---|---|
+| `gen.platform_cases --count 500 --seed-base 231700000` | 500 | 213 | 245 | 0 |
+| `W19-tests/airport_set.py write OUT 500 947300000` | 500 | 141 | 158 | 0 |
+
+The airport set holds only recordings in which F7 applied: 475 legs at one end, 67 at both, 120 kept rides
+with F7. The model of e99b532 answers 54 of these 500 otherwise, and none of the 500 of
+`platform_cases`: the ordinary set does not show this fault, the airport set does.
+
+**S2: mutants** (`mutants.py`, on the 850 cases and the unit tests; the three `f6-` ones also on the invariants).
+None of the 5 survives. The 20 older mutants were not run again.
+
+| Mutant | Stored cases that fail | Test that fails besides |
+|---|---|---|
+| f6-start-cut-at-extension (the old cut) | 4, such as `e-stationclip-stand-at-the-stop-leave` | invariants, on the shared cases |
+| f6-end-cut-at-extension (the old cut) | 2, such as `e-stationclip-stand-at-the-stop-arrive` | invariants, on the shared cases |
+| f6-f7-named-last (a tick of the leg names S1 before F7) | 2, such as `e-stationclip-through-and-back-leave` | none |
+| f7-tunnel-sum-per-stretch | none | `tunnelLengthsAreOneRunningSum` |
+| step-length-of-stretches | none | `aPathIsAddedUpFromNodeToNode` |
+
+The filter did not change after the whole package ran in S1. Left: nothing in this package.

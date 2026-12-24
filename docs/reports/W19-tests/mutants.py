@@ -15,6 +15,7 @@ P = "ios/ReceptionCore/Sources/ReceptionPrivacy/"
 CUT, LEG, PRO = P + "Rules/TrainStretchCutter.swift", P + "Rules/LegBuilder.swift", P + "Rules/ProgressCounter.swift"
 EXT, GEO, GRA = P + "Rules/UndergroundExtender.swift", P + "Geometry/TrackGeometry.swift", P + "Geometry/TrackGraph.swift"
 SAME, SIGN = P + "Geometry/SamePlace.swift", P + "Geometry/JunctionSigns.swift"
+CLIP = P + "Rules/LegPlacer.swift"
 M = {
     "i2-sum-not-reset-in-station": (CUT, "if stations[a...b].contains(where: { $0 != nil }) { stoppedMs = 0 }", ""),
     "i2-train-steps-add-to-sum": (CUT, "            if !together {\n", "            if together, Set(groupsOfA).isDisjoint(with: groupsOfB) { stoppedMs += run.fixes[b].tMs - run.fixes[a].tMs }\n            if !together {\n"),
@@ -38,6 +39,13 @@ M = {
     "f10-short-first": (P + "Output/RideWriter.swift", "if kept.count > params.f10MaxTicks {", "if kept.count > params.f10MaxTicks, (geometry.graph.step(from: first.pos, to: last.pos)?.length ?? 0) >= params.f10MinLengthM {"),
     "i12-lesser-of-two": (EXT, "return left > speed / brake ? speed * tau : max(0, dist - (brake / 2) * (left * left))", "return max(0, min(speed * tau, dist - (brake / 2) * (left * left)))"),
     "i12-no-zero": (EXT, "max(0, dist - (brake / 2) * (left * left))", "abs(dist - (brake / 2) * (left * left))"),
+    # F6 with F7: the cut beside the extension tick, as the filter had it before 2026-12-24.
+    "f6-start-cut-at-extension": (CLIP, "var a = st.lastIndex(of: s1) ?? -1", "var a = touchedByF7(start, outermost: start?.ticks.first) != nil ? placed.firstIndex { $0.tick == start!.ticks[0].tick }! - 1 : st.lastIndex(of: s1) ?? -1"),
+    "f6-end-cut-at-extension": (CLIP, "var b = firstAfterA(sn)", "var b = touchedByF7(end, outermost: end?.ticks.last) != nil ? placed.lastIndex { $0.tick == end!.ticks.last!.tick }! + 1 : firstAfterA(sn)"),
+    # F7 names the station only when no tick of the leg touches one.
+    "f6-f7-named-last": (CLIP, "guard var s1 = touchedByF7(start, outermost: start?.ticks.first) ?? touch.lazy.compactMap({ $0 }).first", "guard var s1 = touch.lazy.compactMap({ $0 }).first ?? touchedByF7(start, outermost: start?.ticks.first)"),
+    "f7-tunnel-sum-per-stretch": (P + "Geometry/NearStations.swift", ".flatMap { tunnelLengths(line: $0.line, from: $0.from, to: $0.to) }", ".map { tunnelLengths(line: $0.line, from: $0.from, to: $0.to).reduce(0, +) }"),
+    "step-length-of-stretches": (GRA, "        self.length = length\n", "        self.length = stretches.reduce(0) { $0 + $1.length }\n"),
 }
 
 
@@ -61,7 +69,8 @@ def run(work, d, name):
     out = subprocess.run(
         ["docker", "run", "--rm", "--cpus", "1.3", "-u", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp",
          "-v", f"{d}:/src", "-w", "/src", "swift:6.4", "swift", "test", "--package-path", "ios/ReceptionCore",
-         "--jobs", "1", "--filter", "everySharedFixtureMatches|" + UNIT],
+         "--jobs", "1", "--filter", "everySharedFixtureMatches|" + UNIT
+         + ("|invariantsAndDeterminismOnSharedFixtures" if name.startswith("f6-") else "")],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
     f.write_text(text)
     (work / f"mut-{name}.log").write_text(out)
