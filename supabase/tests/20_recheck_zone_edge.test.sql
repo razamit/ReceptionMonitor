@@ -7,7 +7,7 @@
 -- Binyamina's ends at 71175 m, Caesarea's is 73532 to 74378 m, Hadera West's starts at 81236 m.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(121);
+select plan(141);
 
 -- ---- making rides (as in test 17) ------------------------------------------------------------
 -- Rows {line, m, v, src, dt}: dt is the time to the next row. go: from m0 up to, not at, m1.
@@ -171,6 +171,35 @@ select pg_temp.limits('S: without a speed it passes, a stated limit', '', pg_tem
 select pg_temp.limits('S: the same 16 s later does not', 'C', pg_temp.slow_end(16, null));
 select pg_temp.limits('S: the interpolated samples alone, decision 36', '', pg_temp.train(71300, 81050) || pg_temp.at(81050) || (select jsonb_agg(pg_temp.at(81050, 5, null, 'interpolated')->0) from generate_series(1, 3)));
 
+-- ---- J: a step between two gps samples keeps its line ------------------------------------------------------------
+-- The switch of `east` from `coast` is at coast 76368 m. A place 21 m after it keeps both lines, 42 m apart by track.
+create function pg_temp.pos(places text, src text, t int) returns app.ride_position language sql as $$
+  select row(t, src, null, array_agg(split_part(x.k, ':', 1) order by x.o),
+             array_agg(split_part(x.k, ':', 2)::double precision order by x.o))::app.ride_position
+  from string_to_table(places, ' ') with ordinality x(k, o) $$;
+create function pg_temp.step(a text, b text, a_src text default 'gps', b_src text default 'gps') returns text language sql as $$
+  select concat_ws(' ', round(x.metres), coalesce(x.line_id, 'no line'), x.direction)
+  from app.position_step('2026-12-20.3', pg_temp.pos(a, a_src, 0), pg_temp.pos(b, b_src, 5)) x $$;
+select is(pg_temp.step('east:21 coast:76389', 'east:21 coast:76389'), '0 east 0', 'J: at rest beside a switch');
+select is(pg_temp.step('east:21 coast:76389', 'east:21 coast:76389', x.a, x.b), '42 no line 0', 'J: not from ' || x.a || ' to ' || x.b)
+from (values ('gps', 'interpolated'), ('interpolated', 'gps'), ('interpolated', 'interpolated'), ('gps', 'extrapolated'), ('extrapolated', 'gps')) x(a, b);
+select is(pg_temp.step('east:25', 'east:21 coast:76389'), '4 east -1', 'J: the later sample keeps the one line of the earlier one');
+select is(pg_temp.step('east:21 coast:76389', 'east:25'), '46 no line 0', 'J: it does not keep `coast`, and the earlier one may have been there');
+select is(pg_temp.step('coast:76389', 'east:21'), '42 no line 0', 'J: no line in common');
+select is(pg_temp.step('east:21 coast:76389', 'east:26 coast:76399'), '10 coast 1', 'J: the longest of the pairs that count');
+select is((select array_agg(k.line_id || ' ' || round(k.m) order by k.o) from app.track_candidates('2026-12-20.3', 32.46576, 34.94413) with ordinality k(line_id, m, d, o)),
+  '{east 21,coast 76389}', 'J: the place of the rides below, as a phone uploads it');
+-- A stand of so many seconds there between two trains on `coast`, a gps sample every 5 s, as uploaded.
+create function pg_temp.at_switch(seconds int, back boolean default false, lat1 double precision default 32.46576, lon1 double precision default 34.94413) returns jsonb language sql as $$
+  with r as (select pg_temp.train(74400, 76260) as a, pg_temp.stand('coast', 76389, seconds, 0) as s, pg_temp.train(76540, 81200) as b)
+  select jsonb_agg(case when e.v->>'speed_mps' = '0' then e.v || case when e.o % 2 = 0 then jsonb_build_object('lat', 32.46576, 'lon', 34.94413)
+                                                                     else jsonb_build_object('lat', lat1, 'lon', lon1) end else e.v end order by e.o)
+  from r, jsonb_array_elements(pg_temp.wire(case when back then pg_temp.back(r.a || r.s || r.b) else r.a || r.s || r.b end)) with ordinality e(v, o) $$;
+create function pg_temp.uploaded(s jsonb) returns text language sql as $$ select pg_temp.refused(app.ride_positions('2026-12-20.3', s)) $$;
+select is(pg_temp.uploaded(pg_temp.at_switch(x.s, x.back)), x.answer, 'J: a stand of ' || x.s || ' s beside the switch' || case when x.back then ', backwards' else '' end)
+from (values (475, false, ''), (475, true, ''), (480, false, 'C'), (480, true, 'C'), (1150, false, 'C G'), (1150, true, 'C G')) x(s, back, answer);
+select is(pg_temp.uploaded(pg_temp.at_switch(1150, false, 32.46579, 34.94415)), 'C G', 'J: to and fro by 3.8 m there');
+
 -- ---- two stations at one place on the line ------------------------------------------------------------------
 -- Binyamina's zone goes on to 73536 m, 4 m into Caesarea's: up to 73539 m both hold a fix.
 update app.station_lines set zone_km_end = 73.536 where geom_version = '2026-12-20.3' and station_id = 'binyamina' and line_id = 'coast';
@@ -238,6 +267,8 @@ select is(pg_temp.finish(6, pg_temp.wire(pg_temp.at(71176) || pg_temp.rest(71176
 select is(pg_temp.finish(8, pg_temp.wire(pg_temp.slow_end(15, 0))), '422 invalid C3', 'finish: a last fix at rest and 15 s interpolated');
 select is(pg_temp.finish(9, pg_temp.wire(pg_temp.back(pg_temp.slow_end(15, 0)))), '422 invalid C3', 'finish: the same at the ride''s start');
 select is(pg_temp.finish(10, pg_temp.wire(pg_temp.slow_end(15, null))), '200 accepted', 'finish: without a speed');
+select is(pg_temp.finish(11, pg_temp.at_switch(1150)), '422 invalid C3', 'finish: 1,150 s beside the switch');
+select is(pg_temp.finish(12, pg_temp.at_switch(300)), '200 accepted', 'finish: a track stop of 305 s there');
 select is(pg_temp.finish(7, pg_temp.wire(pg_temp.train(71300, 74500) || pg_temp.go('coast', 74500, 80000, 30, null, 'extrapolated') || pg_temp.train(80000, 81200))),
   '422 invalid C3', 'finish: a run in the middle of the ride is refused and does not raise');
 
