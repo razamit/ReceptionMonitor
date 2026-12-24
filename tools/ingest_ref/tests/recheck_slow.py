@@ -19,9 +19,12 @@ class Slow:
         return self.r.t[j] - self.r.t[i]
 
     def longest(self, i, j):
-        """(metres, line or None, signed metres) of the longest pair of kept positions."""
-        best = None
+        """(metres, line or None, signed metres) of the longest pair of kept positions. Rule J:
+        two gps samples change the line only when the later one is not on the earlier one's."""
+        best, gps = None, self.r.source[i] == "gps" and self.r.source[j] == "gps"
         for p, q in product(self.r.kept[i], self.r.kept[j]):
+            if gps and p[0] != q[0] and any(line == p[0] for line, _ in self.r.kept[j]):
+                continue
             metres = self.r.g.step(p, q)[0]
             if best is None or metres > best[0]:
                 best = (metres, p[0] if p[0] == q[0] else None, q[1] - p[1])

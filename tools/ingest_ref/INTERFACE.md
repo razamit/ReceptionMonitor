@@ -358,7 +358,9 @@ round"):
     the stations where the ride stood outside of any track stop (`stood`), and H takes none of these for an
     end station. H asks for them although C and D run after it, since they only refuse and do not choose
     stations. Its rule S1 also asks the inner sample of an F7 chain step for a speed of 8 or more, or none
-    (`chain_steps`), so a fix at rest ends the chain. **The database does not do this before stage Z2 of that plan.**
+    (`chain_steps`), so a fix at rest ends the chain. Rule J: between two gps samples a step keeps its line. A
+    pair of kept positions on two lines counts only when the later sample does not keep the line of the
+    earlier one (`RideTrack.step`). **The database does not do this before stage Z2 of that plan.**
 
 `ingest_ref/summaries.py` is the reference for what `process_ride` and staging compute
 from the samples of a ride: `events`, `class_rows`, `all_rows`, `ride_values`,

@@ -7,7 +7,7 @@ Every tamper gets (rng, g, rows) and returns new rows, or None when the ride has
 
 from __future__ import annotations
 
-from ingest_ref.recheck_track import Limits  # noqa: F401  first: puts tools/privacy_ref on sys.path
+from ingest_ref.recheck_track import kept_lines  # noqa: E402  first: puts tools/privacy_ref on sys.path
 
 from privacy_ref.geo import along  # noqa: E402
 
@@ -133,6 +133,26 @@ def edge_stand(rng, g, rows):
         return new + _later(rows, tick * len(new))
     new = [_row(g, rows[k]["t"] + tick * (x + 1), (line, m), GPS, v) for x, (m, v) in enumerate(zip(at, speeds))]
     return rows[:k + 1] + new + _later(rows[k + 1:], tick * len(new))
+
+
+def switch_stand(rng, g, rows):
+    """Ticket 0050, rule J: a stand up to 15 m from a junction, where a place keeps both lines. On this
+    track the two are at most 30 m apart, so a sample every 2 or 3 s shows the rule and one every 5 s
+    does not. One of the two junctions lies in a tunnel, so the samples beside it get a fix."""
+    places = []
+    for line, m in {(j[k], j[k + 1]) for j in g.junctions for k in (0, 2)}:
+        for x in (-10, -3, 3, 6, 10, 14):
+            if 0 <= m + x <= g.by_id[line].length_m and len(kept_lines(g, *g.latlon((line, m + x)), 4.0)) > 1:
+                places += [(k, (line, m + x)) for way in (1, -1) if (k := _next_to(rows, line, m + x, way)) is not None]
+    if not places:
+        return None
+    k, pos = rng.choice(sorted(places))
+    tick, seconds, field = rng.choice([2, 3, 3, 3, 5]), _seconds(rng), rng.choice([0.0, 0.0, 9.0, None])
+    t = rows[k]["t"] + rng.choice([2, 5])
+    speeds = [12.0, *[field] * (seconds // tick - 1), 12.0]
+    new = [_row(g, t + tick * x, pos, GPS, v) for x, v in enumerate(speeds)]
+    beside = [dict(r, src=GPS, speed=20.0) if r["src"] == INTER and k - 4 <= i <= k + 5 else r for i, r in enumerate(rows)]
+    return beside[:k + 1] + new + _later(beside[k + 1:], new[-1]["t"] - rows[k]["t"])
 
 
 def rest_at_an_end(rng, g, rows):
@@ -348,9 +368,9 @@ def in_the_run(rng, g, rows):
     return rows[:f + 1] + new + _later(rows[f + 1:], len(new) * tick)
 
 
-TAMPERS = {f.__name__: f for f in (stay, at_a_limit, edge_stand, edge_stops, rest_at_an_end, slow_way, gap, slow_outer, no_speeds, slow_fields, no_fix, moved, cut_end, turn_back,
+TAMPERS = {f.__name__: f for f in (stay, at_a_limit, edge_stand, edge_stops, rest_at_an_end, switch_stand, slow_way, gap, slow_outer, no_speeds, slow_fields, no_fix, moved, cut_end, turn_back,
                                    false_run, run_on, in_the_run)}
-WEIGHTS = {"stay": 3, "at_a_limit": 3, "edge_stand": 3, "edge_stops": 2, "rest_at_an_end": 2, "slow_way": 3, "run_on": 2, "in_the_run": 3}
+WEIGHTS = {"stay": 3, "at_a_limit": 3, "edge_stand": 3, "edge_stops": 2, "rest_at_an_end": 2, "switch_stand": 2, "slow_way": 3, "run_on": 2, "in_the_run": 3}
 
 
 def tamper(rng, g, rows, max_samples=3600, max_s=18000):

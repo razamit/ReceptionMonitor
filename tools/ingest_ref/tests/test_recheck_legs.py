@@ -271,10 +271,12 @@ def test_a_stay_does_not_need_every_sample_in_the_zone(lim):
 
 
 def test_a_stay_counts_only_when_every_kept_line_is_in_the_zone(lim):
-    def ride(kept):
-        rows = along(0, 18900, FAST) + [(30 + 5 * k, kept, 0, GPS) for k in range(1, 60)]
+    def ride(kept, dt=1):  # a step of 1 s is never a stand that is slow for certain
+        rows = along(0, 18900, FAST) + [(30 + dt * k, kept, 0, GPS) for k in range(1, 300 // dt)]
         return placed(lim, rows + along(340, 21000, FAST))
-    assert refused_by(ride([("a", 20000)])) == "D" and "D" not in refused_by(ride([("a", 20000), ("c", 20000)]))
+    two = [("a", 20000), ("c", 20000)]
+    assert refused_by(ride([("a", 20000)])) == "D" and "D" not in refused_by(ride(two))
+    assert refused_by(ride(two, 5)) == "D"  # a step keeps its line (rule J), so each is a stand in Q
 
 
 def test_a_visible_moving_group(lim):

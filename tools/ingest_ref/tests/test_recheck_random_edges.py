@@ -1,6 +1,7 @@
 """The rules of ticket 0050 against the slow model (recheck_slow.py), on random short rides made for
-them: stands within 5 m of a zone's edge, on the way and at both ends, and chains with a fix at rest. As in test_recheck_random.py
-the limits in seconds are small and all places and times are whole numbers, so ties are exact.
+them: stands within 5 m of a zone's edge, on the way and at both ends, chains with a fix at rest, and
+stands just after a junction. As in test_recheck_random.py the limits in seconds are small and all
+places and times are whole numbers, so ties are exact.
 
 Each new part of the rules must refuse at least 2 percent of its rides alone, else the comparison
 says nothing about it: the tests take the part away and count the rides whose answer changes."""
@@ -13,7 +14,7 @@ import pytest
 
 from ingest_ref import recheck_ends, recheck_legs
 from ingest_ref.recheck_ends import EndLimits, passes_through, stations_pair
-from ingest_ref.recheck_track import Limits, Row, parts
+from ingest_ref.recheck_track import Limits, RideTrack, Row, parts
 
 from recheck_rides import GPS, INTER, placed, refused_by
 from recheck_slow import Slow
@@ -209,3 +210,46 @@ def test_chains_from_a_fix_at_rest_equal_the_slow_model(short, ends, monkeypatch
         seen["S1 alone"] += bool(own) and not before
     print(seen)
     assert seen["S1 alone"] >= COUNT / 50 and seen["none"] >= COUNT / 5, seen
+
+
+# ---- rule J -----------------------------------------------------------------------------
+def switch_rows(rng):
+    """A train to the junction of a and b, a stand up to 60 m after it where most samples keep both
+    lines, and the train on along one of them."""
+    way = Way(rng)
+    way.fast(49400 + rng.randint(0, 100), rng.choice([1, 3, 3]))
+    x, by, on = rng.choice([4, 10, 17, 18, 21, 30, 60]), rng.choice([0, 0, 0, 2, 9, 26]), rng.choice("ab")
+    one = rng.choice([0, 0, 0.05, 0.3])  # share of samples with one line only
+    speed, end = rng.choice([0, 0, 9]), way.t + rng.choice([15, 30, 45, 45, 50, 55, 60, 65, 80])
+    while way.t < end:
+        at = x + rng.choice([0, by])
+        places = [("a", 50000 + at), ("b", at)]
+        places = [rng.choice(places)] if rng.random() < one else rng.sample(places, 2)
+        way.add(places, speed, rng.choice([5, 5, 5, 5, 10, 3]), rng.choice([GPS] * 30 + [INTER]))
+    for k in range(rng.choice([0, 1, 3, 3])):
+        way.add((on, (50000 if on == "a" else 0) + 200 + 150 * k), 30, 5)
+    if rng.random() < 0.5:
+        return way.rows
+    return [(way.rows[-1][0] - t, m, speed, source) for t, m, speed, source in reversed(way.rows)]
+
+
+def test_stands_after_a_switch_equal_the_slow_model(short, monkeypatch):
+    seen = collections.Counter()
+    for k, ride in rides(short, switch_rows, 7):
+        agree(ride, k)
+        own = refused_by(ride)
+        seen.update([own or "none"])
+        with monkeypatch.context() as m:  # every pair of kept lines counts
+            m.setattr(RideTrack, "_pairs", lambda r, i, j: [(a, b) for a in r.kept[i] for b in r.kept[j]])
+            before = refused_by(RideTrack(ride.g, _samples(ride), ride.kept, ride.limits))
+        assert set(before) <= set(own), k  # J only refuses more
+        seen["J alone"] += bool(own) and not before
+        seen["J alone, C"] += own == "C" and not before
+        seen["J alone, G"] += own == "G" and not before
+    print(seen)
+    assert min(seen[x] for x in ("J alone", "J alone, C", "J alone, G")) >= COUNT / 50, seen
+    assert seen["none"] >= COUNT / 10, seen
+
+
+def _samples(ride):
+    return [{"t_offset_s": t, "loc_source": s, "speed_mps": v} for t, s, v in zip(ride.t, ride.source, ride.speed)]
