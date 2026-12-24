@@ -1,6 +1,6 @@
 # 0025: Server re-check (C3 with F7) after the W04 second fix round
 
-Status: open. Built and compared on branch `w0025-server-recheck`, not merged; the full review is running.
+Status: done. Built, compared, fully reviewed and merged to main on 2026-12-24. Not deployed. Follow-ups: 0032, 0040, 0042, 0043, 0049, 0051 and 0052.
 Owner: package W0025.
 Source: docs/reviews/W06-review.md findings 3 and 4 (left out of the W06 fix round on
 purpose: the spec was still changing on branch `fix2-w04-legs`, merged to main as
@@ -27,12 +27,8 @@ Compared:
 
 Accepted limits: decisions 35 and 36, and "Limit of any server check" in the plan.
 
-Left before this ticket closes:
-1. ~~The mutants of stage S8, with tests for the survivors.~~ Done (report, S8-1).
-2. The full review and its findings. Both halves are written (branches review-w0025-ends and review-w0025-legs). Their finding on
-   the edge of a station zone is ticket 0050: built, compared with the model and reviewed on branch `fix-w0025-zone-edge-sql` (merge after fixes in the text, which are in).
-3. The merge to main.
-4. ~~The two new reasons for a rejection on the public method page.~~ Read and approved by the owner on 2026-12-24, in `web/src/content/pages`. Not deployed.
+All done on 2026-12-24: the mutants (report, S8-1), the full review in two halves and its findings (ticket 0050, reviewed again,
+docs/reviews/W0025-fix-review.md), the merge to main, and the method page texts, read and approved by the owner. Nothing is deployed.
 
 Not part of it, in tickets of their own: 0032, 0040, 0042, 0043, 0049, 0051 and 0052.
 

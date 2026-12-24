@@ -49,7 +49,7 @@ The app normally cuts the recording at a long slow stretch, before anything is u
 
 A long stay near a station on the way normally splits the recording into two rides on the phone, and each can be published by itself. The server rejects a ride that still has such a stay in it, because it may show time spent off the train.
 
-Two softer checks keep the ride on the server but leave it unpublished: speeds no train reaches (or a ride that hardly moves or stops for over 20 minutes), and a network that does not fit, meaning a country code other than 425, an unknown network group, or an operator that does not match the internet provider the upload came from. The 425 country code covers the Israeli and the Palestinian networks, which have their own groups on this site.
+Two softer checks keep the ride on the server but leave it unpublished: speeds no train reaches (or a ride that hardly moves), and a network that does not fit, meaning a country code other than 425, an unknown network group, or an operator that does not match the internet provider the upload came from. The 425 country code covers the Israeli and the Palestinian networks, which have their own groups on this site.
 
 ## From rides to the map
 

@@ -1,5 +1,22 @@
 # Progress
 
+## 2026-12-24: the server re-check is on main ✅ DONE
+
+Scope: W0025 to its end, Claude helpers only. No deploy.
+
+- **What it does**: the server applies the phone filter's rules again (A to H in SQL) and refuses a ride that a broken or outdated
+  filter let through. Plan docs/plans/2026-12-23-server-recheck.md, report docs/reports/W0025.md.
+- **Reviews**: the full review in two halves (docs/reviews/W0025-review-ends.md, W0025-review-legs.md), no blocker, three gaps. They are
+  closed by the zone edge rule, S1 and J (docs/plans/2026-12-24-server-recheck-zone-edge.md, ticket 0050), with a plan check before the
+  code and a full review after it (docs/reviews/W0025-fix-review.md, merge after fixes in the text). The judges of the test harness were
+  tested with planted faults; two were blind in part and are fixed.
+- **Proof**, on the merged tree: pgTAP 1,119, ingest model 365, privacy model 1,488, export 53, schema 184, web 89, the Android tests with
+  the debug build. Model against SQL on about 26,000 rides: no difference in the three new rules. Honest rides: 1,000 fresh
+  and 511 stored, none rejected. The finish of 3,600 samples takes 3.10 s (median of 10), limit 4 s.
+- **Decisions**: 35 to 38. What the check cannot stop is stated in the plans and confirmed by the owner with corrected numbers.
+- The public method page names the new reasons for a rejected ride, in English and Hebrew (not deployed).
+- Open: tickets 0040, 0051 and 0052, beside 0032, 0042, 0043 and 0049. Not run: any phone, Xcode, a hosted database.
+
 ## 2026-12-24: second field APK, the leg rule in the Android app 🟡 PARTIAL
 
 Scope: the owner asked for a version for the train ride, Claude helpers only. Nothing pushed or deployed.

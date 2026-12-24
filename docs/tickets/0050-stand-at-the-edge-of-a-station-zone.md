@@ -1,6 +1,6 @@
 # 0050: the server puts no limit on a stand at the edge of a station zone
 
-Status: open. Built, compared and reviewed on branch `fix-w0025-zone-edge-sql`; closed when it is merged. Owner: the server re-check (ticket 0025).
+Status: done. Built, compared, reviewed and merged to main on 2026-12-24 with W0025. What stays open: the plan, section 2, and tickets 0040 and 0052.
 Source: the two halves of the full review of W0025, finding 1 in both, finding 6 of the ends and finding 3 of the legs (branches review-w0025-ends and review-w0025-legs).
 
 ## Symptom
