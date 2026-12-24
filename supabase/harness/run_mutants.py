@@ -41,8 +41,8 @@ import mutants_track
 from rpcdb import DSN, REPO, RIDE_TABLES
 
 HARNESS = REPO / "supabase" / "harness"
-# The two files with most of the re-check go first.
-TESTS = sorted((REPO / "supabase" / "tests").glob("*.sql"), key=lambda p: (p.name[:2] not in ("16", "17"), p.name))
+# The files of the re-check go first.
+TESTS = sorted((REPO / "supabase" / "tests").glob("*.sql"), key=lambda p: (p.name[:2] not in ("16", "17", "18", "19"), p.name))
 FUNCTION = """select p.oid::regprocedure::text, pg_get_functiondef(p.oid) from pg_proc p
 join pg_namespace n on n.oid = p.pronamespace where n.nspname || '.' || p.proname = %s"""
 
