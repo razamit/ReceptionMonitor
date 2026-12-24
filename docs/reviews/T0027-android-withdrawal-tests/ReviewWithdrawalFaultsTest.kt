@@ -36,6 +36,8 @@ class ReviewWithdrawalFaultsTest {
     @After fun makeWritable() {
         disk.free()
         if (stuck) settingsFreed()
+        // Since the fix round: no retry of this app goes on during the next test.
+        disk.end()
     }
 
     /** Only the upload settings cannot be written: the mirror of PhoneDisk.consentFileStuck. */
@@ -98,14 +100,14 @@ class ReviewWithdrawalFaultsTest {
     }
 
     /**
-     * Shows finding 1 of the review, it does not guard against it. The disk was full for one
-     * tap only. The rider frees space, as the dialog asks. The retry is a WorkManager job
-     * that waits for a network, so on a train without reception it does not run. The process
-     * ends. The next one has uploads on with the old switch time, and the ride recorded
-     * while the switch showed off is sent.
+     * Showed finding 1 of the review. Since the fix round (57027dd) the app saves again by
+     * itself, 5 seconds after the tap at the earliest. This test ends the process within
+     * milliseconds of the disk being free, so it now shows what is left of finding 1: a
+     * process that ends before the first try comes back with uploads on, and the ride
+     * recorded while the switch showed off is sent. It does not guard against it.
      */
     @Test
-    fun aSwitchOffIsForgottenAlthoughTheDiskWasFreeAgainLongBeforeTheProcessEnded() = runBlocking<Unit> {
+    fun aSwitchOffIsStillForgottenWhenTheProcessEndsBeforeTheFirstTry() = runBlocking<Unit> {
         agreeAndSwitchOn()
         // As if it was switched on long ago: the disk holds a time that covers the next recording.
         PrefsUploadSettingsStore(app).setEnabledSince(0)

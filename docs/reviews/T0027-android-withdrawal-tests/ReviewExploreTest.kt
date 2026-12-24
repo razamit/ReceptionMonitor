@@ -8,6 +8,8 @@ import com.rzailabs.receptionmonitor.upload.queue.IngestCall
 import com.rzailabs.receptionmonitor.upload.queue.RideStatus
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -26,6 +28,11 @@ import org.robolectric.util.ReflectionHelpers
  * [withdraw] is a copy of AppContainer.withdrawConsent, with its launched job as the step
  * FINISH, and [on] has the guard of MainActivity.onToggleUpload.
  *
+ * Since the fix round (57027dd) the coordinator has a retry of its own. Its loop gets a scope
+ * that is already cancelled here, so it never runs by the clock. One try of it is the step
+ * RETRY, which may come whenever something is unsaved: the same call as the loop's, on the
+ * walking thread. The loop's waits and its thread are in ReviewRetryRaceTest.
+ *
  * Checked after every step, against what the rider was told:
  * - A chunk or finish call starts only while the last word of the rider is consent given and
  *   switch on. A tap that failed counts as off.
@@ -43,7 +50,7 @@ class ReviewExploreTest {
     private val settingsFile = File(dir, "upload_settings.xml")
 
     enum class Mode { FREE, FULL, CONSENT_STUCK, SETTINGS_STUCK }
-    enum class Act { OFF, ON, WITHDRAW, FINISH, ACCEPT, RUN, KILL, VERSION, FREE, FULL, CONSENT_STUCK, SETTINGS_STUCK }
+    enum class Act { OFF, ON, WITHDRAW, FINISH, ACCEPT, RUN, RETRY, KILL, VERSION, FREE, FULL, CONSENT_STUCK, SETTINGS_STUCK }
 
     private var mode = Mode.FREE
     private var now = 1_000L
@@ -60,7 +67,7 @@ class ReviewExploreTest {
         val upload = UploadCoordinator(
             service = app.service, settings = settings, rides = app.container.store, privacy = { null },
             recording = { false }, consent = { consent.maySend() }, appVersionCode = 7,
-            header = { error("unused") }, schedule = {},
+            header = { error("unused") }, scope = CoroutineScope(Job().apply { cancel() }), schedule = {},
         )
         var finishPending = false
     }
@@ -231,6 +238,20 @@ class ReviewExploreTest {
                 }
                 null
             }?.let { return it }
+            Act.RETRY -> {
+                val shown = p.upload.enabled.value to p.consent.isGranted()
+                val e = runBlocking { runCatching { p.upload.finishWithdrawal() }.exceptionOrNull() }
+                retries++
+                if (shown != (p.upload.enabled.value to p.consent.isGranted())) return "a retry changed what the screen shows"
+                if (e == null) {
+                    if (p.upload.switchOffUnsaved || p.settings.withdrawalPending) return "a retry ended well and something is still unsaved"
+                    if (diskUploadsOn != p.upload.enabled.value) return "a retry saved, and the disk does not say what the switch shows"
+                    if (diskNote) return "a retry saved, and the note of the withdrawal is still on the disk"
+                    // The switch is on the disk now, so a process end may not bring it back.
+                    m.warnedSwitch = false
+                    retriesSaved++
+                } else if (e !is IOException) return "a retry threw $e"
+            }
             Act.KILL -> {
                 // The next process finds the old file under its backup name and takes it.
                 if (mode == Mode.CONSENT_STUCK || mode == Mode.SETTINGS_STUCK) setMode(Mode.FREE)
@@ -266,6 +287,7 @@ class ReviewExploreTest {
             Act.OFF, Act.ON, Act.WITHDRAW -> p.consent.isGranted()
             Act.ACCEPT -> !p.consent.isGranted()
             Act.FINISH -> p.finishPending
+            Act.RETRY -> last != a && (p.upload.switchOffUnsaved || p.settings.withdrawalPending)
             Act.RUN, Act.KILL, Act.VERSION -> last != a
             Act.FREE -> mode != Mode.FREE && !isModeChange(last)
             // From a free disk only: another kind of failure comes after it was free again.
@@ -276,6 +298,8 @@ class ReviewExploreTest {
     private var nodes = 0
     private var leaves = 0
     private var sends = 0
+    private var retries = 0
+    private var retriesSaved = 0
     private var cut = false
     private val found = linkedMapOf<String, Pair<List<Act>, Int>>()
     private var deadline = 0L
@@ -307,11 +331,12 @@ class ReviewExploreTest {
         val t0 = System.nanoTime()
         explore(emptyList(), depth)
         val report = buildString {
-            appendLine("REVIEW-EXPLORE depth=$depth nodes=$nodes full sequences=$leaves runs that sent=$sends cut by time=$cut seconds=${(System.nanoTime() - t0) / 1_000_000_000}")
+            appendLine("REVIEW-EXPLORE depth=$depth nodes=$nodes full sequences=$leaves runs that sent=$sends retries=$retries of which saved=$retriesSaved cut by time=$cut seconds=${(System.nanoTime() - t0) / 1_000_000_000}")
             for ((what, v) in found) appendLine("REVIEW-EXPLORE FOUND ${v.second}x: $what, first after ${v.first}")
         }
         println(report)
         assertTrue("the control: with consent and the switch on a run sends", sends > 0)
+        assertTrue("the control: a retry saves", retriesSaved > 0)
         assertTrue(report, found.isEmpty())
     }
 }
