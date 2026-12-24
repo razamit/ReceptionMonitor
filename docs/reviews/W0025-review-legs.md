@@ -2,14 +2,17 @@
 
 Reviewer: Fable 5.2 (high), a fresh helper. Branch `review-w0025-legs`, from 1f9cbbc. Written 2026-12-24.
 
-**State: not finished.** S1 and S2 are done. S3 (the judges in the harness) is open: three files read once, nothing
-run. A second reviewer of the same kind took over after S1, when the first reached its context limit. The lists at the
-end say exactly what was run, what was only read and what is open.
+**State: not finished, close to it.** S1 and S2 are done. S3 is done in part: O1 is measured, the two judges of the
+older filters are tested on made-up input, O2 is read only, and no fault was planted in the database under a judge.
+Three reviewers of the same kind worked on this half in turn; the second stopped at its context limit inside S3.
+The lists at the end say exactly what was run, what was only read and what is open.
 
-**Verdict so far.** No blocker. Rules C, D, F and G do what section 1 of the plan says on every ride sent, the plan's
-rules follow from SPEC.md F5, F8 and section 5, and the finish refuses on every null, empty part and error that I could
-make. Finding 1 is treated as should fix by the conductor and is not worked on here. Finding 3 is a note of the same
-kind, small for a phone that runs the app. No verdict on the whole half yet: the harness judges are not reviewed.
+**Verdict for this half: merge is possible from this half's side, with finding 1 as should fix.** No blocker. Rules
+C, D, F and G do what section 1 of the plan says on every ride sent, the plan's rules follow from SPEC.md F5, F8 and
+section 5, and the finish refuses on every null, empty part and error that I could make. Finding 1 is treated as
+should fix by the conductor and is not worked on here. Findings 3 and 4 are notes: 3 is the same mechanism as 1 at a
+junction, small for a phone that runs the app; 4 is a gap in one judge. The doubt O1 about the judge of `broken` did
+not hold. The verdict rests on judges that I tested from the outside only: what is open in S3 is listed below.
 
 ## Method
 
@@ -93,6 +96,18 @@ kind, small for a phone that runs the app. No verdict on the whole half yet: the
   published (a track stop may last 480 s), and five more where G caps it at 600 s. It is the same mechanism as
   finding 1, a rule that allows on one kept line while the rule that refuses needs all of them. The plan for finding 1
   should say whether it covers this place too, and the plan's sentence about 32 m should be corrected.
+
+### 4. The judge `stay` of the older filters looks at one run at a time (note; seen running, a hand-made ride)
+
+- File: `supabase/harness/older_predicates.py`, `Seen.stay` over `Seen.stretches`, which go run by run.
+- Ride (`s3_predicates.py`): stored recording `g0190`. Today's filter makes two rides, to Sderot and from Sderot,
+  1,700 s apart. Between them the recording has 287 off fixes, 9 ticks without a fix and 43 on fixes, all 43 in
+  Sderot's zone, in two runs. A ride made by hand from both rides and those 43 fixes holds fixes in one zone 1,690 s
+  apart, with no moving fix between. F5 rule 2 condemns that. `look` condemns nothing, because each run by itself
+  holds less than 180 s in the zone.
+- Why a note: no stored filter makes such a ride, since a leg stays inside one run. If an older filter did, a ride
+  the database takes would be printed under "not condemned" and not counted as a failure. I did not send this ride
+  to the database (the hand-made rows have no coordinates).
 
 ## Checked and found right
 
@@ -181,6 +196,26 @@ kind, small for a phone that runs the app. No verdict on the whole half yet: the
 - Without the node distances of the version the train ride is still accepted. That is right: it stays on one line
   and needs no node. A step over a junction would have no path and refuse.
 
+**The judges (S3, run without a database):**
+- O1, the reason "within the position slack" (`o1_stored.py`, `o1_honest.py`). The doubt was that the model at
+  `position_tol_m` 0 refuses many honest rides, so that the reason would excuse a ride for something that has nothing
+  to do with its stay. It does not: of the 690 stored expected rides, rounded as an upload rounds, the model at 0
+  refuses none of the 511 on real geometry and 3 of the 179 synthetic ones (`e-f4-advance_60m-under`,
+  `e-f5-station_step_meeting_point-at` by C, `e-f6-overshoot_end_300m-under` by H; each is built to lie on a limit).
+  At 1 m and 2 m it refuses none. 14 random honest rides of the generator: none at 0, 1 or 2.
+- `older_filters.judge` on made-up answers (`s3_judge_prefix.py`), nine cases, all as they should be: a condemned
+  ride that is taken or quarantined is a failure; a listed ride passes only with exactly its listed fault, only under
+  the two filters that list it and only when accepted; a slow end passes only when the ride is accepted.
+- `ingest_gen/slow_end.py` (`s3_slow_end.py`), ten cases: 15 s of interpolated samples beside a fast gps sample at
+  either end give the seconds; 16 s, a gps or extrapolated sample among them, a slow fix, a fix without a speed, an
+  interpolated fix, a stretch in the middle and a stretch with a hole give none.
+- `older_predicates.look` (`s3_predicates.py`), every seventh stored case of real geometry: none of 80 rides of
+  today's filter is condemned. Of 11 rides joined by hand over a break at a station, 9 are condemned (`stay` in all 9,
+  `slow into a zone` too in 5). One of the other two is right, a break of 140 s. The last is finding 4.
+- Read: `recheck_checks.py`, `recheck_cases.py`, `older_filters.py`, `older_predicates.py`, `slow_end.py`. In
+  `run_prefix` a run without any condemned ride counts as a failure, and a ride that is not condemned fails only on
+  an answer that is neither accepted, quarantined nor a hard refusal.
+
 ## Not checked
 
 - S2: an error raised inside a rule was made at `track_step` only. The ingest function's answer to a finish that
@@ -190,14 +225,17 @@ kind, small for a phone that runs the app. No verdict on the whole half yet: the
   line only clips at a corner can be missing. A line that comes near itself is kept once, as the server does.
 - S2: finding 3 at ticks other than 5 s. Ticket 0040 settles that there is no minimum spacing; with a tick every
   second two kept positions 2 m apart are enough for rule C, and I did not count those places apart from the totals.
-- **S3, open:** `older_filters.py` and `older_predicates.py` were not read. `recheck_checks.py`, `twin.py` and
-  `slow_end.py` were read once, and no fault was planted in any judge.
-- **O1, a doubt to test first in S3:** the judge of `broken` accepts the reason "within the position slack" when the
-  model refuses the ride with `position_tol_m` 0, by any rule. If the model at 0 also refuses many honest rides, for
-  reasons that have nothing to do with the stay, this reason waves through rides it should stop. Test: run
-  `refused_by(g, samples, cfg, position_tol_m=0)` over the stored expected rides and count the refusals.
-- **O2, read only:** `RecheckReport._rounding` clears every problem of a case when the answer counts as rounding, the
-  differences in the other fields of the state too.
+- **S3, open: no fault was planted in the database under a judge.** I did not run `run_model_cases.py` with the
+  kinds `honest`, `recheck` and `broken` or `run_privacy_fixtures.py` in the mode `prefix` against a database with a
+  weakened rule. The mutant runs of the unit do that; I did not read their results. The machine's load stood at 40
+  and the heavy lock was taken the whole time.
+- **O1, the planted fault** was not made: a ride that should be stopped, given to `why_it_passes`. The measurement
+  above says that an unrelated refusal at 0 is rare, not that the reason is tied to the stay of the ride.
+- **O2, read only:** `RecheckReport._rounding` clears every problem of a case when the database's answer is one of
+  `near` and the model on the full track gives it. A second difference in the same case, in a field other than the
+  check and the stations, would go with it. It can hide only a fault that shows on rounding rides alone, at most 2
+  percent of the rides. Not run. `twin.py` was read once by the first reviewer and not tested.
+- O1 on the stored rides used the bundle each case names, the synthetic ones included, not only the latest geometry.
 - The model itself (`ingest_ref/recheck_legs.py`, `recheck_track.py`) and how it places samples on the phone bundle.
 - Rules A, B, E, H, migration 300400 and the two accepted limits: the other reviewer's half.
 - The lock `/tmp/rm-heavy.lock` was held by the mutant runs the whole time. The 990 random rides ran without it, in two

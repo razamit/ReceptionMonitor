@@ -20,3 +20,7 @@ change nothing in it: what they write is rolled back or sits in temp tables. Run
 | `twolines.py <version>` | step 2: how far apart the kept positions lie by track and how the zones see them; writes `/tmp/rv-legs/res.<version>.json` |
 | `twolines_phone.py` | step 3: which of them lie on a phone bundle line |
 | `s2_junction.py`, `s2_junction2.py`, `s2_junction3.py` | the rides of finding 3 through the RPCs, and finding 1 with the soft check C4 |
+| `o1_stored.py [seconds] [shard/shards]` | O1: the stored expected rides through the model's rules with `position_tol_m` as configured and at 0, 1 and 2; no database |
+| `o1_honest.py <seed> <count> <seconds>` | O1: the same on random honest rides of the generator |
+| `s3_judge_prefix.py`, `s3_slow_end.py` | `older_filters.judge` and `ingest_gen/slow_end.py` on made-up input |
+| `s3_predicates.py [seconds]` | `older_predicates.look` on today's rides and on rides joined by hand over a break |
