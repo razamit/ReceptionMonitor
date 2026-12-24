@@ -1,7 +1,7 @@
 # 0050: the server puts no limit on a stand at the edge of a station zone
 
 Status: open, plan written. Owner: the server re-check (ticket 0025).
-Source: the two halves of the full review of W0025, finding 1 in both (branches review-w0025-ends and review-w0025-legs).
+Source: the two halves of the full review of W0025, finding 1 in both, finding 6 of the ends and finding 3 of the legs (branches review-w0025-ends and review-w0025-legs).
 
 ## Symptom
 A ride with gps samples that stay for a long time between the edge of a station zone and 3 m inside it passes rules
@@ -14,6 +14,11 @@ A to H. The same holds at the first and last station of the ride.
 - Two stops of 470 s on open track pass when the first one lies within 3 m of a zone: its own samples start the sum of rule C again.
 - Cause: rule C grows the zone by 3 m, rule D shrinks it by 3 m, rule G takes it as it is, and rule H rules a station out only by a
   sample 10 m inside. Each is right by itself; together nobody counts the time.
+
+- Two smaller gaps of the same kind, handled in the same plan as rules of their own. *A slow end with a fix at rest*: 15 s after the last
+  train fix a gps sample at rest, then 15 s of interpolated samples, 30 s in all, passes rule C as F7 chain (ends review, finding 6).
+  *A stand just after a switch*: the position keeps two lines up to 42 m apart by track, so a phone at rest looks fast, and 1,195 s at
+  `east` 21 m after `coast` km 76.368 are accepted (legs review, finding 3).
 
 ## Why it matters
 It is a stay of a real person at a real place, and it needs only an app with an outdated or faulty filter. The filter in the

@@ -2,7 +2,7 @@
 
 Ticket 0050. Written 2026-12-24. Plan only, no code yet. A risky unit (privacy): a fresh helper checks this plan, and
 another one reviews the finished work. It changes `docs/plans/2026-12-23-server-recheck.md` ("the plan" below), rules
-C, D and H. All words are used as defined there: gps step, part, row, slow for certain, stop, chain, `e`.
+C, D and H. Sections 1 to 7 are the zone edge; two smaller rules of their own follow, S (section 8) and J (section 9). All words are used as defined there: gps step, part, row, slow for certain, stop, chain, `e`.
 
 **The gap** (both halves of the full review, finding 1). A gps sample from the edge of a zone to `e` (3 m) inside it is in
 the station for C, not in it for D, and inside a zone for G. Nobody counts it: 3,000 s passed the hard checks. (A stand at exactly
@@ -183,4 +183,86 @@ Each is one helper run under 150k tokens and ends with passing tests and a commi
   *End*: ready for a full review of this unit by a fresh helper.
 
 ## 7. Questions for the owner
-None. The rule publishes nothing new and refuses no honest ride. Section 3 is for his information.
+None. The rules publish nothing new and refuse no honest ride. Section 3 is for his information.
+
+## 8. Rule S: the F7 chain ends where the train is certain (ends review, finding 6)
+A rule of its own, with its own tests and mutants. It changes only what counts as **chain** in C.1, D and D1.
+
+**The gap.** Counted from one end of the ride, the chain of C.1 can reach the other end. Then the step of up to 15 s into a last gps
+sample at rest is chain and passes at any pace, and the 15 s of interpolated samples follow: 30 s with a real fix at rest
+among them. Decision 36 accepts 15 s with no gps sample among them. The rule below closes it; the text of decision 36 stays.
+
+**The rule.** A step is chain towards the end of the ride when it is so today, and also
+- **S1**: its inner sample has a speed of 8 or more, or none (today only the outer one is asked, here and farther out);
+- **S2**: its inner sample does not come before the last sample of the last *sure group*. A ride without one has only S1.
+The mirror image counts at the start: no chain step ends after the first sample of the first sure group.
+
+**Sure group**: at least `f4_min_fixes` [3] gps samples with no sample of any source between them, each with a speed of 8 or more, each
+step with `D < 15`, every sample with one kept line, the same for all, every step in the same direction and longer than `2e`,
+and a summed `L` of at least `f4_min_advance_m` [60] + `2e`.
+
+**Why no output fails.** *S2.* A sure group lies in a moving group of the filter (F4). An off fix in between would show as an interpolated sample
+(F8). `D < 15` proves a true gap under 15 s, and the slacks prove the direction and the 60 m on the phone's own line. A
+ride is part of one leg, a leg runs from its first moving fix to its last, and the chain of F7 step 1 lies wholly outside of these two:
+after G at the arrival, before G at the departure. So no chain step of the filter lies inside of a sure group. *S1.* The inner
+sample of a chain step is a chain fix or G. G is a moving fix, and a chain fix has a speed of 8 or more or none.
+- *A chain that ends in the ride, and F6.* F6 cuts ticks and adds none, so the order of chain, G and groups stays.
+- *A ride without speeds, or one that F6 cut down to chain fixes.* It has no sure group, so S2 asks nothing.
+- *The reviewer's direction* (stop at the last visible moving group) goes too far. A row with the first or last gps sample is a visible group with any
+  length, also when it is chain. In a ride cut down to chain fixes with a speed at every second one, the steps after that
+  row would be tested by position. The filter goes by the speed field there and publishes them. Argued from F7 step 1; no such recording was built.
+
+**Measured**: the reviewer's rides (a last sample at rest with speed 0, without a speed, and the mirror image) go from accepted to C. The ride
+with only the accepted 15 s passes. Honest rides: table in section 10.
+
+**Left open.** A last sample at rest **without a speed**, in a ride without any sure group (a missing speed at every second fix, for
+example), still passes: 15 s and then the 15 s of decision 36. It cannot be refused by this argument: the filter publishes the same samples when they are
+F7 chain. Both apps send a speed with nearly every fix, so for them this is theory.
+
+## 9. Rule J: a step keeps its line (legs review, finding 3)
+The zone edge rule does **not** cover this place: it is outside every zone. Rule J does, and is one condition in one function.
+
+**The gap.** Just after a switch a position keeps both lines, `m` metres after it on each, so its two kept positions lie `2m` apart by
+track. The step between two samples there gets the longest pair, so a phone at rest looks fast: C is silent from 34 m on, G from 40 m.
+
+**The rule.** `L` of a step between two **gps** samples next to each other is the longest over their pairs of kept positions, as today, but a pair on two different
+lines counts only when the later sample does not keep the line of the earlier one. Any other step stays as it is. It holds wherever
+`app.position_step` is used: B, C, G, the groups and the chain. A5 and F take their metres elsewhere and do not change.
+
+**Why no output fails.** F8a: an on fix stays on the line of the on fix before it while that line is less than 15 m
+(`f8_line_switch_m`) farther than the nearest. The uploaded place is the fix put on its line. When that place keeps another line, it is
+at most 4 m from it on the server's track, and at most 3 m of simplification come on top. The fix itself is then at most 7 m
+farther from that line than from its own. So when the later sample keeps the filter's line of the earlier one, the filter placed it there. The filter's own pair is always
+among those that count, and the longest of them is at least as long. Two gps samples next to each other are on fixes next to
+each other in one run, so F8a's "previous on fix" is the earlier one. For an interpolated sample F8a does not hold (F8 walks the path over the junction), so it is left out.
+
+**Measured**: at the bundle position 21 m along `east`, stands of 500 s (C), 1,195 s and 3,000 s (C and G) go from accepted to refused.
+**Left open**: nothing for positions the app uploads. A stand there is then limited like any on open track.
+
+**Correction of the old plan**, section 1, "Line". The sentence "two kept positions are more than 32 m apart by track in one place only [...] inside a
+station zone" is wrong: its scan took points on the full track. New text: "Of the positions a phone can upload (on its bundle line, 5 decimals), 98 outside
+every zone keep two lines, up to 42.0 m apart by track, six of them 34 m or more: after the switches at `coast` km 76.368 and
+`a1` km 6.814. Rule J keeps a stand there from looking fast."
+
+## 10. S and J: measurements, work, tests
+Each rule alone and all three together, on fresh seeds (960000000 and up):
+
+| Honest rides | Count | S alone | J alone | all three | with an F7 run | with a sample on two lines |
+|---|---|---|---|---|---|---|
+| stored expected rides | 690 | 0 | 0 | 0 | 108 | 15 |
+| fresh honest | 782 | 0 | 0 | 0 | 249 | 48 |
+| track stops within 45 m of a junction | 5 | 0 | 0 | 0 | 0 | 3 |
+| runs into underground stations, speeds taken out | 40 | 0 | 0 | 0 | 3 | 2 |
+
+The columns S, J and all three count refused rides. The runs were still going when this was written.
+
+**Work.** S: `app.chain_length` stays; `leg_recheck` caps `chain_start` and `chain_end` by the first and last sure group, found in the loop that finds the
+visible groups, and by S1. J: `app.position_step` in `20261223300150_w0025_ride_positions.sql`, edited in place for the reasons of
+section 4. In the model `chain_steps` and `RideTrack.step`, in the slow model the same two by definition. No new track step in either, J saves some.
+**pgTAP 20** gets for S: the reviewer's six rides, both ways round; a sure group with 2 samples, with an interpolated sample inside, with `D` 14 and 15, with
+65.9 and 66 m. For J: the stand at the switch (500 s, C), a train that changes lines there (passes), an earlier sample whose line the later one does
+not keep (the long pair counts), an interpolated neighbour (unchanged).
+**Random rides**: `test_recheck_random.py` has samples with two lines and chains already; 2 percent each must be refused by S alone and by J alone.
+**Mutants**: S1 off, S2 off, first for last group, `D <= 15`, no `2e`, interpolated samples allowed; J for every source, J with earlier and later exchanged, J off.
+**Stopping points**: S and J go into Z1 and Z2 as commits of their own, after the zone edge. If a run gets long, Z1b and Z2b hold them.
+**Records**: decision 36 stays word for word. Ticket 0050 names all three findings.
