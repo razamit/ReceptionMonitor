@@ -1,0 +1,25 @@
+# 0050: the server puts no limit on a stand at the edge of a station zone
+
+Status: open, plan written. Owner: the server re-check (ticket 0025).
+Source: the two halves of the full review of W0025, finding 1 in both (branches review-w0025-ends and review-w0025-legs).
+
+## Symptom
+A ride with gps samples that stay for a long time between the edge of a station zone and 3 m inside it passes rules
+A to H. The same holds at the first and last station of the ride.
+
+## Evidence
+- Coast line, Caesarea's zone starts at 73532 m. A fix every 5 s, speed 0: a stand of 1,150 s at 73533 is accepted, 3,000 s to and fro
+  between 73530.3 and 73533.7 too. At 73537 rule D refuses it, at 73527 rule C.
+- 1,150 s of gps samples 1 m inside the zone of the ride's last or first station are accepted, and 175 s at 8 m inside.
+- Two stops of 470 s on open track pass when the first one lies within 3 m of a zone: its own samples start the sum of rule C again.
+- Cause: rule C grows the zone by 3 m, rule D shrinks it by 3 m, rule G takes it as it is, and rule H rules a station out only by a
+  sample 10 m inside. Each is right by itself; together nobody counts the time.
+
+## Why it matters
+It is a stay of a real person at a real place, and it needs only an app with an outdated or faulty filter. The filter in the
+apps today never publishes such a ride. It is rare: about 450 m of track in all, with the phone at nearly the same place all the time.
+
+## Scope to decide
+Nothing for the owner. The rule, its proof, the measurements and the work are in
+`docs/plans/2026-12-24-server-recheck-zone-edge.md`. A fresh helper checks the plan before any code.
+What stays open after it is in section 3 there; the part with a sample every second belongs to ticket 0040.
