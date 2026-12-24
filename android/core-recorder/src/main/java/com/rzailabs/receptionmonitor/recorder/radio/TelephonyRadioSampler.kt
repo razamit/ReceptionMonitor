@@ -20,7 +20,8 @@ import kotlinx.coroutines.withContext
  * listeners then move to the new SIM and all old values are dropped), asks for fresh
  * cell info through the [CellInfoPacer], reads the default network, and builds the
  * reading with [RadioReadingBuilder] and the network identity of the data SIM, with the
- * operator name cleaned by HeaderText (ticket 0004).
+ * operator name cleaned by HeaderText (ticket 0004). The identity does not depend on the
+ * reading: a tick whose radio counts as not read keeps it.
  *
  * Listeners are registered one by one. One the platform refuses is counted
  * ([listenerRefusals], [refusedListeners]), logged by the port, and tried again on a
@@ -76,8 +77,8 @@ class TelephonyRadioSampler(
                 if (subId != boundSubId) bindTo(subId) else retryRefused(subId)
                 val cells = pacer.fresh(subId)
                 val transport = port.defaultTransport()
-                RadioReadingBuilder.build(cells, listeners.current(), transport, clock.elapsedMs(), config)
-                    ?.let { RadioSample(it, identity(subId)) }
+                val radio = RadioReadingBuilder.build(cells, listeners.current(), transport, clock.elapsedMs(), config)
+                RadioSample(radio, identity(subId))
             }
         }
     }

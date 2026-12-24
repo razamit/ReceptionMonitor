@@ -16,6 +16,13 @@ cancelled.
 Ticks without a radio reading in exactly the slow, poor coverage moments the project
 measures.
 
+Since ticket 0027 a timeout can also hide a real loss of service
+(`docs/reviews/T0027-apps-review.md`, finding 5). A "no service" that the listener has
+already reported is dropped with the rest of the tick. Before, such a tick went out as no
+service by accident; now it is unknown, and an unknown stretch ends a dropout. If most ticks
+of a tunnel time out, the dropout shrinks or disappears. This comes from reading the code.
+How often it happens needs the device check below. Settle it before dropout numbers are used.
+
 ## Scope to decide
 - Cache the network identity for some seconds (it changes rarely; drop the cache on a
   data SIM switch). Small, inside `TelephonyRadioSampler`.

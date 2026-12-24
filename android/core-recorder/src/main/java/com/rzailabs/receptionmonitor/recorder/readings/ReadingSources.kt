@@ -28,7 +28,8 @@ interface RadioSampler {
     }
 }
 
-data class RadioSample(val radio: RadioReading, val network: NetworkIdentity? = null)
+/** One answer of the sampler. [radio] is null when the radio was not read, which is not "no service". */
+data class RadioSample(val radio: RadioReading?, val network: NetworkIdentity? = null)
 
 /**
  * Results of the active tests (W13). The tests run on their own schedule; at each

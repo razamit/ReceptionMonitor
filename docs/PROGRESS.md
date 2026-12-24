@@ -1,5 +1,24 @@
 # Progress
 
+## 2026-12-24: second field APK, the leg rule in the Android app 🟡 PARTIAL
+
+Scope: the owner asked for a version for the train ride, Claude helpers only. Nothing pushed or deployed.
+
+- **Field APK**: dist/ReceptionMonitor-field-2026-12-24-4debeb5.apk (debug, not in git), guide
+  docs/field/2026-12-24-android-field-test.md. No server address in it, so it uploads nothing.
+- Merged to local main: the leg rule, F7 profile and geometry 2026-12-20.3 (decisions 30 and 34), the Android
+  filter port (docs/reviews/W11-leg-port-review.md, verdict merge), ticket 0027 on Android
+  (docs/reviews/T0027-android-withdrawal-review.md, verdict merge), ticket 0041 on Android, a 5 hour ride
+  that a late last tick could lose, and the F6 station clip fix in SPEC.md and the model.
+- Found on the way: the privacy model could publish samples inside a ride's own end station zone when the
+  underground rule named that station. The Android port was right, iOS had the fault and is fixed on its branch.
+- Proof: 440 Android tests, 0 failed; 850 of 850 stored cases; 641 airport cases equal to the model; model
+  1,486 tests; 5,974 generated recordings, 0 failures; upload, resend and delete end to end against a local
+  stack (207 and 67 samples accepted).
+- Not on main yet: iOS (port-legs-ios, full review running), the server re-check (w0025-server-recheck, stage
+  S5b running, then S6 to S8 and its full review).
+- Not run: any phone, Xcode, a release build. New tickets 0042 to 0046.
+
 ## 2026-12-22: overnight build on the Linux server 🟡 PARTIAL
 
 Scope: owner asked to build everything here and test what can be tested, Claude helpers

@@ -1,6 +1,6 @@
 # 0041: two ticks within one second make the server refuse the whole ride
 
-Status: fixed on branches, not merged yet: Android f6558da (t0041-android), iOS e99b532 (port-legs-ios).
+Status: Android fixed and merged (f6558da). iOS fixed in e99b532, on port-legs-ios, not merged yet.
 Source: docs/reviews/W0025-model-review.md (branch review-w0025-model), read in the code by the conductor.
 
 ## Symptom
