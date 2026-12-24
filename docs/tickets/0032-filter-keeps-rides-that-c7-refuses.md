@@ -1,7 +1,12 @@
 # 0032: the filter keeps a ride that the server's C7 refuses
 
-Status: open. Found by the third W04 review (`docs/reviews/W04-round3-mutants.md`, M1). In this
+Status: open, with the owner: the choice under "Scope to decide". Found by the third W04 review (`docs/reviews/W04-round3-mutants.md`, M1). In this
 round only the wording of invariant 7 and its check changed, no behaviour.
+
+**2026-12-24.** C7 is built on branch `w0025-server-recheck` (ticket 0025, `app.slow_stretch_s`), not merged. So the
+refusal described here is real there: the other rules of the re-check let such a crawl pass, up to 600 s it is accepted,
+and above that C7 alone refuses it (`tools/ingest_ref/tests/test_recheck_honest.py`, pgTAP 17). The re-check works with all five options
+below: 1 to 4 change nothing on the server, 5 is a config value or a small change in one function.
 
 ## Symptom
 A train crawls for more than 600 s on open track and the phone's speed field reads 8 m/s or more
