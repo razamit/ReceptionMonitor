@@ -262,7 +262,10 @@ its last one.
 - *The pair.* Each station that passes at the start is paired with each that passes at the end, the two being
   different after merging. The pair with the least sum of the two distances from the ride's outer samples to the
   zones wins. On equal sums the pair whose `from` comes first in the bundle's order of stations wins, then the one
-  whose `to` does.
+  whose `to` does. *(S5)* The SQL orders by station id, byte by byte: the bundle holds its stations in that order in
+  all three versions.
+- *No path (S5).* A kept position without a path to a station is not near it, a pair without a path fails A2 to A5, and
+  a chain step without one fails B. So a ride on a line that cannot be reached is refused. Nothing raises.
 
 ## 2. What the prototype showed
 The honest rides below are from the model of S2 and S3. The rest of this section is from a throwaway Python version of rules
@@ -353,15 +356,21 @@ Four migrations written by hand, after 20261223200000. None edits an applied fil
 - The check on `app.ride_stubs.check_name` allows `C7`. It must come before the function that answers C7, or the stub
   insert fails.
 
+**`20261223300150_w0025_ride_positions.sql`** *(S5: split off for its size)*,
 **`20261223300200_w0025_recheck_ends.sql`** and **`20261223300300_w0025_recheck_legs.sql`**
 
 | Function | File | State |
 |---|---|---|
-| `app.ride_positions(p_ride_id)` | ends | new: sample index, offset, source, speed, kept lines and chainages; one `track_candidates` per sample |
-| `app.steps_slow(...)` | ends | new: the row test, for A5 and C |
-| `app.filter_recheck_f7` | ends | replaced: rules A, B, E for one end and one candidate station |
-| `app.filter_recheck_ends` | ends | replaced: A0, then the C3 pair over candidates that pass A, B, E |
-| `app.in_other_zone` | ends | dropped, after rule A3 covers it |
+| `app.ride_positions(p_geom_version, p_samples)` | positions | new: offset, source, speed, kept lines and chainages per sample, as an array of `app.ride_position`; one `track_candidates` per sample. *(S5)* It takes the samples and not a ride id, so tests and the harness need no ride in the tables |
+| `app.station_places`, `app.place_lines` | positions | *(S5)* new: the merged stations of `f6_same_place`, their zones and track points |
+| `app.position_step`, `app.steps_slow(...)` | positions | new: the step of two samples, and the row test, for A5, B and C |
+| `app.near_stations`, `app.in_station_zone` | positions | *(S5)* replaced: places and kept lines in place of one point |
+| `app.filter_recheck_f7` | ends | replaced: rules A and E for one end and one candidate station; *(S5)* returns the names of the conditions that fail |
+| `app.filter_recheck_chain` | ends | *(S5)* new: rule B for one end; it does not depend on the station |
+| `app.filter_recheck_ends` | ends | replaced: A0, B, then the C3 pair over candidates that pass A and E |
+| `app.filter_recheck_points` | ends | *(S5)* replaced: the C3 of chunk 0 with the same limit and lines |
+| `app.in_other_zone` | ends | dropped, rule A3 covers it |
+| `app.ride_route` | ends | *(S5)* replaced: a merged id finds a route that stops at another station of the place |
 | `app.leg_recheck(...)` | legs | new: rules C, D, F in one pass, returns true or false |
 | `app.slow_stretch_s(...)` | legs | new: rule G |
 | `app.finish_check` | both | replaced: C2, C3 (ends); the second file adds the legs and C7, in this order |
@@ -513,7 +522,7 @@ after steps 1 and 2 of section 6.
 - *End state*: the tables are filled, `track_step` reads them, no check has changed.
 
 **S5. The ends in SQL.**
-- *Files*: migration 300200 (A, B, E, H), pgTAP 16 and 09.
+- *Files*: migrations 300150 and 300200 (A, B, E, H), pgTAP 16 and 09.
 - *Tests*: `supabase test db`, `expected` refuses nothing, `raw` passes, `app.ride_route` finds the merged station.
 - *End state*: a false run is refused; the rules along the ride are still open.
 
