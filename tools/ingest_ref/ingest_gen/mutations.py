@@ -192,12 +192,47 @@ def asn_mismatch(rng, ride, g, now):
         s.pop("probe_err", None)
 
 
+def _edge_stand(ride, i, where, g):
+    """1,150 s at rest at `where`, 5 s after sample i, with a sample every 10 s: under the 1,200 s of C4."""
+    smp = ride["samples"]
+    lat, lon = g.latlon(where)
+    t = smp[i]["t_offset_s"] + 5
+    for s in smp[i + 1:]:
+        s["t_offset_s"] += 1155
+    smp[i + 1:i + 1] = [dict(copy.deepcopy(smp[i]), t_offset_s=t + k, lat=round(lat, 5), lon=round(lon, 5),
+                             loc_source="gps", accuracy_m=8, speed_mps=0) for k in range(0, 1151, 10)]
+    _rebase(ride)
+
+
+def edge_end(rng, ride, g, now):
+    """Ticket 0050: the ride goes on to 1 m inside the zone it ends beside, and stands there. In NAMED,
+    as the next one is, so that the seeded fixtures stay as they are."""
+    line, m = _pos(g, ride["samples"][-1])
+    edges = [(abs(edge - m), edge + inward) for st in g.stations for on in st.on if on["line"] == line
+             for edge, inward in zip(on["zone_m"], (1, -1))]
+    _edge_stand(ride, len(ride["samples"]) - 1, (line, min(edges)[1]), g)
+
+
+def edge_way(rng, ride, g, now):
+    """Ticket 0050: a stand 1 m inside the zone of a station on the way, at its near or its far edge.
+    A ride that passes no station gets edge_end."""
+    smp, places = ride["samples"], []
+    for i, (a, b) in enumerate(zip(smp, smp[1:])):
+        (line, m1), (other, m2) = _pos(g, a), _pos(g, b)
+        places += [(i, (line, edge + inward)) for st in g.stations for on in st.on if on["line"] == line == other
+                   for edge, inward in zip(on["zone_m"], (1, -1)) if min(m1, m2) < edge < max(m1, m2)]
+    if places:
+        _edge_stand(ride, *rng.choice(places), g)
+    else:
+        edge_end(rng, ride, g, now)
+
+
 MUTATIONS = {f.__name__: f for f in [
     off_track, offset_order, first_offset, hour_minute, hour_offset, hour_future, hour_old,
     hour_date, unknown_field, bad_version, end_outside, start_outside, over_cap,
     extra_samples, duration_mismatch, six_decimals, late_android_field, speed_jump,
     long_stop, foreign_operator, asn_mismatch]}
-NAMED = {f.__name__: f for f in [partial_radio, radio_stretches, no_radio, data_unread]}
+NAMED = {f.__name__: f for f in [partial_radio, radio_stretches, no_radio, data_unread, edge_end, edge_way]}
 
 
 def mutate(rng, base, g, now, name=None):

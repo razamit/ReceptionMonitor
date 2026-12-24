@@ -371,7 +371,7 @@ from the samples of a ride: `events`, `class_rows`, `all_rows`, `ride_values`,
 About a third of the generated rides have stretches without a reading, one in 40 has none
 at all (`rides.radio_gaps`, drawn from the ride ID). As many have stretches in service with
 a data state that is unread or not connected (`rides.data_gaps`). `validation` streams add the named
-mutations `partial_radio`, `radio_stretches`, `no_radio` and `data_unread`; the committed ones are
+mutations `partial_radio`, `radio_stretches`, `no_radio`, `data_unread`, `edge_end` and `edge_way`; the committed ones are
 `validation/named-*.json`.
 
 ## 6. Stability

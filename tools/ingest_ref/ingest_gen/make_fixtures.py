@@ -42,6 +42,11 @@ def build():
             c = cases.make_validation_case(named, g, cfg, name)
             assert c["outcome"] == outcome, (name, k, c["outcome"], c["check"], c["quarantine"])
             files[f"validation/named-{name.replace('_', '-')}-{k}.json"] = c
+    edges = random.Random(50)  # ticket 0050, likewise
+    for name in ("edge_way", "edge_end"):
+        c = cases.make_validation_case(edges, g, cfg, name)
+        assert (c["outcome"], c["check"]) == ("hard", "C3"), (name, c["outcome"], c["check"], c["quarantine"])
+        files[f"validation/named-{name.replace('_', '-')}.json"] = c
     seqs, coverage["sequences"] = sequences.make_set(rng, g, cfg, COUNTS["sequences"])
     for k, s in enumerate(seqs):
         files[f"sequences/s{k:03d}.json"] = s
