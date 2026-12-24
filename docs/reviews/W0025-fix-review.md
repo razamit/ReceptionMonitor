@@ -9,11 +9,27 @@ Full review of a risky unit (privacy), by a fresh helper (Fable 5.2 High) that w
 Two bars: no ride that the unchanged filter can publish is refused, and the three gaps (zone edge, S1, J) are closed as far as
 the plan says.
 
-**State: stopping points F1 and F2a are written. F2b is started, not finished. There is no verdict yet.** So far: no
-blocker, one should fix (finding 5, a stand within 3 m outside a zone's edge that the plan does not name), six notes.
-Honest rides: 1,349 through the filter and the database, 1,329 pass. The other 20 hold two samples in one second, which C2
-refuses before these rules run (finding 4); no ride whose offsets rise was refused. The context guard
-spoke twice, once for each helper; the handoff names what is left.
+## Verdict: merge after fixes
+
+The fixes are text only, in the plan and in the sentence for the owner. No code has to change.
+
+- **No blocker.** No ride that the unchanged filter publishes was refused: 1,349 honest rides through the filter and the
+  functions, 1,329 pass, and the other 20 hold two samples in one second, which C2 refuses before these rules run. Seven
+  rides that the filter published went through `rpc.ingest_chunk` and `rpc.finish_ride` and were accepted.
+- **Should fix, text (finding 5).** A stand of up to 180 s within 3 m outside a zone's edge counts as a stand in the
+  station. The conductor decided: text, no code. I attacked the reason given and it holds, with one word changed (the server
+  *does not* tell the two apart; between 0.97 and 3 m it could). The sentences for sections 1 and 2 of the plan and for the
+  owner are under "Text to paste".
+- **Notes that need a sentence in the plan:** 6 (the sum starts again at a fast sample within 3 m before a zone), 7 (a line
+  that ends inside a zone, seen at Ashkelon), 8 (rule J: two places 6.2 m apart on the ground pass, the plan says 26 m).
+- **Notes without text:** 1, 2, 3, 4, and 9 (stops and stands in turn when the ride turns back, 1,760 s, which is the
+  reversal the old plan names as not visible).
+- The three gaps of the plan (zone edge, S1, J) are closed as far as the plan says. What stays open is in the plan or in
+  the text below.
+
+Stopping points F1, F2a and F2b are written, and "The judges" (G2) holds the faults planted under the judges of the
+harness. The context guard spoke once for each of the first two helpers; a third helper wrote F2b's rest, the verdict and
+the judges.
 
 ## F1, point 1: the SQL against the plan's text
 
@@ -227,12 +243,13 @@ None of the severity blocker or should fix.
   from a position on the bundle line in these versions. It can come from a hostile upload up to 10 m off the track, and from
   a later geometry.
 
-## F2b, point 3: stands that still pass (started, not finished)
+## F2b, point 3: stands that still pass
 
-`W0025-review-tests/fix/f2b_hostile.py` holds each case as rows of an upload. The database gets them as exact positions
-and as a phone would send them. The filter gets a recording with a fix at each of the same places and times, with a
-station before and after. All cases have a sample every 5 s, and their speeds fit their positions unless said otherwise.
-Coast line, Caesarea's zone from 73,532 to 74,378 m.
+`W0025-review-tests/fix/f2b_hostile.py` and `f2b_more.py` hold each case as rows of an upload. The database gets them as
+exact positions and as a phone would send them. The filter gets a recording with a fix at each of the same places and times,
+with a station before and after. All cases have a sample every 5 s. A sample at rest has speed 0. "A fast speed field" at a
+place of rest means 30 m/s on a sample that does not move, which no train shows. Coast line, Caesarea's zone from 73,532
+to 74,378 m.
 
 | Case | Database | Unchanged filter |
 |---|---|---|
@@ -248,8 +265,83 @@ Coast line, Caesarea's zone from 73,532 to 74,378 m.
 | 2a 170 s at rest 2 m before the zone, no stop before | **passes** | no ride |
 | 2b 170 s at rest 2 m after the zone's end, then a stop of 470 s | **passes** | no ride |
 | 2c the same 3.1 m after the zone's end | refused, C | no ride |
+| 0c a stop of 470 s before the zone, through it at speed, a stop of 470 s after it | passes | publishes it |
+| 3d a stop of 470 s 1 m before the zone, a group that goes on 84 m, a stand of 175 s there | passes | publishes it |
+| 3a stops of 470 s and stands of 175 s in turn, 1,760 s, all 2 m before the zone, with a hop of 42 m back and forth between them | **passes** | no ride |
+| 3b the same with the stops 1 m before the zone and the stands 1 m inside it | **passes** | no ride |
 
-### Findings of F2b so far
+The ride's own end stations, from Hadera West to the far edge of Caesarea's zone (74,378 m):
+
+| Case | Database | Unchanged filter |
+|---|---|---|
+| 4a ends with 170 s at rest 2 m before the end station's zone | refused, no end station (H.2) | no ride |
+| 4b the same, then a fast speed field at that place | passes | publishes it, in a ride that goes on |
+| 4c 470 s there, then a fast speed field | passes | publishes it, in a ride that goes on |
+| 4f 485 s there, then a fast speed field | refused, D | no ride |
+| 4d 470 s at rest 2 m inside the end station's zone, then a fast speed field | **passes** (point 1 of section 2) | no ride |
+| 4g 170 s at rest 2 m inside the end station's zone, no fast speed field | refused, no end station (H.2) | no ride (my recording rests at the platform soon after, which makes one stand of more than 180 s) |
+| 4e 170 s at rest 3.1 m inside, then a fast speed field | refused, no end station (H.1) | publishes it as a stand on the way, in a ride that goes on |
+
+Kiryat Motzkin (19,963 to 20,808 m) and Kiryat Haim (from 21,015 m), a ride from Akko:
+
+| Case | Database | Unchanged filter |
+|---|---|---|
+| 5e ends with 170 s at rest 90 m inside Kiryat Motzkin | passes as Akko to Kiryat Haim (point 3 of section 2) | publishes it, in a ride that goes on |
+| 5a ends with 170 s at rest 2 m after Kiryat Motzkin's zone | **passes** as Akko to Kiryat Haim | cuts the ride at Kiryat Motzkin |
+| 5b the same, 185 s | refused, D | cuts |
+| 5d 470 s there, then a fast speed field | refused, D | cuts |
+| 5c 170 s inside Kiryat Motzkin, a group, 170 s 2 m before Kiryat Haim's zone | refused, no end station | cuts |
+
+Lead 2, Ashkelon, a ride from Ashdod to Sderot. `ayalon` ends at 54,221.9 m inside Ashkelon's zone and `negev-west` starts
+there. Phone positions only, since the kept lines matter:
+
+| Case | Database | Unchanged filter |
+|---|---|---|
+| L2e 165 s at rest 1.9 m before the end of `ayalon` | passes | publishes it |
+| L2d 175 s there (185 s with the fast samples on both sides) | refused, D | cuts at the stand |
+| L2a 470 s there, the sample before and after it at the same place with a fast speed field | **passes** | cuts at the stand |
+| L2f the same on `negev-west` at 1 m | **passes** | cuts at the stand |
+| L2b as L2a, 485 s | refused, D | cuts |
+| L2c as L2a, the two fast samples 6.1 m before the end of `ayalon` | refused, D | cuts |
+
+Rule S, a ride from Hadera West to Caesarea whose samples are all fast, then one more sample at the same place:
+
+| Case | Database |
+|---|---|
+| 6a the last sample 15 s later with speed 0, on open track | refused, C |
+| 6c the same 2 m before the end station's zone | refused, no end station (H.2) |
+| 6b as 6a without a speed on the last sample | passes ("Left open" of section 4) |
+| 6d as 6c without a speed on the last sample | passes (the same) |
+| 6e as 6b, 16 s later | refused, C |
+
+Rule J, the switch of `coast` and `east` (`coast` 76,364 m), a ride from Binyamina to Hadera East, 1,000 s with a sample
+every 5 s:
+
+| Case | Database | Unchanged filter |
+|---|---|---|
+| 7a at rest on `coast` 76,380 m, which keeps two lines | refused, C and G | no ride |
+| 7d in turn on `coast` 76,380 m and `east` 15 m, 4.7 m apart on the ground, each keeps both lines | refused, C and G | no ride |
+| 7e in turn on `coast` 76,395 m and 76,400 m | refused, C and G | no ride |
+| 7b in turn on `coast` 76,395 m and `east` 30 m, 6.8 m apart on the ground, speed 0 | **passes** | no ride |
+| 7c the same without speeds | **passes** | no ride |
+| 7g plain track, in turn on `coast` 76,000 m and 76,030 m, speed 0 | refused, C and G | no ride |
+| 7f plain track, in turn on `coast` 76,000 m and 76,045 m, speed 0 | passes | publishes it |
+
+### Through the RPCs
+**Seen: 27 rides through `rpc.ingest_chunk` and `rpc.finish_ride`, and each answer is the one the functions gave.**
+(`f2b_more.py ... rpc`, one transaction, rolled back.) Twenty are cases of the tables above: 0a, 0b, 1b, 1c, 1f, 1g, 1h, 2a,
+2b, 2c, 3a, L2a, L2b, 4a, 4c, 4d, 6a, 6b, 7a, 7b. Seven are rides that the unchanged filter published from the recordings
+of 0a, 0b, 0c, 1h, 3d, 4c and L2e, uploaded as the phone would. A ride the functions pass is answered 200 `accepted` and
+its row holds the same two stations; a ride they refuse is answered 422 `invalid` with `C3`, leaves a stub and no ride
+row. All seven rides of the filter were accepted. None was quarantined.
+
+**Seen: when a rule raises, the finish raises and nothing is stored.** (`f2b_more.py ... raise`) With `app.leg_recheck`
+replaced by a function that divides by zero, `rpc.finish_ride` ends with `division by zero` (sqlstate 22012). The ride
+row is as before (`open`, no stations, no stored answer) and there is no stub. With the real function back, the same
+finish is answered `accepted`. So an error in a rule never accepts a ride and never rejects it for good: the ride stays
+open and the phone can ask again. This is the answer to the open point of finding 4.
+
+### Findings of F2b
 
 5. **Should fix. A stand of up to 180 s within 3 m outside a zone's edge counts as a stand in the station, and the plan
    does not name it.** (seen: 2a, 2b, 1f) Rule D1 takes a slow step as a stand step of S when both samples lie in the zone
@@ -279,28 +371,125 @@ Coast line, Caesarea's zone from 73,532 to 74,378 m.
    Rosh HaAyin North and Tel Aviv University. There the second line is in the same station's zone, but its first 3 m are
    not in the zone shrunk by 3 m, so `leg_recheck` may take a part that keeps that line as open track. For a track stop
    every sample of the part, the moving samples at both ends included, has to lie in those 3 m. That needs a fast speed
-   field at rest, which is the settled limit inside a zone. Whether a stand there passes as a track stop of 480 s was not
-   run.
+   field at rest, which is the settled limit inside a zone. It was run afterwards: cases L2a to L2f below.
 
-### Left in F2b
-- Lead 2 on the database: a stand at Ashkelon or Lod on a position that keeps both lines, with moving samples in the
-  first 3 m of the second line.
-- Own search beyond the 3 m band: the ride's own end stations with H.2, Kiryat Motzkin and Kiryat Haim beyond point 3 of
-  section 2, rule S with a last sample at rest that has a speed, rule J with to and fro beside the switch.
-- The verdict.
+   *Added after the conductor's decision (text, no code).* Seen on the database: L2a and L2f pass, 485 s and fast samples
+   6.1 m before the line's end are refused. The finish accepts L2a. An honest stand at that place is counted all the
+   same: with a sample every 5 s the steps at rest are stand steps of Ashkelon, 165 s pass and 185 s are refused (L2e, L2d).
+8. **Note. Rule J: two places 6.2 m apart on the ground pass as a moving train, and the plan's 26 m are metres by track.**
+   (seen: 7b, 7c, the finish accepts 7b) Section 5 says that places which go to and fro by 26 m beside the switch pass.
+   The nearest pair that passes is `coast` 76,386 m and `east` 22 m: 44 m apart by track through the switch, 6.2 m apart
+   on the ground. Uploaded in turn every 5 s they pass C, D and G for 1,000 s, with speed 0 and without speeds. Each
+   sample keeps only its own line, so the later one never keeps the earlier one's line and every step counts with its
+   44 m. On plain track a to and fro passes at 45 m and is refused at 30 m, and there the unchanged filter publishes it
+   too (7f). One sample that stays on the line of the one before it ends this: that step is slow for certain and C
+   refuses the ride. The unchanged filter never changes line this way (F8a holds a fix on the line of the fix before it).
+   So it needs a client that sets the places on purpose, or a filter without F8a whose fixes fall on the other line at
+   every single tick. The plan should give the distance on the ground.
+9. **Note. Stops of 470 s and stands of 175 s in turn pass when the ride turns back between them. Not a matter of this
+   fix.** (seen: 3a, 3b, the finish accepts 3a) A group of three fast samples that goes 42 m back and returns lies between
+   each stop and the next stand. 1,760 s within 44 m of track passed, with the stands 1 m inside the zone (3b) and with
+   every sample 2 m outside it (3a). The filter splits a leg where two groups differ in direction (F5 rule 1), and the old
+   plan lists that rule under "not visible" in rule C, with the remark that a check gains little. Each stay keeps its own
+   limit, so the sentences of the plan stay true. The hops need 42 m in 5 s both ways, which is a vehicle or made-up
+   places. Before this fix the same ride passed as well. It is written here because the old plan gives no number for it.
+
+### The conductor's reasoning on findings 5 and 6, attacked
+The decision: text, no code. The reason given: within the 3 m tolerance a stand outside the edge cannot be told from one
+inside, and the unchanged filter publishes a stop of 480 s followed by a stand of 180 s in the station, so the total is no
+longer than what an honest ride can hold.
+
+- **"Cannot be told" is too strong by one word.** The measured difference between the phone's place and the server's is at
+  most 0.97 m. The tolerance `e` is 3 m. A stand 2 m outside the edge, as in 1f and 2a, lies outside for the filter in
+  every case, and a server with an outward tolerance of 1 m would know it. The server *does not* tell them apart because
+  `e` was set to 3 m, and 2 m of that is margin. Whether the margin can be cut on the outward side is a measurement on
+  honest rides that nobody has made.
+- **"No longer than an honest ride can hold" holds.** Seen: the filter publishes a stop of 470 s 1 m before the zone
+  followed by a stand of 175 s 84 m inside it (3d), and a stop of 470 s followed by a stand of 170 s 1 m inside (1h). The
+  database accepts both, through the finish too. Case 1f is the same ride with the stand moved 3 m outward.
+- **Can the band give more than one stand?** Not in a ride that keeps its direction. Two parts are separated by a moving
+  group, which needs 60 m less 6 m for each stretch. The band is 3 m wide, so the second part lies outside it: deeper in
+  the zone, where the filter allows the same stand, or on open track, where the stop counts in the 480 s sum. In a ride
+  that turns back the stays repeat (3a), but they repeat without the band as well (3b, finding 9).
+- **At the ride's end** the band gives nothing: a stand within 3 m outside the end station's zone rules that station out
+  (4a, H.2) unless it is a track stop of at most 480 s by itself (4b, 4c), and the filter publishes such a stop before a
+  station as well. At Kiryat Motzkin the stand 2 m outside the zone ends a ride "to Kiryat Haim" (5a), with the same 170 s
+  that point 3 of section 2 already allows 90 m inside the zone (5e).
+- **Finding 6** stands on other ground than the reason given, and that ground holds too. The filter publishes two stops
+  of 470 s with a zone passed at speed between them (0c). Case 1c has the same two stops with one fast sample 2.5 m before
+  the zone in place of the passage. It needs a sample every second or a speed field that does not fit, and G bounds each
+  slow stretch at 600 s in any case.
+
+So the decision stands. Text is enough, on the condition that the plan says "does not" and gives the 0.97 m.
+
+### Text to paste
+
+**Section 1 of the plan, after the paragraph "D1. Stand step":**
+
+> A stand step can lie wholly in the 3 m outside the edge. The server then takes it as a stand in S: it gets the 180 s of
+> a station, it is not asked as a track stop, and its samples start the 480 s sum again. The filter saw open track
+> there. This is the price of growing the zone by `e`, which is what keeps an honest stand at the edge from being refused.
+> Section 2, point 5, says what passes because of it.
+
+**Section 2 of the plan, point 1, added at its end (finding 7):**
+
+> The same holds where a line ends inside a zone and another line goes on: the last 3 m of the one and the first 3 m of
+> the other are not in the zone shrunk by `e`, in the middle of the station. Seen at Ashkelon, where `ayalon` ends and
+> `negev-west` starts 118 m from the station's point: 470 s at rest 1.9 m before the end of `ayalon`, or 1 m after the
+> start of `negev-west`, pass as a track stop when the sample before the stand and the sample after it lie at that place
+> with a speed field of 8 or more. 485 s are refused, and so is the stand when those two samples lie 6.1 m before the
+> line's end. No train shows 8 m/s at a place where it rests 5 s later, so this takes a made-up speed on two samples.
+> With a made-up speed on every sample a stay inside a zone passes for as long as a ride may last (the old plan, "Limit
+> of any server check"). The phone bundle has four more such places, not run on the database: Lod (`south`), HaMifratz
+> (`emek`), Rosh HaAyin North and Tel Aviv University.
+
+**Section 2 of the plan, new points 5 and 6 (findings 5 and 6):**
+
+> 5. **A stand up to 3 m outside the edge counts as a stand in the station.** Up to 180 s at rest in the 3 m before a
+>    zone, or in the 3 m after its far end, pass as a stand in that station, also right after a track stop: 470 s on open
+>    track and then 170 s 2 m before the zone passed, 640 s in one ride. The filter cuts such a ride, because for it the
+>    stand is on open track and runs on into the zone. The server does not tell the two apart: its tolerance `e` is 3 m,
+>    of which 0.97 m is the measured difference and the rest is margin. The seconds are no more than an output of the
+>    filter can hold: the filter publishes a stop of 470 s 1 m before a zone followed by a stand of 175 s 84 m inside it.
+>    A smaller tolerance on the outward side would refuse these rides. Nobody has measured it on honest rides. Beside
+>    Kiryat Motzkin the same stand, 2 m after the zone, ends a ride that the server names "to Kiryat Haim", as in point 3.
+> 6. **The 480 s sum starts again at a fast sample up to 3 m before a zone.** Two stops of 470 s pass when one sample of
+>    the moving group between them lies within 3 m before a zone and the second stop starts within 6 m of it. The filter
+>    starts its sum again only at a fix inside a zone. This takes two samples with a fast speed field less than 6 m apart:
+>    a sample every second or less (ticket 0040), or a speed field that does not fit the places (the old plan, "Limit of
+>    any server check"). The filter itself publishes two stops of 470 s with a zone passed at speed between them, and
+>    rule G bounds each slow stretch at 600 s.
+
+**Section 5 of the plan, "Left open", in place of its second and third sentence (finding 8):**
+
+> Two places beside the switch, one on each line, that are uploaded in turn pass, because there the later sample never
+> keeps the earlier one's line. The nearest such pair is `coast` 76,386 m and `east` 22 m: 44 m apart by track, 6.2 m
+> apart on the ground. With a sample every 5 s it passed C, D and G for 1,000 s, with speed 0 and without speeds. On
+> plain track a to and fro of 30 m is refused and one of 45 m passes, as in the filter. One sample that stays on the
+> line of the one before it is slow for certain and C refuses the ride. The unchanged filter never changes line this way
+> (F8a).
+
+**For the owner, added to the sentence in section 2:**
+
+> *One more limit of the same size: a stay of up to 3 minutes in the last 3 m before a station's edge is treated like a
+> stay inside the station, because the server allows 3 m of error in every position. So a ride can show 8 minutes at a
+> signal and then 3 minutes just outside the station. The app publishes the same minutes when the 3 minutes are inside
+> the station, so nothing longer gets out, only 3 m further from the platform.*
 
 ## What I found right
 See "What matches the plan" above. In short: the SQL says what the plan says in every sentence I compared, the three rules
 are separate and each has its own tests, and the changed assertions follow the plan.
 
 ## What I did not check
-- F2b beyond the cases in its table: see "Left in F2b". No verdict.
-- The honest rides went to the functions that `app.finish_check` calls after C2, not through `rpc.ingest_chunk` and
-  `rpc.finish_ride`. Geometry 2026-12-20.3 only.
+- The honest rides of F2a went to the functions that `app.finish_check` calls after C2. Through `rpc.ingest_chunk` and
+  `rpc.finish_ride` went 27 rides, seven of them published by the filter. Geometry 2026-12-20.3 only.
+- Lead 2 was run at Ashkelon only. Lod, HaMifratz, Rosh HaAyin North and Tel Aviv University come from the scan of the
+  phone bundle (finding 7) and were not run on the database.
+- Rule J beside the switch of `a1` and `lod`: the pair of places was searched at `coast` and `east` only.
+- A smaller tolerance on the outward side of an edge (finding 5): not built, not measured.
 - How many of the 1,329 rides that passed also hold two samples in one second. 350 rides come from a recording with a tick
   under a second, and uploads were kept only for the 20.
 - The Python model beyond reading `recheck_legs.py` and `recheck_track.py` beside the SQL. On the 1,329 rides its answer
   equals the database's. The comparison of model and SQL on random rides is another helper's work and was not repeated.
-- The judges of the harness (`supabase/harness`, `run_mutants.py`) and the model's own tests.
-- What `rpc.finish_ride` does when `app.finish_check` raises.
+- What the ingest function (the HTTP layer) sends to the phone when `rpc.finish_ride` raises. Seen at the RPC only.
 - The numbers 3.78 m, 0.97 m and 7.07 m of the plan were taken as measured by the first review, not measured again.
