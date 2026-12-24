@@ -21,7 +21,7 @@ fast fixes of an honest leg out of it. So a client without that limit gets a veh
 at 14 m/s for 550 s from Akko to Nahariya passed rules A to H and C4 (`docs/reviews/W0025-model-review.md`, Q2,
 family V3). Ticket 0043 holds the question of a soft check.
 
-*(S7)* Two more limits were accepted by the conductor on 2026-12-24. They are open to the full review and to the owner.
+*(S7)* Two more limits were accepted by the owner on 2026-12-24 (decisions 35 and 36). They are still open to the full review.
 Numbers and rides: `docs/reports/W0025.md`, sections S7b, S7c and S7c-2.
 
 **1. A ride that the right filter also makes, from another recording.** The upload does not show the distance to the track,
