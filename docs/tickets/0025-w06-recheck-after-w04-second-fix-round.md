@@ -30,11 +30,11 @@ Accepted limits: decisions 35 and 36, and "Limit of any server check" in the pla
 Left before this ticket closes:
 1. ~~The mutants of stage S8, with tests for the survivors.~~ Done (report, S8-1).
 2. The full review and its findings. Both halves are written (branches review-w0025-ends and review-w0025-legs). Their finding on
-   the edge of a station zone is ticket 0050: built and compared with the model on branch `fix-w0025-zone-edge-sql`, its own review is running.
+   the edge of a station zone is ticket 0050: built, compared with the model and reviewed on branch `fix-w0025-zone-edge-sql` (merge after fixes in the text, which are in).
 3. The merge to main.
 4. ~~The two new reasons for a rejection on the public method page.~~ Read and approved by the owner on 2026-12-24, in `web/src/content/pages`. Not deployed.
 
-Not part of it, in tickets of their own: 0032, 0040, 0042, 0043, 0049 and 0051.
+Not part of it, in tickets of their own: 0032, 0040, 0042, 0043, 0049, 0051 and 0052.
 
 ## Symptom
 The server's F7 re-check (`app.filter_recheck_f7`, `app.filter_recheck_ends`,

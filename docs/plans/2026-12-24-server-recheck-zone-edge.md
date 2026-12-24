@@ -28,6 +28,10 @@ So the server asks whether one of the two fits the whole part. It never adds the
 by `e` (each on at least one kept line), S is the only station for which that holds, and the step is not chain with a
 speed (C.1).
 
+A stand step can lie wholly in the 3 m outside the edge. The server then takes it as a stand in S: it gets the 180 s of a station, it is
+not asked as a track stop, and its samples start the 480 s sum again. The filter saw open track there. This is the price of growing the
+zone by `e`, which is what keeps an honest stand at the edge from being refused. Section 2, point 5, says what passes because of it.
+
 **D2. Held time.** For a part and a station S, take these offsets:
 - of every gps sample of the part in the zone of S shrunk by `e` on every kept line. None when the part is F7 chain from end to end;
 - of both samples of every stand step of S that is slow for certain by itself.
@@ -82,6 +86,13 @@ reviewer's direction) refuses such a ride of 980 s, which the filter publishes.
 1. **A track stop up to 3 m too far in.** When fast samples bracket the stand and no sample of the part is more than 3 m
    inside, it may last 480 s and not 180. The filter allows the same 480 s up to the edge itself. The server cannot refuse it:
    at an edge that is not the end of a line (133 of 152 are not), an honest signal stop 1 m outside looks the same.
+   The same holds where a line ends inside a zone and another line goes on: the last 3 m of the one and the first 3 m of the other are not in
+   the zone shrunk by `e`, in the middle of the station. Seen at Ashkelon, where `ayalon` ends and `negev-west` starts 118 m from the
+   station's point: 470 s at rest 1.9 m before the end of `ayalon`, or 1 m after the start of `negev-west`, pass as a track stop when the
+   sample before the stand and the sample after it lie at that place with a speed field of 8 or more. 485 s are refused, and so is the
+   stand when those two samples lie 6.1 m before the line's end. No train shows 8 m/s at a place where it rests 5 s later, so this takes
+   a made-up speed on two samples; one on every sample is point 7. The phone bundle has four more such places, not run on the database:
+   Lod (`south`), HaMifratz (`emek`), Rosh HaAyin North and Tel Aviv University.
 2. **A sample every 1 or 2 s.** A step is slow for certain by itself below `8 * (D - 1) - 6` metres: 26 m in 5 s, 10 m in 3 s, 2 m in 2 s,
    and never in 1 s. A stand of 1,000 s, 0.5 m inside an edge on the way:
 
@@ -96,15 +107,33 @@ reviewer's direction) refuses such a ride of 980 s, which the filter publishes.
 3. **Kiryat Motzkin and Kiryat Haim.** Where the next station's zone is less than 306 m away (today only these two, 207 m) a ride may end or
    begin with a stand of up to 180 s in the nearer one: H rules that one out and takes the other. The unchanged filter publishes the same.
 4. At an end, a step of 1 or 2 s, and the 15 s of interpolated samples the owner accepted (decision 36).
-5. **Steps inside a visible moving group.** A row of samples whose speed field reads 8 or more is a group of any length, and its
+5. **A stand up to 3 m outside the edge counts as a stand in the station.** Up to 180 s at rest in the 3 m before a zone, or in the 3 m
+   after its far end, pass as a stand in that station, also right after a track stop: 470 s on open track and then 170 s 2 m before
+   the zone passed, 640 s in one ride. The filter cuts such a ride, because for it the stand is on open track and runs on into the
+   zone. The server does not tell the two apart: its tolerance `e` is 3 m, of which 0.97 m is the measured difference and the rest
+   is margin. The seconds are no more than an output of the filter can hold: the filter publishes a stop of 470 s 1 m before a zone
+   followed by a stand of 175 s 84 m inside it. A smaller tolerance on the outward side would refuse these rides. Nobody has
+   measured it on honest rides. Beside Kiryat Motzkin the same stand, 2 m after the zone, ends a ride that the server names "to
+   Kiryat Haim", as in point 3. Decided by the conductor on 2026-12-24: text, no code.
+6. **The 480 s sum starts again at a fast sample up to 3 m before a zone.** Two stops of 470 s pass when one sample of the moving
+   group between them lies within 3 m before a zone and the second stop starts within 6 m of it. The filter starts its sum again
+   only at a fix inside a zone. This takes two samples with a fast speed field less than 6 m apart: a sample every second or
+   less (ticket 0040), or a speed field that does not fit the places (the old plan, "Limit of any server check"). The filter itself
+   publishes two stops of 470 s with a zone passed at speed between them, and rule G bounds each slow stretch at 600 s.
+7. **Steps inside a visible moving group.** A row of samples whose speed field reads 8 or more is a group of any length, and its
    steps lie in no part. So D1, D2 and H.2 do not ask them, and S does not either, since it is about a slow speed field. A stand
-   there needs a phone that reports 8 m/s or more at rest. This is the limit of ticket 0032 and it was there before this fix;
-   outside the zones G (600 s) still counts, for it does not read the speed field.
+   there needs a phone that reports 8 m/s or more at rest, or a made-up speed. This is the limit of ticket 0032 and it was there before
+   this fix. Outside the zones G (600 s) still counts, for it does not read the speed field. Inside a zone such a stay passes for as long as a
+   ride may last (the old plan, "Limit of any server check").
 
 For the owner: *After the fix a stay at the edge of a station is limited like any other: 3 minutes in a station on the way, and
 8 minutes only when it looks like a train waiting at a signal, at most 3 m inside the edge; at the first and last station
 no other stay passes, with one exception, Kiryat Motzkin and Kiryat Haim, which lie 207 m apart: there a ride can end or begin with up to 3 minutes in the
-nearer one. A phone that sent a position every second or every two seconds could still get around it; our apps send one every 5 seconds.*
+nearer one. A phone that sent a position every second or every two seconds could still get around it; our apps send one every 5 seconds. So could a phone that reported a
+train's speed while it rests. One more limit of the same size: a stay of up to 3 minutes in the 3 m just outside a station's edge, before the station
+or after it, is treated like a stay inside the station, because the server allows 3 m of error in every position. So a ride can show 8 minutes at
+a signal and then 3 minutes just outside the station. The app publishes the same minutes when the 3 minutes are inside the station, so this limit lets
+no longer stay out, only one up to 3 m outside the edge.*
 
 ## 3. What was measured before the build
 The planner's table (rows in place of single steps) and the checker's rides are in the check and in the history of this file (0f04a22). In short:
@@ -143,8 +172,11 @@ keeps the filter's line of the earlier one, the filter placed it there. The filt
 among those that count, and the longest of them is at least as long. Two gps samples next to each other are on fixes next to
 each other in one run, so F8a's "previous on fix" is the earlier one. For an interpolated sample F8a does not hold (F8 walks the path over the junction), so it is left out.
 
-**Left open**: nothing for a stand. Places that go to and fro by 26 m beside the switch pass, because there the later sample does not always keep the
-earlier one's line. On plain track the same 26 m are refused.
+**Left open**: nothing for a stand at one place. Two places beside the switch, one on each line, that are uploaded in turn pass, because there the
+later sample never keeps the earlier one's line. The nearest such pair is `coast` 76,386 m and `east` 22 m: 44 m apart by track, 6.2 m
+apart on the ground. With a sample every 5 s it passed C, D and G for 1,000 s, with speed 0 and without speeds. On plain track a to and fro
+of 30 m is refused and one of 45 m passes, as in the filter. One sample that stays on the line of the one before it is slow for certain and
+C refuses the ride. The unchanged filter never changes line this way (F8a).
 
 **The model's own track is the phone bundle.** At the switch of the finding (21 m along `east`) a place keeps one line there and two on the server's track. So the
 tests of J in Python use rides with two lines given by hand, and the ones at the real switch belong in pgTAP.

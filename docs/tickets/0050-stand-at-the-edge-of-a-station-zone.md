@@ -1,6 +1,6 @@
 # 0050: the server puts no limit on a stand at the edge of a station zone
 
-Status: open. Built and compared on branch `fix-w0025-zone-edge-sql`, waits for its review and the merge. Owner: the server re-check (ticket 0025).
+Status: open. Built, compared and reviewed on branch `fix-w0025-zone-edge-sql`; closed when it is merged. Owner: the server re-check (ticket 0025).
 Source: the two halves of the full review of W0025, finding 1 in both, finding 6 of the ends and finding 3 of the legs (branches review-w0025-ends and review-w0025-legs).
 
 ## Symptom
@@ -38,3 +38,7 @@ Built in the reference model and in SQL (migrations 20261223300150, 300200 and 3
 
 The rides under "Evidence" are refused now, and stored as fixtures `named-edge-way` and `named-edge-end`. With the model: no difference in
 a rule. 1,000 honest rides: none refused. Numbers: docs/reports/W0025.md, section Z3.
+
+Review: docs/reviews/W0025-fix-review.md (branch review-w0025-fix, commit 9137c17). Verdict: merge after fixes, text only, no blocker. The
+text is in the plan (sections 1, 2 and 5). Its finding 9, stops and stands in turn, is ticket 0052. The judges of the harness were not part
+of that verdict; their review is separate.

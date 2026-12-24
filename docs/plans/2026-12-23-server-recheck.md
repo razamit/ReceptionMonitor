@@ -48,8 +48,9 @@ Only an app with an outdated filter makes them. `prefix` prints these rides by n
 - *What the times give away.* The pace of the samples is the distance to the next fix divided by the time to it. The
   distance is at least the way to the zone, so the pace shows a least time without a fix (575: 19 s), not a place.
 
-*(Ticket 0050)* The fix for stands at the edge of a station zone leaves four more limits, all inside the two above in kind. Numbers and
-arguments: `docs/plans/2026-12-24-server-recheck-zone-edge.md`, sections 2, 4 and 5.
+*(Ticket 0050)* The fix for stands at the edge of a station zone leaves more limits. All of them, with numbers and arguments, are in
+`docs/plans/2026-12-24-server-recheck-zone-edge.md`, sections 2, 4 and 5. The main ones:
+- **A stand of up to 180 s within 3 m outside a zone's edge** counts as a stand in the station, also right after a track stop.
 - **A track stop up to 3 m inside a zone.** Between fast samples it may last 480 s and not 180. An honest signal stop 1 m outside looks the same.
 - **A sample every 1 or 2 s at a zone's edge.** Every second, a stand there has no hard limit; every 2 s only when its places move by 2 m or more.
   Ticket 0040. Both apps tick every 5 s.
