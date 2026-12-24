@@ -5,7 +5,7 @@
 -- starts at 53533 m, its track point is at 53899 m.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(74);
+select plan(82);
 
 -- ---- making rides (as in tests 16 and 17) ------------------------------------------------------------
 -- Rows {line, m, v, src, dt}: dt is the time to the next row. go: from m0 up to, not at, m1.
@@ -72,11 +72,17 @@ select pg_temp.legs('C: a step of 16 s inside a station is in the row, 40 m afte
 select pg_temp.legs('C: 30 m after it', 'C', pg_temp.long_step(30));
 select pg_temp.legs('C: a stand in a station with 15 s between the fixes', '', pg_temp.go(71300, 73400) || pg_temp.at(73900, 15, 0) || pg_temp.at(73900, 15, 0)
   || pg_temp.at(73900, 15, 0) || pg_temp.at(73900, 5, 0) || pg_temp.go(74400, 81200));
--- The first step has no speed and is chain towards the start, the second has a slow fix. 30 m in 5 s each.
+-- The first fix has no speed, the second is slow, so neither step is chain (rule S of ticket 0050). 30 m in 5 s each.
 create function pg_temp.first_steps(m double precision) returns jsonb language sql as $$
   select pg_temp.at(82200, 5, null) || pg_temp.at(82200 + m, 5, 7.9) || pg_temp.go(82200 + 2 * m, 90000) || pg_temp.at(90000, 16) || pg_temp.go(90480, 95020) $$;
 select pg_temp.legs('C: a chain step without a speed is in the row, 30 m and 30 m', 'C', pg_temp.first_steps(30));
 select pg_temp.legs('C: 40 m and 40 m', '', pg_temp.first_steps(40));
+-- Two fixes without a speed, then a slow one: the first step is chain towards the start and stays in the row all the same.
+create function pg_temp.first_chain_step(m double precision) returns jsonb language sql as $$
+  select pg_temp.at(82200, 5, null) || pg_temp.at(82200 + m, 5, null) || pg_temp.at(82200 + 2 * m, 5, 7.9)
+         || pg_temp.go(82300 + 2 * m, 90000) || pg_temp.at(90000, 16) || pg_temp.go(90480, 95020) $$;
+select pg_temp.legs('C: a chain step between two fixes without a speed is in the row, 30 m and 30 m', 'C', pg_temp.first_chain_step(30));
+select pg_temp.legs('C: such a step, 40 m and 40 m', '', pg_temp.first_chain_step(40));
 select pg_temp.legs('C: steps inside a station part two rows that are slow only together', '', pg_temp.go(71325, 72325) || pg_temp.at(72325, 16) || pg_temp.go(72805, 73525)
   || pg_temp.at(73525) || pg_temp.at(73555, 5, 0) || pg_temp.at(73950, 5, 0) || pg_temp.at(74370, 5, 0) || pg_temp.go(74400, 78000) || pg_temp.at(78000, 16) || pg_temp.go(78480, 81200));
 
@@ -110,12 +116,19 @@ create function pg_temp.held(dt int) returns jsonb language sql as $$
 select pg_temp.legs('D: a part holds the fast fixes at both its ends, 181 s', 'D', pg_temp.held(6));
 select pg_temp.legs('D: 180 s', '', pg_temp.held(5));
 -- 200 s to and fro in Caesarea without speeds at 35 m/s: chain towards the ride's start, but not to its other end.
-create function pg_temp.fro(v double precision) returns jsonb language sql as $$
+create function pg_temp.fro(v double precision, dt int default 5, next_m double precision default 76150) returns jsonb language sql as $$
   select pg_temp.go(71300, 73400, 35, null) || (select jsonb_agg(x.v order by k, x.o) from generate_series(1, 5) k,
            jsonb_array_elements(pg_temp.go(73600, 74300, 35, null) || pg_temp.go(74300, 73600, 35, null)) with ordinality x(v, o))
-         || pg_temp.go(73600, 76000, 35, null) || pg_temp.at(76000, 5, v) || pg_temp.go(76150, 79000) || pg_temp.at(79000, 5, 7.9) || pg_temp.go(79150, 81200) $$;
+         || pg_temp.go(73600, 76000, 35, null) || pg_temp.at(76000, dt, v) || pg_temp.go(next_m, 79000) || pg_temp.at(79000, 5, 7.9) || pg_temp.go(79150, 81200) $$;
 select pg_temp.legs('D: a part that is chain towards one end only is left out', '', pg_temp.fro(null));
 select pg_temp.legs('D: a slow fix before its last step', 'D', pg_temp.fro(7.9));
+-- With a slow fix two steps are no chain (rule S of ticket 0050); a last step of 16 s is the only one.
+select pg_temp.legs('D: chain but for its last step', 'D', pg_temp.fro(null, 16, 76480));
+-- A ride without speeds, 200 s to and fro and then two steps of 30 m, which are slow only together: each chain takes one
+-- of the two, so all steps are chain, but neither chain has the whole part.
+select pg_temp.legs('D: the two chains meet inside a part', 'D', pg_temp.go(71300, 73400, 35, null) || (select jsonb_agg(x.v order by k, x.o)
+  from generate_series(1, 5) k, jsonb_array_elements(pg_temp.go(73600, 74300, 35, null) || pg_temp.go(74300, 73600, 35, null)) with ordinality x(v, o))
+  || pg_temp.at(73600, 5, null) || pg_temp.at(73630, 5, null) || pg_temp.at(73660, 5, null) || pg_temp.go(73800, 81200, 35, null));
 
 -- ---- F --------------------------------------------------------------------------------------------------------------
 create function pg_temp.branch(line text, m double precision) returns text[] language sql as $$
