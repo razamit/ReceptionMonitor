@@ -27,6 +27,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 - `gen/`: the seeded trace generator and the fixture writer; `gen/edge_real.py` holds
   hand-made cases on the real bundle, `gen/near_underground.py` the "left the train near
   an underground station" part, `gen/long_run.py` the journeys to and from Navon with a long
-  F7 run.
+  F7 run. `gen/airport_passes.py` draws and checks recordings with F7 at one or both ends of a
+  leg around the airport: `python -m gen.airport_passes --count 1500 --seed-base N`.
 
 The geometry version is a parameter: `RM_GEOM_VERSION`, else `schema/geometry/LATEST`.

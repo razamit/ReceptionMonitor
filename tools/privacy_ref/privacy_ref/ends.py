@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from .geo import along, pieces_tunnel_length
+from .geo import add_up, along, pieces_tunnel_length
 from .legs import station_at, zone_distance
 
 
@@ -80,7 +80,7 @@ def f7(leg, infos, bundle, p, end, taken_until, n_ticks, hits):
         stretch.append(k)  # no usable fix: any usable fix means the rider is seen again
         k += step
     T = abs(infos[stretch[-1]].t_ms - infos[F].t_ms) / 1000.0 if stretch else 0.0
-    v = sum(infos[i].speed for i in near) / len(near)  # moving fixes: speeds all known
+    v = add_up(infos[i].speed for i in near) / len(near)  # moving fixes: speeds all known
     a = p["f7_brake_mps2"]
     D = dist / v + v / (2 * a) if v > 0 else math.inf
     mode = None
@@ -206,57 +206,52 @@ def _within(bundle, pos, station_id, limit):
 
 def clip(leg, placed, bundle, p, hits):
     """F6: keep the placed ticks strictly between the start and end stations.
-    Returns (kept ticks, from station, to station, a, b) or None."""
+    Returns (kept ticks, from station, to station, a, b) or None; a or b is None when no
+    tick lies in that station."""
     ticks = sorted(placed)
     st = {k: station_at(bundle, placed[k][0]) for k in ticks}
     # only a real fix or an F7 tick touches a station; an interpolated tick never does
     touch = {k: st[k] if placed[k][1] != "interpolated" else None for k in ticks}
     limit = p["f6_max_overshoot_m"]
 
-    a, s1, after = None, None, -1
-    ext = leg.ext_start
-    if ext and not any(st[k] == ext["station"] for k in ext["ticks"]):
-        # F7 sets S1 only when its first extension tick is at most 300 m past the zone
-        if _within(bundle, placed[min(ext["ticks"])][0], ext["station"], limit):
-            a, s1 = min(ext["ticks"]) - 1, ext["station"]
-        else:
-            hits.add("F6-f7far")
-    while a is None:
-        cand = [k for k in ticks if k > after and touch[k]]
-        if not cand:
+    def f7_touch(ext, outermost):
+        """The station F7 names: no extension tick lies in it, the outermost is within 300 m of it."""
+        if not ext or any(st[k] == ext["station"] for k in ext["ticks"]):
             return None
-        s1 = touch[cand[0]]
-        a = max(k for k in ticks if st[k] == s1)
-        first = next((k for k in ticks if k > a), None)
-        if first is None:
-            return None
-        dz = zone_distance(bundle, placed[first][0], s1)
-        if dz is None or dz > limit:
-            hits.add("F6-overshoot")
-            after, a = a, None
-
-    b, sn, before = None, None, math.inf
-    ext = leg.ext_end
-    if ext and not any(st[k] == ext["station"] for k in ext["ticks"]):
-        if _within(bundle, placed[max(ext["ticks"])][0], ext["station"], limit):
-            b, sn = max(ext["ticks"]) + 1, ext["station"]
-        else:
-            hits.add("F6-f7far")
-    while b is None:
-        cand = [k for k in ticks if a < k < before and touch[k]]
-        if not cand:
-            return None
-        sn = touch[cand[-1]]
-        b = min(k for k in ticks if k > a and st[k] == sn)
-        last = next((k for k in reversed(ticks) if a < k < b), None)
-        if last is None:
-            return None
-        dz = zone_distance(bundle, placed[last][0], sn)
-        if dz is None or dz > limit:
-            hits.add("F6-overshoot")
-            before, b = b, None
-
-    kept = [k for k in ticks if a < k < b]
-    if s1 == sn or not kept:
+        if _within(bundle, placed[outermost(ext["ticks"])][0], ext["station"], limit):
+            return ext["station"]
+        hits.add("F6-f7far")
         return None
-    return kept, s1, sn, a, b
+
+    # F7's touch comes before every tick's at the start and after every tick's at the end. It only
+    # names the station: the leg's own ticks in it set the cut, as for any other station.
+    s1, rest = f7_touch(leg.ext_start, min), ticks
+    while True:
+        s1 = s1 or next((touch[k] for k in rest if touch[k]), None)
+        if s1 is None:
+            return None
+        a = max((k for k in ticks if st[k] == s1), default=None)
+        rest = [k for k in ticks if a is None or k > a]
+        if not rest:
+            return None
+        if _within(bundle, placed[rest[0]][0], s1, limit):
+            break
+        hits.add("F6-overshoot")
+        s1 = None
+
+    after_a, kept = rest, rest
+    sn = f7_touch(leg.ext_end, max)
+    while True:
+        sn = sn or next((touch[k] for k in reversed(kept) if touch[k]), None)
+        if sn is None:
+            return None
+        b = min((k for k in after_a if st[k] == sn), default=None)
+        kept = [k for k in after_a if b is None or k < b]
+        if not kept:
+            return None
+        if _within(bundle, placed[kept[-1]][0], sn, limit):
+            break
+        hits.add("F6-overshoot")
+        sn = None
+
+    return None if s1 == sn else (kept, s1, sn, a, b)
