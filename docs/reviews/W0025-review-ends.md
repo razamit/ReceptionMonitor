@@ -4,11 +4,15 @@ Reviewer: Fable 5.2 (high), fresh, 2026-12-24. Branch `review-w0025-ends`, on to
 Scope: rules A, B, E, H and the text they rest on; migration 20261223300400; the two accepted limits.
 The other half (rules C, D, F, G and the harness) is another reviewer's.
 
-**State: not finished.** The context guard stopped this run. Stopping point S1 is reached (the rules read
-against SPEC.md and the plan). S2 is read and concluded but not run. S3 is partly run. The lists "Not
-checked" below say exactly what is missing. No verdict on the merge can be given from this half yet.
+**State: S1, S2 and S3 are done, by two runs of the reviewer (the first stopped at its context limit after S1).**
+Two harness kinds of S2 (`sequences`, `concurrency`) were still waiting for the shared machine lock when this
+was written; the last section says what they gave, or that they did not run. The lists "Not checked" say
+what is missing.
 
-**So far:** no blocker, one should-fix (finding 1), four notes.
+**Verdict for this half: no blocker.** Rules A, B, E and H and migration 20261223300400 do what the plan
+says, and every limit I tried by running sits where the plan puts it. Two should-fix findings: 1 (the zone
+edge, accepted by the conductor, the fix waits for the other half) and 6 (a slow end is one gps step wider
+than the text the owner accepted). Notes 2 to 5 and 7 need no change of the code.
 
 ## Findings
 
@@ -60,6 +64,39 @@ checked" below say exactly what is missing. No verdict on the merge can be given
   would refuse no output. The other reviewer has rules C, D and G; this finding should be read together
   with that half.
 
+### 6. Should fix or state: a slow end can hold one gps sample at rest and last 30 s
+
+- **Where.** `supabase/migrations/20261223300300_w0025_recheck_legs.sql`, lines 242 to 244: a step is good
+  when it is F7 chain from the ride's start and its start-side sample has a speed (the mirror image at the
+  end). The plan says the same (C.1, "F7 chain", and "the mirror image counts at the start"). The chain is
+  counted from one end of the ride as far as it goes, so in a ride whose gps samples all have train speed
+  and lie at most 15 s apart it reaches the other end, and the step into a last gps sample that is not
+  moving counts as chain. Nothing asks for its length. Behind that sample the 15 s of limit 2 follow.
+- **The rides, seen run** (`docs/reviews/W0025-review-tests/ends/slow_end.sql`, Binyamina to Hadera West,
+  a gps sample every 5 s at 30 m/s, the last one at 81050 m):
+
+  | Ride | Answer |
+  |---|---|
+  | train; 15 s later a gps sample at the same place with speed 0; then 15 s of interpolated samples there | **200 accepted**, C7 counts 30 s |
+  | the same, the gps sample without a speed | rules pass |
+  | the same, the gps sample 16 s later | rule C refuses |
+  | two gps samples at rest, 15 s apart, then the tail | rule C refuses |
+  | the same slow end after a stop of 60 s at Caesarea on the way | 422 C3 (the chain from the start ends at the stop) |
+  | a gps sample at rest at each end, with a tail at each end | 422 C3 (neither chain reaches the other end) |
+
+- **Why it is wider than limit 2.** The text the owner accepted says: interpolated samples of at most 15 s
+  at an end, with no gps sample among them. Here the end shows 30 s that are slower than a train, and a real
+  gps fix at rest lies among them. It works at one end only, and only in a ride with no slow gps sample
+  elsewhere, which is a ride between two neighbouring stations.
+- **Who makes it.** Not the unchanged filter: a leg ends at its last moving fix (SPEC.md F5 step 3; read,
+  no recording built). An outdated or broken filter that keeps one fix behind the last moving one does.
+  That fix comes at most 15 s after a fix at 8 m/s or more, so on a train the rider is still aboard. In a
+  car beside the track (limit 1) it can be the place where the car stopped.
+- **A direction, not a fix.** Either the text of limit 2 says "one gps step of at most 15 s and then 15 s
+  of interpolated samples", or the chain from one end stops counting as good at the last moving group of
+  the ride, so that the step into a last sample at rest is tested by position. I did not measure whether
+  the second refuses an honest ride. Rule C is the other reviewer's half; read this with it.
+
 ### 2. Note: "exactly the same ride" is "every place within 2 m"
 
 `tools/ingest_ref/ingest_gen/twin.py`, `SAME_M = 2.0`. The judge calls the twin's ride the same when
@@ -75,14 +112,15 @@ of a run step are the greatest distance of the inner sample to U less the least 
 sample keeps two lines whose distances to U differ by x, a run that stands there gains x at every step.
 The plan says two kept positions are up to 32 m apart by track outside one place. Concluded from the text,
 not run, and I did not look for such a place within the reach of an underground station. A run holds
-extrapolated samples only, so a broken filter of ours does not publish a real place this way.
+extrapolated samples only, so a broken filter of ours does not publish a real place this way. Checked against
+today's network in the second run: no such place lies within the reach of a run (see "S3, notes 3 and 4").
 
 ### 4. Note: the samples of a run are not tested against other zones
 
 `app.in_other_zone` is dropped (ends, line 303). Rule A3 tests the shortest path from F to U, and A4 only
 that the distance to U does not grow. A run sample on another branch that also comes nearer U would pass
-both. Concluded from the text, not run; I did not check whether today's network has such a branch within
-the reach of F7.
+both. Concluded from the text, not run; Checked in the second run: today's network has no branch and no other zone
+within the reach of a run (see "S3, notes 3 and 4").
 
 ### 5. Note: a stray fact for the record of S2
 
@@ -92,10 +130,23 @@ The new `idx` in `rpc.finish_ride` (finish cost, lines 117 to 119) equals the ol
 other. Nothing in the tables enforces it. A later change that stores samples another way must keep it.
 Seen in the code, not run.
 
+### 7. Note: where the limits of the slow end really sit
+
+Seen run (`slow_end.sql`). None of it is wider than limit 2, but the numbers differ from a plain "15 s":
+- A tail of 16 s passes with 114.1 m and fails with 113.9 m (7.1 m/s): the gap rule takes 6 m of slack
+  and one second. As a phone uploads it, 113.9 m passes too, because places are rounded to 5 decimals.
+- A tail may lead back along the track (60 m back in 15 s: accepted). It still has to end within 306 m of
+  a station, so 300 m back is refused by rule H.
+- A tail may end up to 9.9 m inside the zone of the end station (11 m: refused by H).
+- The samples of a tail must lie evenly between the last gps sample and the last sample, within 6 m and
+  one step's length (rule F). 20 m off is refused.
+- A tail can also be fast: 900 m in 15 s to within 306 m of the zone passes, so the last gps sample of a
+  ride can lie 1.2 km before its end station. That shows no slow time.
+
 ## What I checked and found right
 
-**S1, by reading the text of the plan, SPEC.md F5 to F8 and the SQL. No ride of my own was run for A, B, E
-or H.**
+**S1, by reading the text of the plan, SPEC.md F5 to F8 and the SQL. The rides of my own for A, B, E and H
+are further down.**
 
 - *A0* (ends, lines 268 to 276): one row of extrapolated samples at each end, beside a gps sample; a
   sample without a time or a line refuses. Follows from F9 and F7.
@@ -143,8 +194,9 @@ or H.**
   postgres and service_role only. `app.snap_ride` and `app.track_nearest`: `search_path` empty, closed to
   all but postgres, volatile and stable as before.
 
-**S2, by reading only.** The three functions against 20261222100200 (lines 104 to 115), 20261222100400
-(lines 32 to 60) and 20261222100900 (lines 432 to 532):
+**S2, migration 20261223300400 against the functions it replaces. Read and run.**
+
+By reading, against 20261222100200 (line 104), 20261222100400 (line 32) and 20261222100900 (line 432):
 - `rpc.finish_ride`: one statement differs, the `idx` update (see note 5). Every answer, the lock, the
   `for update`, the early return of a repeated finish and the order of the steps are the same text.
 - `app.snap_ride`: each row now reads `track_nearest` from its own place. `track_nearest` has out
@@ -152,17 +204,68 @@ or H.**
   both versions.
 - `app.track_nearest`: the same query, the point made once.
 
+By running (`docs/reviews/W0025-review-tests/ends/s2_old_new.py` and `s2_finish_twice.py`):
+- *Old against new.* 30 rides of the kept file of `broken`, seed 9311 (the first 24 that pass C3 and the
+  first 6 that fail it), through `rpc.ingest_chunk` and `rpc.finish_ride`: once with the functions as
+  migrated, once with the three old bodies put back by `create or replace`. Compared per ride: every
+  answer, `idx`, `line_id`, `track_km` and `segment_id` of every sample, the ride row (status, `line_ids`,
+  content hash, reasons, stations, `finish_answer`), its segments, its events, the stubs and the counters.
+  **30 of 30 the same**, 7,476 sample rows; 19 processed, 5 quarantined, 6 refused; 21 rides had more than
+  one chunk, up to 4. After the run the three functions had the same text, owner settings and grants as
+  before (md5 of `pg_get_functiondef`, `proacl`).
+- *Three finishes at once, then a fourth.* The same 30 rides: every call before the finish, then the
+  finish on three connections at the same moment, then once more alone. 30 of 30: the four answers are
+  one answer, and the tables hold exactly what a single finish leaves (counters included, so nothing was
+  counted twice).
+- The speed of the two versions was not compared (the brief asks for no benchmark). 30 rides took 54 s
+  new and 59 s old on this database.
+
+**S3, rides of my own at the limits of A, B, E and H** (`ends_limits.sql`, exact positions, each ride
+forwards and backwards, at other places than test 16 uses). Every limit sits where the plan puts it:
+- *H*: first sample 306 m behind Binyamina's zone passes, 306.1 m fails; the same before Hadera West; a
+  last sample 9.9 m inside the end zone passes, 10 m fails; a sample in the middle of the ride 10 m inside
+  the start zone fails. A run into Modiin Center: 306 and 306.1 m, 9.9 and 10 m, the same.
+- *A2*: F with 3,006 m of open track east of the airport (a1, 13948 m) passes, 3,006.1 m fails.
+- *A4*: a run that steps back 6 m passes, 6.1 m fails.
+- *A5*: a run that stands at F, 413 m before the track point of Modiin Center, passes with 28 s and fails
+  with 29 s; 1,913 m before it, 6 s and 7 s. The plan's `hold` gives 26.4 s and 4.4 s, and 1.75 s more
+  pass by the slack. A run at 8 m/s passes, at 7.5 m/s fails.
+- *A1*: the same run towards Paatei Modiin (not underground) fails.
+- *B*: F at 8 m/s passes, at 7.9 fails; F without a speed 15 s and 106 m behind the fix before passes,
+  105.9 m fails; 16 s between F and the fix before fails; a fix at rest and then three fixes at 9 m/s over
+  54 m pass, over 53.9 m fail; a fix at rest and two fast fixes fail.
+- *E*: a first gps sample 2.9 m inside the zone of Paatei Modiin passes, 3 m fails; an interpolated
+  sample 8 m inside does not count. `app.station_near` holds one pair in this version: Paatei Modiin near
+  Modiin Center.
+
+**S3, limit 2 by running** (`slow_end.sql`): 15 s standing at an end passes and 16 s fails, at the end, at
+the start, at both ends in one ride (200 accepted), with a sample every second, and through the finish (422
+C3 for 16 s at either end). A run next to an interpolated sample is refused in both orders (A0). A slow
+start of 15 s at the airport and a run into Navon in one ride is accepted, as "each end by itself" says. A
+ride with one gps sample and 15 s on each side passes C3 only at 79 m/s between two stations and is
+quarantined by C4. A ride without any gps sample at train pace is accepted, also with two samples 330 s
+apart; the plan says so ("No gps sample", SPEC.md F9), and at 7 m/s rules C and G refuse it.
+
+**S3, notes 3 and 4 against the network of 2026-12-20.3.** Rule A2 leaves F these stretches: a1 7936 to
+10554 m and 11413 to 13948 m (airport), a1 33893 m to the line's end (Navon), Modiin line 2515 m to its end
+(Modiin Center). No track node lies in them (the nodes of a1 are at 0, 6814, 24391 and 54176 m), no other
+station's zone, and of 17,925 points (every 5 m, on the line and 5 m to either side, rounded as uploaded)
+none keeps two lines. So neither note has a place to happen today. Both come back with a new junction or a
+second line within 20 km of an underground station.
+
 ## Not checked
 
-- **S1**: no ride of my own at the limits of A, B, E or H; the `hold` formula by numbers; `near_stations`'
-  rough look against the data; geometry versions .1 and .2; the model's files `recheck_ends.py` and
-  `recheck_track.py` (not read); findings 3 and 4 against the real network.
-- **S2**: nothing was run. Missing: the old and the new functions on the same rides in two transactions
-  (answers, `idx`, `line_id`, `track_km`, `segment_id`), two finishes at once, a repeated finish, the
-  kinds `sequences` and `concurrency` with a fresh seed, RLS on the tables the three functions touch.
-- **S3, limit 2 (the slow end)**: only the zone edge rides above. Not run: 15 and 16 s at each end, a tail
-  that leads back along the track, a tail behind a last gps sample without a speed, a ride with one gps
-  sample, a ride with a run at one end and a slow end at the other.
-- **S3, limit 1**: one fresh seed of 120 rides. Not tried: rides built by hand against the twin, the
-  judge's code (`recheck_checks.py`), `prefix`.
+- **S1**: `near_stations`' rough look of 1,000 m against the data; geometry versions .1 and .2; the model's
+  files `recheck_ends.py` and `recheck_track.py` (not read); `hold` against SPEC.md F7 step 6 by a built
+  recording (the SQL gives the plan's formula, see A5 above).
+- **S2**: the other 90 rides of the kept file (the machine lock was held by another helper for more than
+  half an hour, so I ran 30 rides without it, about a minute each way); RLS on the tables the three
+  functions touch; a ride whose chunks arrive out of order was not built by hand (the kept rides send them
+  in order).
+- **S3, limit 2**: whether the unchanged filter can make the ride of finding 6 was concluded from SPEC.md,
+  no recording was built. No ride with a tail on a second line or over a junction.
+- **S3, limit 1**: one fresh seed of 120 rides by the first run. Not tried: rides built by hand against
+  the twin, the judge's code (`recheck_checks.py`), `prefix`.
+- **S3, the limits**: A3 and the span of 1,201 s only as test 16 has them; rule H's tie between two pairs;
+  a sample that keeps two lines at an end.
 - `supabase test db` and the stored fixtures were not run by me.
