@@ -4,7 +4,7 @@ Reviewer: fresh helper (Fable 5.2, high), 2026-12-24. Branch `port-legs-android`
 diff `git diff main...HEAD` (android/core-privacy, android/core-upload). Sources: `schema/privacy/SPEC.md`,
 decisions 30 and 34, the port list in `docs/reports/W04.md`, the author's report `docs/reports/W11-leg-port.md`.
 
-Status: **S1 and S2a done. S2b: reading done, mutants not run yet. S3 not reached.** S1 was written by the first reviewer, S2a and later
+Status: **S1, S2a and S2b done. S3 (overall verdict) not written yet.** S1 was written by the first reviewer, S2a and later
 by a second fresh helper (Fable 5.2) from the handoff.
 
 No product code was changed. Scripts are in `docs/reviews/W11-leg-port-tests/`. All runs of the port were made in
@@ -334,6 +334,38 @@ Where the filter runs (every caller of `PrivacyFilter.filter`, `filterTraced` an
 | `CaseFiles` | reads `c7_max_slow_stretch_s` | no |
 | `ChunkBuilderTest`, `LocalStackE2eTest`, `TestRides` | the geometry version comes from the case, not the text "2026-12-20.2" | no: the same assertions, also the count of 2 rides |
 
+### Mutants
+
+Eight of my own, in places the author's 41 do not touch, each behind a switch in a copy in `/tmp`
+(`mutants_s2b.py`), all in one Gradle run. Each ran against the 836 stored cases and the unit tests (17 tests;
+not `PropertyTest`). With every switch off: 836 of 836, 17 tests pass.
+
+| Mutant | Mistake | Stored cases that fail | Unit test that fails |
+|---|---|---|---|
+| 1 | F6 start: S1 named by F7 does not move inward when the next tick is over 300 m from it (`one_station` instead) | **0** | **none** |
+| 2 | F6 end: the same for Sn | **0** | **none** |
+| 3 | shortest path: a path of equal length replaces the one found first | 1 (`e-mutant-two-paths-of-equal-length`) | |
+| 4 | track stop without the test that the groups on both sides have one direction | **0** | **none** |
+| 5 | track stop without the limit on the gap between its on fixes | 6 | |
+| 6 | track stop without the test that every on fix is on one line | 1 | |
+| 7 | train step inside a station without the F4 fix gap limit | 6 | |
+| 8 | the two moving fixes as one train step, not every step between them | 169 | `PhonePrivacyTest` |
+
+- Mutants 1 and 2 live. This is S1-2 with a run behind it: nothing in the branch pins that S1 or Sn moves inward
+  after F7 named it. The 24 legs of S1 c depend on exactly that (13 of them on the start).
+- Mutant 4 lives, and I think no recording can catch it: rule 1 splits a run between any two consecutive moving
+  groups of different direction, at a tick from G's last fix to H's first, so all moving fixes of one split range
+  lie in groups of one direction and the test is always true. Reasoned from `LegSplitter.legs` and
+  `reversalSplit`, not shown by a run.
+
+### Findings of S2b
+
+- **S2b-1, should-fix (tests of this branch), the same as S1-2.** Mutants 1 and 2 pass every test. Smallest fix:
+  the two unit tests S1-2 names (seeds 600061 and 600206 of `gen_s1.py`), and one where Sn moves inward.
+- **S2b-2, note.** The direction test of the track stop (`TrainStretches.cut`) cannot fail as the code stands.
+  Keep it, it is in SPEC.md; no test is owed.
+- **S2b-3, note.** F10's order (`too_long` before `too_short`) has no test. The leg is dropped either way.
+
 ## How to run the S1 checks again
 
 ```
@@ -362,10 +394,19 @@ flock /tmp/rm-heavy.lock ./gradlew --no-daemon --max-workers=2 :core-privacy:tes
   :core-recorder:testDebugUnitTest --tests '*MaxDurationProbeTest*'
 ```
 
+The S2b mutants: `python3 mutants_s2b.py apply <copy of android>`, the Gradle line in that file's head, then
+`python3 mutants_s2b.py report <copy of android>`.
+
 ## Not checked (so far)
+
+- No phone: the time of `PhonePrivacy.load()` and of a filter run, and how long a binder call can block, are
+  from a server JVM or from reading.
+- What the rider sees was read in the strings and the Compose code, not on a screen.
+- Mutant 4 as equivalent: an argument, no run on generated recordings.
+- The mutants did not run against `PropertyTest` or the generated sets.
+- `core-upload` and `app` tests were not run by the reviewers (the author ran `core-upload`).
 
 - The author's numbers: 836 of 836, the 5,710 generated cases, the 41 mutants and the timing were not run again.
 - The two families on a synthetic bundle (a station with two `on` entries, a loop in the track). Only the real
   bundle and the airport were drawn.
-- A mutant of the inward loop after F7 named S1 (S1-2).
-- Everything listed as left for S2, and S3.
+- S3.
