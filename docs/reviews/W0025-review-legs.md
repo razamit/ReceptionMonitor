@@ -2,14 +2,14 @@
 
 Reviewer: Fable 5.2 (high), a fresh helper. Branch `review-w0025-legs`, from 1f9cbbc. Written 2026-12-24.
 
-**State: not finished.** The context guard stopped the run after stopping point S1. S1 is done. S2 is done in part
-(the geometry relations and a reading of `finish_check`). S3 is read in part and nothing of it was run. The lists at the
+**State: not finished.** S1 and S2 are done. S3 (the judges in the harness) is open: three files read once, nothing
+run. A second reviewer of the same kind took over after S1, when the first reached its context limit. The lists at the
 end say exactly what was run, what was only read and what is open.
 
-**Verdict so far.** No blocker and no should-fix finding in rules C, D, F and G. The SQL of `app.leg_recheck` and
-`app.slow_stretch_s` does what section 1 of the plan says on every ride I sent it, and the plan's rules follow from
-SPEC.md F5, F8 and section 5. No verdict on the whole unit: the answer to the phone and the harness judges are not
-reviewed yet, and one doubt about a judge (open point O1 below) is not tested.
+**Verdict so far.** No blocker. Rules C, D, F and G do what section 1 of the plan says on every ride sent, the plan's
+rules follow from SPEC.md F5, F8 and section 5, and the finish refuses on every null, empty part and error that I could
+make. Finding 1 is treated as should fix by the conductor and is not worked on here. Finding 3 is a note of the same
+kind, small for a phone that runs the app. No verdict on the whole half yet: the harness judges are not reviewed.
 
 ## Method
 
@@ -42,6 +42,11 @@ reviewed yet, and one doubt about a judge (open point O1 below) is not tested.
   entries, two ends each), with a train group before and after. I pass it on because the plan's text gives 1,200 s as
   the figure for a zone and this one has none.
 
+- Added in S2 (`s2_junction2.py`, through `rpc.finish_ride`): the sentence "the time has no limit" holds for the hard
+  checks only. The same ride with 2,000 s at one position is quarantined by the soft check C4 (a run of steps under
+  0.5 m/s by straight distance, longer than 1,200 s), so it is kept and never published. With 1,195 s it is accepted.
+  A stay whose positions move 2.5 m or more between ticks is not a stop for C4.
+
 ### 2. The known open point: a step above 15 s inside a station (note; seen running, and a planted fault)
 
 - File: the same migration, line 242, `(k.inside and k.d <= max_gap)`.
@@ -53,6 +58,41 @@ reviewed yet, and one doubt about a judge (open point O1 below) is not tested.
 - Planted fault (`planted_station_gap.py`): with `(k.inside)` in place of the condition the same ride passes every
   rule. So this ride kills the mutant that the report lists as surviving ("a step inside a station counts as good
   when it is longer than 15 s"). Until a test like it is in pgTAP 17, nothing there holds this condition.
+
+### 3. A stand at a junction, outside every station, passes C and G where a position keeps two lines (note; seen running)
+
+- Files: `supabase/migrations/20261223300150_w0025_ride_positions.sql`, `app.position_step` (the longest track
+  distance over the kept lines of both samples); `20261223300300_w0025_recheck_legs.sql`, rule C through
+  `app.steps_slow` and rule G, line 346 (`p.metres < vmin * (x.next_t - x.t)`). The plan asks for it: "a rule refuses
+  only when it fails for every kept line" (section 1, "Line").
+- What happens: just after a switch two lines run a few metres apart. A position there keeps both, at `m` metres
+  after the switch on each, so its two kept positions lie `2m` apart by track. A phone that stands there uploads the
+  same position at every tick, and every step gets that length. With a tick every 5 s rule C cannot call the stand
+  slow from 34 m on (34 + 6 of slack is 8 m/s), rule G from 40 m on (no slack there). No zone is near, so D is silent.
+- The plan's figure is off. It says two kept positions are more than 32 m apart in one place only, inside a station
+  zone. That scan took points on the full track. A phone uploads a position on its bundle line, rounded to 5 decimals.
+- Scan (`twolines_find.py`, `twolines.py`, `twolines_phone.py`; all three versions give the same numbers outside
+  zones, since the track is the same). Every position of 5 decimals within 10 m of a line was tested: 8,922 keep two
+  lines, never three, and every pair has a path.
+  - Positions on a phone bundle line, walked every 0.2 m: 171 keep two lines, 98 of them outside every zone. Six lie
+    34 m or more apart, up to 42.0 m: two on `coast` and two on `east` after their switch at `coast` km 76.368, one on
+    `a1` and one on `lod` after the switch at `a1` km 6.814. One of the six reaches 40 m.
+  - Any position within 10 m of a line, which is all that C1 asks: 4,785 positions outside every zone lie 34 m or more
+    apart, up to 3,444 m. The widest place is 1.7 km of `coast` beside `sharon`, for positions 7 m or more from their nearest line.
+    The app never uploads such a position, a client that does not place its positions on the track could.
+- Rides through `rpc.finish_ride` (`s2_junction.py`, `s2_junction2.py`), a train from Caesarea to Hadera West with a
+  stand at the bundle position 21 m along `east` (lat 32.46576, lon 34.94413), speed 0, a tick every 5 s:
+  - 1,195 s and 1,205 s: accepted, on 2026-12-20.3. `leg_recheck` is empty and the slow stretch is 0 s.
+  - 2,000 s: the hard checks pass on 2026-12-20.1 and 2026-12-20.3, and the soft check C4 quarantines the ride.
+  - The same 2,000 s on one line, 100 m earlier: refused, C3 (rule C), slow stretch 1,995 s.
+  - 3,000 s to and fro between this position and the next bundle position that keeps two lines (3.8 m away, pair
+    34.4 m): C passes, G counts 2,995 s and the ride is refused with C7.
+  - At the bundle position 17 m after the switch on `coast` (pair 35.1 m, `s2_junction3.py`): 595 s are accepted,
+    610 s are refused with C7. Rule C is silent both times.
+- Why a note: for the app it comes to one position of about one square metre where a stand of up to 1,200 s is
+  published (a track stop may last 480 s), and five more where G caps it at 600 s. It is the same mechanism as
+  finding 1, a rule that allows on one kept line while the rule that refuses needs all of them. The plan for finding 1
+  should say whether it covers this place too, and the plan's sentence about 32 m should be corrected.
 
 ## Checked and found right
 
@@ -105,19 +145,51 @@ reviewed yet, and one doubt about a judge (open point O1 below) is not tested.
   track, zones and node table. All three versions are in `accepted_geom_versions` and have their relations
   (`track_node_dist` 3,249, 3,364, 3,364 rows; `station_near` one row each). Read and counted, no such ride was sent.
 
-**`finish_check` (part of S2, read only):** the order is C2, the ends, the legs, C7. `leg_recheck` must return `'{}'`
-and `slow_stretch_s` a number at most the config value; a null from either refuses. `rpc.finish_ride` rejects on any
-check name and reads the stations only when there is none.
+**The finish and its answer (S2, read and run):**
+- `app.finish_check`: the order is C2, the ends, the legs, C7. `leg_recheck` must return `'{}'` and `slow_stretch_s` a
+  number at most the config value. `rpc.finish_ride` rejects on any check name and reads the stations only when there
+  is none. Its one exception handler is around the update of the content hash and catches `unique_violation` only.
+- `app.reject_ride` deletes the ride with its chunks and samples, leaves a stub with the ride id, the check name and
+  an hour, raises the `rejected` counter and answers `{"status": "invalid", "check": ...}` with http 422. `app.resp`
+  adds nothing but the status and what it is given. The stub's check name is `not null` and limited to the six names
+  of the schema, C7 included, so a later finish of the same ride gets the same answer.
+- `s2_finish.py`, geometry 2026-12-20.1, through `rpc.ingest_chunk` and `rpc.finish_ride`, every body tested against
+  `schema/v1/response.schema.json` with a JSON Schema validator, the http code against the schema's text: a train
+  ride is accepted (200, `release_not_before`), 301 s on a platform on the way is refused with C3, 11 minutes at
+  1 m/s with a speed field of 9 with C7, 590 s of the same is accepted. A refused ride leaves no row in `app.rides`,
+  `app.samples` or `app.ride_chunks`. A second finish gives the same answer each time. The answer to the phone holds
+  the status and the check name, nothing of the ride. The key `files` beside `http` and `body` is for the ingest
+  function, which sends `http` and `body` only, and `files` in a header when a test hook is on (read in
+  `coordinator.ts`, not run).
+- `s2_version.py`: the same samples with three headers. With 2026-12-20.1 the ride is accepted from Tel Aviv
+  University to HaHagana. With 2026-12-20.2 and 2026-12-20.3 it is refused with C3, because the carried zone on
+  `ayalon` holds its first samples. So the finish reads the track and zones of the ride's own version.
+- The contract: INTERFACE.md lists C7 among the checks of a 422 and names C3 for C, D and F and C7 for G. The Android
+  enum `FailedCheck` has C7. No iOS source names a check; I did not read how the iOS upload treats a 422.
+
+**Can a ride be accepted when a rule did not run? (S2, `s2_paths.py`, run)** No path found.
+- A null or empty array of positions: no station pair, `leg_recheck` answers C, D and F. `slow_stretch_s` answers 0
+  there, which would pass G by itself, but C3 has refused before. One, two or three samples of a train: no pair.
+- Through the RPCs: one sample is refused with C2 (the test for rising offsets has no row to compare and counts that
+  as failed), two samples with C3. `finish_check` of an unknown ride answers C2.
+- Faults planted after the chunks were stored, a train ride that is accepted without them: `leg_recheck` answering
+  null or an array with a null gives C3; `slow_stretch_s` answering null gives C7; `ride_positions` answering null or
+  an empty array gives C3; `track_step` answering null (no path) gives C3; no zones for the version gives C3.
+- An error: `track_step` raising makes the finish raise. The transaction is undone and the ride stays open, with no
+  answer stored. A config without `c7_max_slow_stretch_s`, `position_tol_m` or `f4_min_speed_mps` makes
+  `app.require_config` raise at the start of the finish, the same way.
+- Without the node distances of the version the train ride is still accepted. That is right: it stays on one line
+  and needs no node. A step over a junction would have no path and refuse.
 
 ## Not checked
 
-- **S2, open:** what a refused ride gets back, against `schema/v1/response.schema.json` and the contract
-  (`app.reject_ride` and `app.resp` were not read); whether the answer gives away more than the check name; a ride sent
-  through `rpc.finish_ride` on an older geometry version; an error raised inside a rule.
-- **S2, open:** how far apart two kept positions of one sample can be by track outside the station zones. C and G
-  take the longest pair, so a rider who stands where a sample keeps two lines gets that distance as the length of every
-  step. The plan says at most 32 m outside zones. At 34 m a stand with 5 s ticks would never be slow for certain. I did
-  not scan this.
+- S2: an error raised inside a rule was made at `track_step` only. The ingest function's answer to a finish that
+  raises was read, not run: `rpc.ts` turns an RPC error into `unavailable` with a retry after 300 s. How the iOS
+  upload treats a 422 was not read.
+- S2, the scan: the bundle lines were walked in steps of 0.2 m and each point rounded to 5 decimals. A cell that a
+  line only clips at a corner can be missing. A line that comes near itself is kept once, as the server does.
+- S2: finding 3 at ticks other than 5 s. Ticket 0040 settles that there is no minimum spacing; with a tick every
+  second two kept positions 2 m apart are enough for rule C, and I did not count those places apart from the totals.
 - **S3, open:** `older_filters.py` and `older_predicates.py` were not read. `recheck_checks.py`, `twin.py` and
   `slow_end.py` were read once, and no fault was planted in any judge.
 - **O1, a doubt to test first in S3:** the judge of `broken` accepts the reason "within the position slack" when the
