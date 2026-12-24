@@ -212,3 +212,27 @@ None of the 5 survives. The 20 older mutants were not run again.
 | step-length-of-stretches | none | `aPathIsAddedUpFromNodeToNode` |
 
 The filter did not change after the whole package ran in S1. Left: nothing in this package.
+
+# Review finding S2-1 and ticket 0046: Sn moves inward (2026-12-24)
+
+After the merge of main (Android port, fixed model; no conflicts). Tests only, no product code changed.
+
+- `F7StationTests` (6): the review's `stationCases` as real tests, with the rides the model gives.
+- Stored case `e-stationclip-far-before-the-zone-arrive` (the review's `farFromTheZone`), written by
+  `gen.make_fixtures`. 850 to 851 cases (320 generated, 531 edge). In git only the new file and the manifest
+  changed. The count is 851 in `FixtureTests` (Swift), `FixtureTest` and `PropertyTest` (Android). The model
+  asserts no fixed count. `schema/fixtures/ingest` is not touched.
+
+The reviewer's switches (`mutants_s2.py`), in a copy under /tmp, on the 851 cases and the six tests. With every
+switch off all pass.
+
+| Mutant | Unit test that fails | Stored case that fails |
+|---|---|---|
+| 1, S1 does not move inward | `theFirstStationMovesInwardWhenTheTickAfterItIsFar` | `e-stationclip-seed-600061-f7-at-both-ends` |
+| 2, Sn does not move inward | `theLastStationMovesInwardWhenTheTickBeforeItIsFar` | the new case |
+| 3, no 300 m test once F7 named Sn | `theLastStationMovesInwardWhenTheTickBeforeItIsFar` | the new case |
+
+One run each: `make_fixtures --check` "fixtures match: 868 files"; `pytest -q tests/test_fixtures.py` 552 passed, and
+`test_station_clip` 25 passed (the other model tests were not run); whole Swift package 108 + 41 + 28 + 69 + 35 = 281
+passed, NI-4 on 690 rides with 0 failures; Android `:core-privacy:test --tests '*FixtureTest*'` 1 passed, 851 cases.
+Not run: Android's `PropertyTest`, where only the count changed.
