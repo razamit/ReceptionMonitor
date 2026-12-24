@@ -200,15 +200,14 @@ public struct TrackGeometry: Sendable {
         return (dx * dx + dy * dy).squareRoot()
     }
 
-    /// Length of the tunnel ranges of `line` that lie between two chainages.
-    func tunnelLength(line: Int, from: Double, to: Double) -> Double {
+    /// Between two chainages of `line`, the length inside each of its tunnel ranges, in
+    /// bundle order; ranges outside are left out.
+    func tunnelLengths(line: Int, from: Double, to: Double) -> [Double] {
         let lo = min(from, to), hi = max(from, to)
-        var sum = 0.0
-        for r in lines[line].tunnels {
+        return lines[line].tunnels.compactMap { r in
             let a = max(lo, r.from), b = min(hi, r.to)
-            if b > a { sum += b - a }
+            return b > a ? b - a : nil
         }
-        return sum
     }
 
     /// F2 rule 1: inside a tunnel range and more than `portalM` from each portal. A

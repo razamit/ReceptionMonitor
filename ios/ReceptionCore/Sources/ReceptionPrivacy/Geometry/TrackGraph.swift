@@ -18,12 +18,14 @@ struct Step: Sendable, Equatable {
     let visits: [Stretch]
     /// The visits that have a length (F7 and F8).
     let stretches: [Stretch]
+    /// For a path the sum from node to node, from its start. It can differ in the last bit
+    /// from the sum of the stretches, and SPEC.md section 2 names this one.
     let length: Double
 
-    init(visits: [Stretch]) {
+    init(visits: [Stretch], length: Double) {
         self.visits = visits
         stretches = visits.filter { $0.from != $0.to }
-        length = stretches.reduce(0) { $0 + $1.length }
+        self.length = length
     }
 
     /// The position at `distance` metres along the step (clamped to its ends).
@@ -69,7 +71,7 @@ struct TrackGraph: Sendable {
     /// Same line: the straight stretch. Different lines: the shortest graph path.
     func step(from a: TrackPos, to b: TrackPos) -> Step? {
         if a.line == b.line {
-            return Step(visits: [Stretch(line: a.line, from: a.m, to: b.m)])
+            return Step(visits: [Stretch(line: a.line, from: a.m, to: b.m)], length: abs(b.m - a.m))
         }
         return path(from: a, to: b, heading: nil)
     }
@@ -93,7 +95,7 @@ struct TrackGraph: Sendable {
         let src = node(a), dst = node(b)
         if src == dst {
             // A path of no length does not leave `a` in any heading.
-            return heading == nil ? Step(visits: [Stretch(line: a.line, from: a.m, to: b.m)]) : nil
+            return heading == nil ? Step(visits: [Stretch(line: a.line, from: a.m, to: b.m)], length: 0) : nil
         }
         let n = nodes.count
         var adj = [[(to: Int, w: Double)]](repeating: [], count: n)
@@ -143,6 +145,6 @@ struct TrackGraph: Sendable {
                 visits.append(Stretch(line: p.line, from: p.m, to: p.m))
             }
         }
-        return Step(visits: visits)
+        return Step(visits: visits, length: dist[dst])
     }
 }

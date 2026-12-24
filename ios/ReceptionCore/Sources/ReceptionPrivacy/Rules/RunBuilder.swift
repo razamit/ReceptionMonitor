@@ -63,7 +63,7 @@ struct RunBuilder: Sendable {
                 var run = Run()
                 run.fixes.append(RunFix(tick: i, tMs: tMs, fix: fix, nearest: near,
                                         pos: TrackPos(line: near.line, m: near.m), progress: .start, offBefore: false))
-                run.steps.append(Step(visits: []))
+                run.steps.append(Step(visits: [], length: 0))
                 current = run
                 offsSinceOn = 0
             }

@@ -1,7 +1,8 @@
 import Foundation
 @testable import ReceptionPrivacy
 
-/// Invariants 7 and 8 of SPEC.md section 5: how a ride moves, from its samples alone.
+/// Invariants 7 to 9 of SPEC.md section 5: how a ride moves and where it ends, from its
+/// samples alone.
 extension Properties {
     /// `server_checks.c7_max_slow_stretch_s`. The filter does not use it, so it is not one of
     /// its parameters.
@@ -24,7 +25,21 @@ extension Properties {
             bad += extensionSteps(rec, ride.samples, positions, run: (0...f).reversed(), filter: filter)
             bad += extensionSteps(rec, ride.samples, positions, run: Array(g..<ride.samples.count), filter: filter)
         }
+        let inside = inOwnEndZone(ride, positions, filter: filter)
+        if let first = inside.first {
+            bad.append("\(inside.count) samples in the zone of the ride's own end station, first tick \(first)")
+        }
         return bad
+    }
+
+    /// Invariant 9: the ticks of a ride placed in a zone of its own `from_station` or
+    /// `to_station`. 0.01 m to spare at the zone ends, for the rounding of `m`.
+    static func inOwnEndZone(_ ride: FilteredRide, _ positions: [TrackPos], filter: PrivacyFilter) -> [Int] {
+        let zones = filter.geometry.stations
+            .filter { $0.id == ride.fromStation || $0.id == ride.toStation }.flatMap(\.zones)
+        return zip(ride.samples, positions).filter { _, p in
+            zones.contains { $0.line == p.line && $0.from + 0.01 < p.m && p.m < $0.to - 0.01 }
+        }.map(\.0.tick)
     }
 
     /// Invariant 7: the longest run of consecutive steps, in seconds, that advance slower

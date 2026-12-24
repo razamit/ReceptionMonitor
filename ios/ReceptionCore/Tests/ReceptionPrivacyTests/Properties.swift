@@ -1,11 +1,11 @@
 import Foundation
 @testable import ReceptionPrivacy
 
-/// The invariants of SPEC.md section 5 (7 and 8 are in `RideShape.swift`), checked on this filter's own output, and the
+/// The invariants of SPEC.md section 5 (7 to 9 are in `RideShape.swift`), checked on this filter's own output, and the
 /// non-interference replacements NI-1 to NI-3. These are properties of the result, not
 /// a second filter: they use the filter's classifier only to pick which ticks to change.
 enum Properties {
-    /// Invariants 1 to 5, 7 and 8; returns the failures.
+    /// Invariants 1 to 5 and 7 to 9; returns the failures.
     static func invariants(_ rec: FilterRecording, _ result: FilterResult, filter: PrivacyFilter) -> [String] {
         guard result.status == .ok else { return result.rides.isEmpty && result.legs.isEmpty ? [] : ["error with output"] }
         let g = filter.geometry
@@ -50,7 +50,7 @@ enum Properties {
                 }
             }
         }
-        // 7 and 8.
+        // 7 to 9.
         for ride in result.rides { bad += rideShape(rec, ride, filter: filter) }
         // 5: no moving group, no ride.
         if !result.rides.isEmpty, case let .success(checked) = check(rec, filter) {

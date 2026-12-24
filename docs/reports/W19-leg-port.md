@@ -160,3 +160,29 @@ the 826 cases of that time.
 
 Nothing in this package. SPEC.md F10 does not say which outcome wins when both apply; one sentence
 there and a stored case would hold it for both platforms.
+
+# F6 with F7: F7 only names the end station (2026-12-24)
+
+Branch `port-legs-ios`, after the merge of `w04-f6-station-clip` (35126e0). The sections above are
+from before it. The fault: when F7 applied at an end and none of its ticks lay in its station, the
+filter cut beside the extension tick and published the leg's own ticks inside that station's zone.
+
+| Port list item | Where | Change |
+|---|---|---|
+| 1 cut | `Rules/LegPlacer.swift`, `StationClipper.clip` | F7 only names S1 or Sn (`touchedByF7`). The cut is the leg's own ticks in that station's zone, and the 300 m loop runs as for any station. `aTick` and `bTick` are gone: nothing read them, NI-4 takes its span from `PrivacyFilter.span` |
+| 2 junction sign | none | read again: the latitude is that of `a_m` on line a both ways, and a later entry of the same junction overwrites the earlier one |
+| 3 path length | `Geometry/TrackGraph.swift`, `Step.length` | the path's sum from node to node; on one line `abs(m2 - m1)` |
+| 4 plain sums | `Geometry/NearStations.swift`, `withinReach`; `TrackGeometry.tunnelLengths` | one running sum of tunnel lengths. The speeds were a plain sum in tick order already |
+| 5 F10 | none | `too_long` came first already |
+| Tests | `RideShape.swift`, `inOwnEndZone`; `FixtureTests` | invariant 9 with 0.01 m to spare at the zone ends; 850 cases |
+
+Two unit tests in `GeometryRuleTests` hold items 3 and 4, on lengths whose last bit differs:
+`aPathIsAddedUpFromNodeToNode` and `tunnelLengthsAreOneRunningSum`.
+
+**S1 results**
+
+- Old filter on the 850 cases: 6 fail, all `e-stationclip-*`: `fix-back-out` and `stand-at-the-stop`,
+  each with its mirror, `seed-600061` and `seed-600206`. The other 8 new cases pass on it.
+- New filter: 850 of 850 on the first run.
+- Whole Swift package, the command under "Tests": 108 + 41 + 22 + 69 + 35 = 275 tests pass, exit 0. NI-4 on 689
+  rides, 0 failures.
