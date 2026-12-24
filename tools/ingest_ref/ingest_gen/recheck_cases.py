@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import collections
 import dataclasses
+import itertools
 
 from ingest_ref import checks, clock
 from ingest_ref.model import Model
@@ -29,12 +30,13 @@ from ingest_ref.recheck_track import Limits, RideTrack
 from . import rides as R
 from .recordings import honest_ride, rows_of, trace, upload_samples
 from .sequences import BASE, Recorder
-from .switched_off import SWITCHES, differing_rides, made_for
+from .switched_off import SWITCHES, differing_rides, made_for, place
 from .tampers import tamper
 
 KINDS = ("honest", "recheck", "broken")
 TRACK_M = 1.0  # the server's chainage differs from the phone's by at most 0.97 m
 LINE_M = 1.5  # and its distance to a line by less than the 3 m of the simplified bundle
+ON_TRAIN = ("train", "tunnel")
 ON_FOOT = ("walk", "home", "platform", "indoors")
 
 
@@ -138,26 +140,48 @@ def make_recheck_case(kind, index, rng, g, cfg):
 def broken_ride(rng, switch):
     """(rows, facts) of one ride that only the filter without this rule makes. Half of the
     recordings are made for the rule, half are random ones."""
-    tries = 0
+    tries = collections.Counter()
     while True:
-        tries += 1
         if rng.random() < 0.5:
+            source = "made for the rule"
             rec, labels, parts = made_for(rng, switch)
         else:
             source = "special" if switch in ("f7_chain", "missing_speed") and rng.random() < 0.5 else "plain"
             (rec, labels), parts = trace(rng, source), [f"random:{source}"]
+        tries[source] += 1
         rides, published = differing_rides(rec, switch)
         if rides:
             break
     ride = rng.choice(rides)
     rows = rows_of(ride, labels)
-    off = [r for r, s in zip(rows, ride["samples"]) if r["src"] == "gps" and r["label"] not in ("train", "tunnel")]
-    new = [r for r, s in zip(rows, ride["samples"]) if r in off and s["tick"] not in published]
-    return rows, {"switch": switch, "parts": parts, "recordings": tries, "from": ride["from_station"], "to": ride["to_station"],
-                  "off_s": longest_s(rows, lambda label: label not in ("train", "tunnel")),
+    new = [published.get(s["tick"]) != place(s) for s in ride["samples"]]
+    off = [(r, n) for r, n in zip(rows, new) if r["src"] == "gps" and r["label"] not in ON_TRAIN]
+    return rows, {"switch": switch, "source": source, "parts": parts, "recordings": dict(tries),
+                  "from": ride["from_station"], "to": ride["to_station"],
+                  "off_s": longest_s(rows, lambda label: label not in ON_TRAIN),
                   "on_foot_s": longest_s(rows, lambda label: label in ON_FOOT),
-                  "off_labels": dict(collections.Counter(r["label"] for r in off)),
-                  "off_and_not_in_the_right_filters_rides": len(new)}
+                  "off_labels": dict(collections.Counter(r["label"] for r, _ in off)),
+                  "off_and_not_in_the_right_filters_rides": sum(n for _, n in off),
+                  "new": dict(collections.Counter(f"{r['label']} {r['src']}" for r, n in zip(rows, new) if n)),
+                  "off_spans": off_spans(rows, new)}
+
+
+def off_spans(rows, new) -> list:
+    """Each stretch of gps samples in a row off the train: what the rider did, from and to when
+    (offsets of the upload), the mean speed from its first to its last place, its samples, and how
+    many of them the right filter does not publish."""
+    gps = [(r, n) for r, n in zip(rows, new) if r["src"] == "gps"]
+    out = []
+    for on_train, group in itertools.groupby(gps, key=lambda x: x[0]["label"] in ON_TRAIN):
+        if on_train:
+            continue
+        group = list(group)
+        a, b = group[0][0], group[-1][0]
+        seconds = b["t"] - a["t"]
+        out.append({"labels": sorted({r["label"] for r, _ in group}), "t": [a["t"] - rows[0]["t"], b["t"] - rows[0]["t"]],
+                    "mps": round(checks.chord_m(a, b) / seconds, 1) if seconds else None,
+                    "gps": len(group), "new": sum(n for _, n in group)})
+    return out
 
 
 def longest_s(rows, wanted) -> int:

@@ -16,9 +16,11 @@ moved limits change the answer, whether the two sides agree on them or not.
 filter's own pair of stations. The one refusal allowed is ticket 0032's: C7, for a slow stretch of
 more than 600 s that the filter does not see, because a fast speed field lies in it.
 
-`broken` judges by the generator's labels, which neither side has seen: a ride with more than
-180 s of gps samples in a row from a rider off the train must be refused. Every ride with a sample off
-the train that passes is listed."""
+`broken` judges by the generator's labels, which neither side has seen. A ride that passes with more
+than 180 s of gps samples in a row from a rider off the train is a failure, unless the right filter
+publishes all of these samples too and they make 8 m/s or more (SPEC.md F5, "What is still
+published"). Every ride that passes and holds a sample the right filter does not publish is listed,
+sorted by kind."""
 
 from __future__ import annotations
 
@@ -37,6 +39,7 @@ from ingest_ref.recheck_track import Limits, RideTrack  # noqa: E402
 CEILING = 0.02
 OFF_TRAIN_S = 180
 SLOW_S = 600
+MOVING_MPS = 8
 
 __all__ = ["KINDS", "RecheckReport"]
 
@@ -46,11 +49,29 @@ def _full(version):
     return full_track(version)
 
 
+def off_too_long(facts) -> list:
+    """The stretches off the train that no ride may hold."""
+    return [x for x in facts["off_spans"] if x["t"][1] - x["t"][0] > OFF_TRAIN_S and (x["new"] or x["mps"] < MOVING_MPS)]
+
+
+def kind_of_pass(facts) -> str:
+    """What a passing ride of a broken filter holds that the right filter does not publish."""
+    new = {k.rsplit(" ", 1)[0] for k in facts["new"]} - {"train", "tunnel"}
+    if not new:
+        return "only samples on the train"
+    if not facts["off_and_not_in_the_right_filters_rides"]:
+        return "a stay without a fix, interpolated"
+    long = "above" if off_too_long(facts) else "up to"
+    if "home" in new:
+        return f"a stand beside the open track, {long} {OFF_TRAIN_S} s"
+    return f"{'a vehicle beside the track' if 'vehicle' in new else 'a walk or a stand'}, {long} {OFF_TRAIN_S} s"
+
+
 class RecheckReport:
     def __init__(self, kind):
         self.kind = kind
         self.n = collections.Counter()
-        self.passed = []  # broken: the rides with samples off the train that pass
+        self.passed = []  # broken: the rides that pass with samples the right filter does not publish
 
     def run(self, db, case) -> list:
         """The problems of one case."""
@@ -109,31 +130,34 @@ class RecheckReport:
 
     def _broken(self, case, accepted):
         f = case["facts"]
-        bad = f["off_s"] > OFF_TRAIN_S
-        self.n["switch", f["switch"], "made"] += 1
-        self.n["switch", f["switch"], "refused"] += not accepted
-        self.n["switch", f["switch"], "off the train above 180 s"] += bad
+        bad = off_too_long(f)
+        for what, n in (("made", 1), ("refused", not accepted), ("off the train above 180 s", f["off_s"] > OFF_TRAIN_S)):
+            self.n["switch", f["switch"], what] += n
+        for source, n in f["recordings"].items():
+            self.n["recordings tried", f["switch"], source] += n
+            self.n["of them the switch changes", f["switch"], source] += source == f["source"]
         if not accepted:
             return []
-        self.n["switch", f["switch"], "passes, on the train only"] += not f["off_labels"]
-        if f["off_labels"]:
-            self.passed.append((f["switch"], case["case_id"], case["outcome"], f))
-        return [f"{f['off_s']} s off the train pass: {f}"] if bad else []
+        if f["new"]:
+            self.passed.append((kind_of_pass(f), f["switch"], case["case_id"], case["outcome"], f))
+        return [f"{f['off_s']} s off the train pass, {kind_of_pass(f)}: {bad}"] if bad else []
 
     def close(self) -> int:
         """Prints the counts; the number of failures of the run as a whole."""
         n = self.n
         print(f"  {n['rides']} rides of {n['samples']} samples; rounding {n['rounding']}, close to a limit "
               f"{n['close to a limit']}, ticket 0032 {n['ticket 0032']}")
-        for what in ("answer", "refused by", "tag", "switch"):
+        for what in ("answer", "refused by", "tag", "switch", "recordings tried", "of them the switch changes"):
             found = sorted(((k[1:], v) for k, v in n.items() if k[0] == what), key=str)
             if found:
                 print(f"  {what}: " + ", ".join(f"{' '.join(str(x) for x in k if x is not None)} {v}" for k, v in found))
         if self.kind == "broken":
-            print(f"  passed with samples off the train: {len(self.passed)}")
-            for switch, case_id, outcome, f in sorted(self.passed, key=lambda r: (r[0], -r[3]["off_s"])):
-                print(f"    {case_id} {switch} {outcome}: {f['from']} > {f['to']}, {f['off_s']} s in a row off the train, "
-                      f"{f['off_labels']}, {f['off_and_not_in_the_right_filters_rides']} of them not published by the right filter, {f['parts']}")
+            print(f"  passed with samples the right filter does not publish: {len(self.passed)}")
+            for kind, count in collections.Counter(r[0] for r in self.passed).most_common():
+                print(f"  {count} {kind}")
+                for _, switch, case_id, outcome, f in sorted((r for r in self.passed if r[0] == kind), key=lambda r: r[1:3]):
+                    print(f"    {case_id} {switch} {outcome}: {f['from']} > {f['to']}, new {f['new']}, "
+                          f"off the train {[(x['labels'], x['t'], x['mps'], x['new'], x['gps']) for x in f['off_spans']]}, {f['parts']}")
         above = n["close to a limit"] > CEILING * n["rides"]
         if above:
             print(f"  FAIL: above {CEILING:.0%} of the rides lie close to a limit")

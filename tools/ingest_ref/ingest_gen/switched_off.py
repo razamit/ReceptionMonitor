@@ -43,16 +43,20 @@ def switched_off(name):
         yield
 
 
+def place(s):
+    return s["lat"], s["lon"], s["loc_source"]
+
+
 def differing_rides(rec, name):
-    """The rides of the filter without the rule that the right filter does not make, and the ticks
-    the right filter publishes."""
+    """The rides of the filter without the rule that the right filter does not make, and what the
+    right filter publishes: tick -> (lat, lon, loc_source)."""
     bundle = world().bundle
     right = model.filter_recording(rec, bundle, params())["rides"]
     with switched_off(name):
         wrong = model.filter_recording(rec, bundle, params())["rides"]
-    key = lambda ride: [(s["tick"], s["lat"], s["lon"], s["loc_source"]) for s in ride["samples"]]  # noqa: E731
+    key = lambda ride: [(s["tick"], *place(s)) for s in ride["samples"]]  # noqa: E731
     known = [key(r) for r in right]
-    return [r for r in wrong if key(r) not in known], {s["tick"] for r in right for s in r["samples"]}
+    return [r for r in wrong if key(r) not in known], {s["tick"]: place(s) for r in right for s in r["samples"]}
 
 
 # ---- recordings made for a rule ---------------------------------------------------------
