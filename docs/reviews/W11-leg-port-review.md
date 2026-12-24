@@ -79,7 +79,7 @@ rides of 770 with samples inside a zone of their own end station (1,135 samples)
 **Keeping them is safe.** The author found 128 of 60,000 layouts of F6 alone. In whole recordings the family the
 author describes cannot be drawn freely: a leg with F7 to one station at both ends has moving fixes on both
 sides of the station, each within F7's 3,000 m of open track, so it needs at least 2,000 m between them (F5, or it
-is `no_progress`: 206 of my first 300 draws) and the ticks around the outermost extension tick must fall just
+is `no_progress`: 206 of 300 draws of the first version of the generator, which did not aim the missed ticks) and the ticks around the outermost extension tick must fall just
 short of the zone. It also needs the leg to run through the station in between, which on the real bundle only a
 gap without ticks gives (a train step back at 8 m/s or more, same direction after it). Ben Gurion Airport is the
 only underground station of the bundle where a leg can have a fix in the zone and run through it (Navon's zone is
@@ -125,8 +125,11 @@ most 480 s). The model publishes the same samples. Not from this diff.
 
 Why a kept ride of the two families is no worse than what the model already publishes: every sample is a tick of
 a train stretch (F5), the first kept tick follows a tick placed in S1's zone or is an extension tick within 300 m
-of it, and the last one is followed by a tick in Sn's zone or is the last extension tick. For the first family I
-read seed 500121: without its first pass the model itself gives the same ride HaHagana to the airport.
+of it, and the last one is followed by a tick in Sn's zone or is the last extension tick.
+Run for two legs of the first family (seeds 500121 and 600061): the model as it is, on the recording cut to start at
+the last gap of more than 15 s before the ride (ticks 224 and 192, so without the passes before it), gives exactly
+the port's ride, HaHagana to the airport with the same ticks. So the port publishes there what the model publishes
+for a rider who pressed Start one pass later.
 
 What these rides look like is not new with this diff but worth knowing: a leg can hold a jump of up to 1,200 s
 without ticks (a train step by its average speed), so a "ride" can run on past its from_station, jump, and come to
@@ -155,8 +158,8 @@ at the start".
   with F7 at an end and no extension tick in the zone, `a` or `b` is put outside the whole leg, so the leg's own
   ticks inside the station's zone are published. Failing input: `h2-stand` (39 samples inside the airport zone, 32
   at 0 m/s). Smallest fix: `clip_amended` in `amended.py`: F7 only names the station, `a` and `b` come from the
-  general rule. On the 836 stored cases the amended model gives the stored result: see the note under "Not
-  checked" for the state of that run.
+  general rule. On the 836 stored cases the amended model gives the stored result for all 836
+  (`fixtures_amended.py`: 0 changed), so the fix changes no fixture.
 - **S1-2, should-fix (tests of this branch).** `F7StationTest` has no recording in which S1 moves inward after F7
   named it, and none for the second family. Until the model is changed and stored cases exist, nothing pins the 24
   legs above. Smallest fix: two unit tests from seeds 600061 and 600206 (`gen_s1.py <dir> 1 600061 family`).
@@ -202,6 +205,7 @@ $V -B check_s1.py /tmp/x/fam                        # T, Z, I3, J, G for both fi
 $V -B family.py /tmp/x/fam                          # the legs the port keeps and the model drops
 $V -B compare_amended.py /tmp/x/fam                 # the port against F6 from the amended text
 $V -B show_leg.py /tmp/x/fam/s600061.json           # the F6 view of one case
+$V -B fixtures_amended.py                           # the amended model on the 836 stored cases: 0 changed
 ```
 
 The copy with the results of this review is `/tmp/w11rev` (cases in `cases/`, logs beside them).
@@ -209,9 +213,6 @@ The copy with the results of this review is `/tmp/w11rev` (cases in `cases/`, lo
 ## Not checked (so far)
 
 - The author's numbers: 836 of 836, the 5,710 generated cases, the 41 mutants and the timing were not run again.
-- `fixtures_amended.py` (the amended model on the 836 stored cases) was started and had not finished when this
-  was written; its log is `/tmp/w11rev/fixtures-amended.log`. The port passes the 836 by the author's run and
-  equals the amended model on 3,185 recordings, so a change there would surprise.
 - The two families on a synthetic bundle (a station with two `on` entries, a loop in the track). Only the real
   bundle and the airport were drawn.
 - A mutant of the inward loop after F7 named S1 (S1-2).
