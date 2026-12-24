@@ -39,6 +39,9 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
+
+    // The ride store of the field build, for the upgrade tests of both modules.
+    sourceSets.getByName("test").resources.directories.add("../core-recorder/src/test/resources")
 }
 
 // The W31 consent and privacy texts ship as assets straight from docs/store, so the app

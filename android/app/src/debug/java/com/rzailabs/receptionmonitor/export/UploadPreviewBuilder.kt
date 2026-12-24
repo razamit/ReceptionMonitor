@@ -80,14 +80,14 @@ object UploadPreviewBuilder {
             lateralP50M = ride.lateralP50M,
             lateralP90M = ride.lateralP90M,
         )
-        return Preview(header, samples, noRadio = kept.count { it.second.readings.radio == null })
+        return Preview(header, samples, noRadio = samples.count { it.rat == null })
     }
 
     /** {"ride": header, "samples": [...]} in the wire JSON of schema v1. */
     fun toJson(preview: Preview): JsonObject = buildJsonObject {
         put("ride", ModelJson.encodeToJsonElement(RideHeader.serializer(), preview.header))
         put("samples", ModelJson.encodeToJsonElement(ListSerializer(Sample.serializer()), preview.samples))
-        put("_note", "Preview for field tests. W12 adds ride_id, ride_secret and chunking. Samples sent without a radio reading (rat NONE, data_state unknown): ${preview.noRadio}.")
+        put("_note", "Preview for field tests. W12 adds ride_id, ride_secret and chunking. Samples without a radio reading (no radio fields): ${preview.noRadio}.")
     }
 
     /** Stands in for an operator the phone never reported; the server would refuse it. */

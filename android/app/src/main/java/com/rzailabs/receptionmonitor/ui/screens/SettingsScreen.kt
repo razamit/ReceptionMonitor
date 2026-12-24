@@ -1,5 +1,6 @@
 package com.rzailabs.receptionmonitor.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.rzailabs.receptionmonitor.R
 import com.rzailabs.receptionmonitor.ui.UploadsUiState
@@ -58,12 +60,25 @@ fun SettingsScreen(
             onDismissRequest = { confirm = false },
             text = { Text(stringResource(R.string.withdraw_confirm)) },
             confirmButton = {
-                TextButton(onClick = {
-                    confirm = false
-                    onWithdraw()
-                }) { Text(stringResource(R.string.withdraw)) }
+                TextButton(
+                    onClick = {
+                        confirm = false
+                        onWithdraw()
+                    },
+                    modifier = Modifier.testTag("confirm_withdraw"),
+                ) { Text(stringResource(R.string.withdraw)) }
             },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+/** The rider withdrew consent or moved the upload switch, and it is not on the disk. */
+@Composable
+fun NotSavedDialog(@StringRes text: Int, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Text(stringResource(text)) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+    )
 }

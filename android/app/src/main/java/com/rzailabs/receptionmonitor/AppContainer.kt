@@ -131,9 +131,10 @@ class AppContainer(
                 val s = recordingManager.status.value
                 s is RecorderStatus.Recording || s is RecorderStatus.Starting
             },
-            consent = { consent.isGranted() },
+            consent = { consent.maySend() },
             appVersionCode = BuildConfig.VERSION_CODE,
             header = ::headerContext,
+            scope = scope,
             schedule = { UploadScheduler.now(appContext) },
         )
     }
@@ -142,11 +143,20 @@ class AppContainer(
      * The rider withdraws consent. Uploads close first and stay closed until the rides
      * that were not fully uploaded are dropped, so agreeing again cannot send them. The
      * caller stops a running recording.
+     *
+     * Throws when the withdrawal is not on the disk (a full disk). Consent then still shows
+     * as given, nothing is sent for the rest of this process, and the rides are dropped as
+     * far as the disk allows. A process that ends before any write worked comes back with
+     * the old state, so the rider has to be told.
      */
     fun withdrawConsent() {
-        upload?.markWithdrawn()
-        consent.withdraw()
-        upload?.let { scope.launch { it.finishWithdrawal() } }
+        // A second tap: the first one is saved.
+        if (!consent.isGranted()) return
+        try {
+            consent.withdraw(first = { upload?.markWithdrawn() })
+        } finally {
+            upload?.let { scope.launch { it.finishWithdrawal() } }
+        }
     }
 
     /**

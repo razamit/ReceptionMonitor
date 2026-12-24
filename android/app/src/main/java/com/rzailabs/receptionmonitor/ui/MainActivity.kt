@@ -24,6 +24,7 @@ import com.rzailabs.receptionmonitor.ui.screens.AppActions
 import com.rzailabs.receptionmonitor.ui.screens.AppRoot
 import com.rzailabs.receptionmonitor.ui.screens.ConsentScreen
 import com.rzailabs.receptionmonitor.ui.screens.DeleteFailedDialog
+import com.rzailabs.receptionmonitor.ui.screens.NotSavedDialog
 import com.rzailabs.receptionmonitor.ui.theme.AppTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
                         enabled = upload.enabled,
                         rides = upload.observe(),
                         onSetEnabled = upload::setEnabled,
+                        switchOffUnsaved = { upload.switchOffUnsaved },
                         onDelete = upload::deleteUpload,
                     )
                 }
@@ -75,7 +77,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val consentViewModel: ConsentViewModel by viewModels {
-        viewModelFactory { initializer { ConsentViewModel(container.texts.consent(), container.consent) } }
+        viewModelFactory { initializer { ConsentViewModel(container.texts.consent(), container.consent, container::withdrawConsent) } }
     }
 
     private lateinit var startRide: StartRideCoordinator
@@ -101,9 +103,9 @@ class MainActivity : ComponentActivity() {
             onExport = ::export,
             onDelete = rideListViewModel::delete,
             onDeleteUpload = uploadsViewModel::delete,
-            onToggleUpload = uploadsViewModel::setEnabled,
+            onToggleUpload = { on -> if (!on || consentViewModel.mayEnableUploads()) uploadsViewModel.setEnabled(on) },
             onWithdraw = {
-                container.withdrawConsent()
+                consentViewModel.withdraw()
                 RecorderLauncher.stop(this)
             },
         )
@@ -139,8 +141,25 @@ class MainActivity : ComponentActivity() {
                         rideListViewModel.dismissDeleteFailed()
                     })
                 }
+                val withdrawFailed by consentViewModel.withdrawFailed.collectAsStateWithLifecycle()
+                if (withdrawFailed) NotSavedDialog(R.string.withdraw_not_saved, onDismiss = consentViewModel::dismissWithdrawFailed)
+                val switchNotSaved by uploadsViewModel.switchNotSaved.collectAsStateWithLifecycle()
+                switchNotSaved?.let {
+                    val text = if (it == SwitchNotSaved.OFF) R.string.upload_off_not_saved else R.string.upload_on_not_saved
+                    NotSavedDialog(text, onDismiss = uploadsViewModel::dismissSwitchNotSaved)
+                }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        container.upload?.retryUnsaved()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        container.upload?.retryUnsaved()
     }
 
     private fun export(id: String) {

@@ -52,6 +52,9 @@ class RecordingSession(
     private val latestFix = AtomicReference<RawFix?>(null)
 
     private var index = 0
+
+    /** The time stored with the last tick, null before the first one. */
+    private var lastTickElapsedMs: Long? = null
     private var freshFixTicks = 0
     private var lastOnTrackFixElapsedMs: Long? = null
     private var hadFix = false
@@ -81,6 +84,14 @@ class RecordingSession(
             if (wait > 0) delay(wait)
             // Checked before the tick, so a tick due at 5 hours is never stored.
             if (stopPolicy.reachedMaxDuration(startElapsedMs, clock.elapsedMs())) return EndReason.MAX_DURATION
+            // A stalled tick can end just before this slot. Two ticks less than a second
+            // apart may get the same whole-second offset, and the server refuses such a
+            // ride, so this slot is skipped. A tick's stored time is never before this check.
+            val last = lastTickElapsedMs
+            if (last != null && clock.elapsedMs() - last < MIN_TICK_GAP_MS) {
+                slot++
+                continue
+            }
             val reason = tick()
             if (reason != null) return reason
             // After a stall (a frozen process, a slow store), skip the missed slots
@@ -113,6 +124,7 @@ class RecordingSession(
         val fresh = fix != null && nowElapsed - fix.elapsedMs <= params.f1MaxFixAgeS * 1000L
         if (!store.appendTick(recordingId, tick, fresh)) return EndReason.ERROR
         index++
+        lastTickElapsedMs = nowElapsed
         if (fresh) freshFixTicks++
         if (fix != null) {
             hadFix = true
@@ -147,6 +159,9 @@ class RecordingSession(
     }
 
     private companion object {
+        /** The least time between the stored times of two ticks (ticket 0041). */
+        const val MIN_TICK_GAP_MS = 1_000L
+
         /** How long the end of a recording waits for the active tests to stop. */
         const val STOP_HOOK_TIMEOUT_MS = 3_000L
     }

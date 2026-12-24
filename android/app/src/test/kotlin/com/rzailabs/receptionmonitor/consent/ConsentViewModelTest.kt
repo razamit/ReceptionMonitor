@@ -1,14 +1,18 @@
 package com.rzailabs.receptionmonitor.consent
 
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MemoryConsentStore(var value: Int? = null) : ConsentStore {
+    var full = false
     override fun acceptedVersion() = value
     override fun setAcceptedVersion(version: Int?) {
+        if (full) throw IOException("disk full")
         value = version
     }
 }
@@ -47,6 +51,53 @@ class ConsentViewModelTest {
         assertFalse(m.isGranted())
         assertFalse(m.granted.value)
         assertNull(store.value)
+    }
+
+    @Test
+    fun aWithdrawalThatIsNotSavedKeepsConsentTellsTheRiderAndHoldsUploads() {
+        val store = MemoryConsentStore(1)
+        val m = ConsentManager(store, 1)
+        val vm = ConsentViewModel(text, m)
+        assertTrue(vm.mayEnableUploads())
+        store.full = true
+        vm.withdraw()
+        assertTrue(vm.withdrawFailed.value)
+        assertTrue(m.isGranted())
+        assertFalse(m.maySend())
+        vm.dismissWithdrawFailed()
+        assertFalse(vm.withdrawFailed.value)
+        assertFalse("the switch stays off", vm.mayEnableUploads())
+        assertTrue("and the rider is told why", vm.withdrawFailed.value)
+
+        store.full = false
+        vm.withdraw()
+        assertFalse(vm.withdrawFailed.value)
+        assertFalse(m.isGranted())
+        assertNull(store.value)
+        m.accept()
+        assertTrue(m.maySend())
+        assertTrue(vm.mayEnableUploads())
+    }
+
+    @Test
+    fun aFailureOfTheStepBeforeLeavesConsentAsItWas() {
+        val store = MemoryConsentStore(1)
+        val m = ConsentManager(store, 1)
+        assertThrows(IOException::class.java) { m.withdraw(first = { throw IOException("disk full") }) }
+        assertEquals(1, store.value)
+        assertTrue(m.isGranted())
+        assertFalse(m.maySend())
+    }
+
+    @Test
+    fun agreeingOnAFullDiskWorksAndAsksAgainNextTime() {
+        val store = MemoryConsentStore().apply { full = true }
+        val m = ConsentManager(store, 1)
+        val vm = ConsentViewModel(text, m)
+        vm.setChecked(true)
+        assertTrue(vm.onContinue())
+        assertTrue(m.isGranted())
+        assertFalse("the next process asks again", ConsentManager(store, 1).isGranted())
     }
 
     @Test

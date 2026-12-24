@@ -57,9 +57,46 @@ class ModelOutputTest {
         val json = ModelJson.encodeToString(SampleAssembler.assemble(0, PlacedPosition(32.8, 35.0, LocSource.GPS, 5.0), TickReadings()))
         assertEquals(emptyList<String>(), ContractSchemas.errors("sample", json))
         assertEquals(
-            setOf("t_offset_s", "lat", "lon", "loc_source", "accuracy_m", "rat", "in_service", "data_state", "transport"),
+            setOf("t_offset_s", "lat", "lon", "loc_source", "accuracy_m"),
             ModelJson.parseToJsonElement(json).jsonObject.keys,
         )
+    }
+
+    private val radioFields = setOf(
+        "rat", "in_service", "data_state", "transport", "display_override", "rsrp", "rsrq", "rssi", "sinr", "cqi",
+        "timing_advance", "nr_ss_rsrp", "nr_ss_rsrq", "nr_ss_sinr", "pci", "tac", "arfcn", "band", "bandwidth_khz",
+        "neighbour_count", "cell_info_age_ms", "cell_id",
+    )
+
+    private fun wire(readings: TickReadings): JsonObject {
+        val json = ModelJson.encodeToString(SampleAssembler.assemble(0, PlacedPosition(32.8, 35.0, LocSource.GPS, 5.0), readings))
+        assertEquals(emptyList<String>(), ContractSchemas.errors("sample", json))
+        return ModelJson.parseToJsonElement(json).jsonObject
+    }
+
+    @Test
+    fun testsAndDeviceValuesStayInASampleWithoutARadioReading() {
+        val full = wire(fullReadings)
+        assertEquals("the full reading sets every radio field", radioFields, full.keys intersect radioFields)
+        val unread = wire(fullReadings.copy(radio = null))
+        assertEquals(full - radioFields, unread.toMap())
+    }
+
+    /** "Not read" leaves the group out; "no service" is a value of it. */
+    @Test
+    fun noServiceIsSentAndNotTheSameAsNotRead() {
+        val out = wire(TickReadings(radio = RadioReading(Rat.NONE, false, DataState.UNKNOWN, Transport.NONE)))
+        assertEquals(setOf("rat", "in_service", "data_state", "transport"), out.keys intersect radioFields)
+        assertFalse(out["in_service"]!!.jsonPrimitive.boolean)
+        assertEquals("NONE", out["rat"]!!.jsonPrimitive.content)
+    }
+
+    /** A tick stored by a build before ticket 0027: in service, and no type was found. */
+    @Test
+    fun aStoredReadingInServiceWithoutATypeIsSentAsNotRead() {
+        val stored = fullReadings.copy(radio = fullReadings.radio!!.copy(rat = Rat.NONE))
+        val back = ModelJson.decodeFromString<TickReadings>(ModelJson.encodeToString(stored))
+        assertEquals(emptySet<String>(), wire(back).keys intersect radioFields)
     }
 
     @Test

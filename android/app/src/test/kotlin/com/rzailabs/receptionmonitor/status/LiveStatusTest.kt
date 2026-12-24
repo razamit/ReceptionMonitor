@@ -76,6 +76,22 @@ class LiveStatusTest {
         assertNull(v.latency)
     }
 
+    /** A row with null shows a dash, "no service" shows No. */
+    @Test
+    fun notReadIsShownApartFromNoService() {
+        fun live(radio: RadioReading?) = LiveValuesMapper.map(TickReadings(radio = radio), null, null, 10)
+        val unread = live(null)
+        assertNull(unread.inService)
+        assertNull(unread.rat)
+        assertNull(unread.dataState)
+        assertNull(unread.transport)
+        val out = live(RadioReading(Rat.NONE, false, DataState.DISCONNECTED, Transport.NONE))
+        assertEquals(false, out.inService)
+        assertEquals("NONE", out.rat)
+        assertEquals("disconnected", out.dataState)
+        assertEquals("none", out.transport)
+    }
+
     @Test
     fun corridorStates() {
         assertEquals(CorridorState.NO_GEOMETRY, RecorderViewModel.corridorState(fix, null))
