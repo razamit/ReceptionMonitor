@@ -111,7 +111,8 @@ own end stations. The new rule refuses 12 rides of broken filters that pass toda
 and to and fro by 3.4 m. So are 10 s, 30 s and 1,150 s of gps samples 1 m inside the last station, 1,150 s inside the first,
 and 175 s at 8 m inside. A stand of 170 s 1 m inside a station on the way passes, as it must.
 
-Not run: the three older filters of `prefix` (they need the harness), and the SQL.
+Of 127 rides of the kind `broken` (seeds as above; the run was stopped there for time, 1,000 were planned) 93 are refused today and the same 93 by
+the new rule: random recordings hardly ever stand at an edge. Not run: the three older filters of `prefix` (they need the harness), and the SQL.
 
 ## 3. What stays open
 1. **A track stop up to 3 m too far in.** When fast samples bracket the stand and no sample of the part is more than 3 m
@@ -250,11 +251,15 @@ Each rule alone and all three together, on fresh seeds (960000000 and up):
 | Honest rides | Count | S alone | J alone | all three | with an F7 run | with a sample on two lines |
 |---|---|---|---|---|---|---|
 | stored expected rides | 690 | 0 | 0 | 0 | 108 | 15 |
-| fresh honest | 782 | 0 | 0 | 0 | 249 | 48 |
-| track stops within 45 m of a junction | 5 | 0 | 0 | 0 | 0 | 3 |
+| fresh honest | 1,000 | 0 | 0 | 0 | 327 | 57 |
+| stands at zone edges | 114 | 0 | 0 | 0 | 16 | 0 |
+| track stops within 45 m of a junction | 222 | 0 | 0 | 0 | 0 | 7 |
+| track stops 4 to 24 m from the switches at `coast` km 76.368 and `a1` km 6.814 | 67 | 0 | 0 | 0 | 0 | 37 |
 | runs into underground stations, speeds taken out | 40 | 0 | 0 | 0 | 3 | 2 |
 
-The columns S, J and all three count refused rides. The runs were still going when this was written.
+The columns S, J and all three count refused rides. None was refused. Thin spots: only 7 of the
+honest rides checked have no sure group, and only 40 rides came out of 400 recordings with the speeds taken out. Z1 makes more of both. Not run: S and J on
+the rides of broken filters.
 
 **Work.** S: `app.chain_length` stays; `leg_recheck` caps `chain_start` and `chain_end` by the first and last sure group, found in the loop that finds the
 visible groups, and by S1. J: `app.position_step` in `20261223300150_w0025_ride_positions.sql`, edited in place for the reasons of
