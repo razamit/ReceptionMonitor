@@ -7,7 +7,7 @@
 -- Binyamina's ends at 71175 m, Caesarea's is 73532 to 74378 m, Hadera West's starts at 81236 m.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(141);
+select plan(145);
 
 -- ---- making rides (as in test 17) ------------------------------------------------------------
 -- Rows {line, m, v, src, dt}: dt is the time to the next row. go: from m0 up to, not at, m1.
@@ -117,7 +117,8 @@ select is(pg_temp.stood(0,73900,0, 15,73900,0), 'caesarea-pardes-hana', 'stood: 
 select is(pg_temp.stood(0,73900,0, 16,73900,0), '', 'stood: a step of 16 s is no stand step');
 select is(pg_temp.stood(0,73529.1,0, 5,73529.1,0), 'caesarea-pardes-hana', 'stood: 2.9 m before the zone');
 select is(pg_temp.stood(0,73528.9,0, 5,73528.9,0), '', 'stood: 3.1 m before it');
-select is(pg_temp.stood(0,73528.9,0, 5,73529.1,0), '', 'stood: one fix of the two in reach of the zone');
+select is(pg_temp.stood(0,73528.9,0, 5,73529.1,0), '', 'stood: only the later fix of the two in reach of the zone');
+select is(pg_temp.stood(0,73529.1,0, 5,73528.9,0), '', 'stood: only the earlier one');
 select is(pg_temp.stood(0,73900,0, 5,73900,0, 10,74390,0, 15,81240,0, 20,81240,0), 'caesarea-pardes-hana hadera-west', 'stood: in two stations');
 select is(pg_temp.stood(0,73900,9, 5,73900,9), '', 'stood: one moving group and no part');
 select is(pg_temp.stood(0,73000,30, 5,73150,30, 10,73300,30, 15,73530,-1, 20,73530,9), '', 'stood: a chain step with a speed is no stand step');
@@ -133,6 +134,7 @@ create function pg_temp.edge_after_stop(seconds int) returns jsonb language sql 
          || pg_temp.at(73530) || pg_temp.train(73650, 81200) $$;
 select is(pg_temp.legs(pg_temp.edge_after_stop(170)), '/', 'stood: a track stop of 170 s at an edge is no stand');
 select is(pg_temp.legs(pg_temp.edge_after_stop(300)), 'D/', 'stood: nor one of 300 s that only the sum refuses');
+select is(pg_temp.legs(pg_temp.edge_after_stop(480)), 'D/', 'stood: nor one of 480 s');
 select is(pg_temp.legs(pg_temp.edge_after_stop(481)), 'D/caesarea-pardes-hana', 'stood: one of 481 s is');
 select is(pg_temp.legs(pg_temp.train(71300, 72000) || pg_temp.rest(72000, 600) || pg_temp.train(72000, 73400) || pg_temp.rest(73900, 60) || pg_temp.train(74500, 81200)),
   'C/caesarea-pardes-hana', 'stood: also in a part after the one that fails');
@@ -187,6 +189,9 @@ select is(pg_temp.step('east:25', 'east:21 coast:76389'), '4 east -1', 'J: the l
 select is(pg_temp.step('east:21 coast:76389', 'east:25'), '46 no line 0', 'J: it does not keep `coast`, and the earlier one may have been there');
 select is(pg_temp.step('coast:76389', 'east:21'), '42 no line 0', 'J: no line in common');
 select is(pg_temp.step('east:21 coast:76389', 'east:26 coast:76399'), '10 coast 1', 'J: the longest of the pairs that count');
+-- Rule B walks from F inward and still names the earlier sample first: 4 m in 5 s without a speed are slow.
+select is(app.filter_recheck_chain('2026-12-20.3', array[pg_temp.pos(x.p, 'gps', 0), pg_temp.pos('east:21 coast:76389', 'gps', 5),
+  pg_temp.pos('east:200', 'extrapolated', 10)], true), x.answer, 'J, B: from ' || x.p) from (values ('east:25', false), ('east:60', true)) x(p, answer);
 select is((select array_agg(k.line_id || ' ' || round(k.m) order by k.o) from app.track_candidates('2026-12-20.3', 32.46576, 34.94413) with ordinality k(line_id, m, d, o)),
   '{east 21,coast 76389}', 'J: the place of the rides below, as a phone uploads it');
 -- A stand of so many seconds there between two trains on `coast`, a gps sample every 5 s, as uploaded.
