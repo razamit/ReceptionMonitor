@@ -44,83 +44,57 @@ struct StationClipper: Sendable {
         let to: Int
         /// Index range into the placed ticks.
         let kept: Range<Int>
-        /// The cut as ticks, as SPEC F6 names them: `a` is the last tick in S1 (or the
-        /// tick before F7's first extension tick), `b` the first tick in Sn (or the tick
-        /// after F7's last one). Only NI-4 uses them.
-        let aTick: Int
-        let bTick: Int
     }
 
+    /// Nil when the leg touches fewer than two stations (`one_station`).
     func clip(_ placed: [PlacedTick], start: Extension?, end: Extension?) -> Clip? {
-        guard !placed.isEmpty else { return nil }
         let st = placed.map { geometry.station(at: $0.pos) }
         // Only a real fix or an F7 tick names S1 and Sn; an interpolated tick never does
         // (W04 second fix round). `a` and `b` are still found over every placed tick.
         let touch = placed.indices.map { placed[$0].source == .interpolated ? nil : st[$0] }
         let n = placed.count
 
-        // Start: S1 and a (index of the last tick in S1; -1 is "before the first tick").
-        // F7 sets S1 only when no extension tick lies in its station and the first
-        // extension tick is at most f6_max_overshoot_m past that station's zone (W04 fix
-        // round); otherwise this step runs as if F7 had not set the station.
-        var s1: Int
-        var a: Int
-        var startByF7 = false
-        if let start, let firstExt = extensionIndex(placed, st, start, outermost: .first) {
-            s1 = start.station
-            a = firstExt - 1
-            startByF7 = true
-        } else {
-            guard let j = touch.firstIndex(where: { $0 != nil }), let s = touch[j] else { return nil }
-            s1 = s
-            a = st.lastIndex(of: s)!
-            while true {
-                guard a + 1 < n else { return nil }
-                if geometry.distance(from: placed[a + 1].pos, toStation: s1) <= params.f6MaxOvershootM { break }
-                guard let j = ((a + 1)..<n).first(where: { touch[$0] != nil }), let s = touch[j] else { return nil }
-                s1 = s
-                a = st.lastIndex(of: s)!
-            }
+        // Start: `a` is the index of the last tick in S1, -1 when none lies in it. F7 only
+        // names the station, before every tick of the leg: a tick of the leg in that
+        // station still sets the cut, or it would be published inside the end station.
+        guard var s1 = touchedByF7(start, outermost: start?.ticks.first) ?? touch.lazy.compactMap({ $0 }).first
+        else { return nil }
+        var a = st.lastIndex(of: s1) ?? -1
+        while true {
+            guard a + 1 < n else { return nil }
+            if geometry.distance(from: placed[a + 1].pos, toStation: s1) <= params.f6MaxOvershootM { break }
+            guard let next = touch[(a + 1)...].lazy.compactMap({ $0 }).first else { return nil }
+            s1 = next
+            a = st.lastIndex(of: s1) ?? -1
         }
 
-        // End: Sn and b (index of the first tick in Sn after a; n is "after the last tick").
-        var sn: Int
-        var b: Int
-        var endByF7 = false
-        if let end, let lastExt = extensionIndex(placed, st, end, outermost: .last) {
-            sn = end.station
-            b = lastExt + 1
-            endByF7 = true
-        } else {
-            guard let j = ((a + 1)..<n).last(where: { touch[$0] != nil }), let s = touch[j] else { return nil }
-            sn = s
-            b = ((a + 1)..<n).first(where: { st[$0] == s })!
-            while true {
-                guard b - 1 > a else { return nil }
-                if geometry.distance(from: placed[b - 1].pos, toStation: sn) <= params.f6MaxOvershootM { break }
-                guard let j = ((a + 1)..<b).last(where: { touch[$0] != nil }), let s = touch[j] else { return nil }
-                sn = s
-                b = ((a + 1)..<n).first(where: { st[$0] == s })!
-            }
+        // End: `b` is the index of the first tick after `a` in Sn, n when none lies in it.
+        // F7 names Sn after every tick of the leg.
+        let firstAfterA = { (s: Int) in st[(a + 1)...].firstIndex(of: s) ?? n }
+        guard var sn = touchedByF7(end, outermost: end?.ticks.last)
+            ?? touch[(a + 1)...].reversed().lazy.compactMap({ $0 }).first
+        else { return nil }
+        var b = firstAfterA(sn)
+        while true {
+            guard b - 1 > a else { return nil }
+            if geometry.distance(from: placed[b - 1].pos, toStation: sn) <= params.f6MaxOvershootM { break }
+            guard let next = touch[(a + 1)..<b].reversed().lazy.compactMap({ $0 }).first else { return nil }
+            sn = next
+            b = firstAfterA(sn)
         }
-        guard s1 != sn, a + 1 < b else { return nil }
-        let aTick = startByF7 ? placed[a + 1].tick - 1 : placed[a].tick
-        let bTick = endByF7 ? placed[b - 1].tick + 1 : placed[b].tick
-        return Clip(from: s1, to: sn, kept: (a + 1)..<b, aTick: aTick, bTick: bTick)
+        guard s1 != sn else { return nil }
+        return Clip(from: s1, to: sn, kept: (a + 1)..<b)
     }
 
-    private enum Outermost { case first, last }
-
-    /// The placed index of the extension's outermost tick when F7 may set the station:
-    /// none of its extension ticks lies in the station, and that tick is at most
-    /// f6_max_overshoot_m from the station's zone.
-    private func extensionIndex(_ placed: [PlacedTick], _ st: [Int?], _ ext: Extension, outermost: Outermost) -> Int? {
-        let extTicks = Set(ext.ticks.map(\.tick))
-        let indices = placed.indices.filter { placed[$0].source == .extrapolated && extTicks.contains(placed[$0].tick) }
-        guard !indices.contains(where: { st[$0] == ext.station }),
-              let i = outermost == .first ? indices.first : indices.last,
-              geometry.distance(from: placed[i].pos, toStation: ext.station) <= params.f6MaxOvershootM
+    /// The station an applied F7 names: none of its extension ticks lies in the station (one
+    /// that does touches it by itself), and the outermost of them is at most
+    /// `f6_max_overshoot_m` from the station's zone. Otherwise nil, and F6 runs as if F7 had
+    /// not set the station.
+    private func touchedByF7(_ ext: Extension?, outermost: (tick: Int, pos: TrackPos)?) -> Int? {
+        guard let ext, let outermost,
+              !ext.ticks.contains(where: { geometry.station(at: $0.pos) == ext.station }),
+              geometry.distance(from: outermost.pos, toStation: ext.station) <= params.f6MaxOvershootM
         else { return nil }
-        return i
+        return ext.station
     }
 }

@@ -14,11 +14,12 @@ struct Rig {
 
     static let startInfo = RecordingStartInfo(appVersion: "1.0.0", budgetProfile: .light, consentVersion: 1, operatorMccmnc: "42502")
 
-    init(store: RideStore = InMemoryRideStore(), radio: RadioReader = FakeRadioReader()) {
+    init(store: RideStore = InMemoryRideStore(), radio: RadioReader = FakeRadioReader(),
+         params: RecordingParams = RecordingParams()) {
         self.store = store
         self.radio = radio
         manager = RecordingManager(clock: clock, location: location, radio: radio, device: device,
-                                   store: store, deviceInfo: FakeDeviceInfoReader())
+                                   store: store, deviceInfo: FakeDeviceInfoReader(), params: params)
     }
 
     var memoryStore: InMemoryRideStore { store as! InMemoryRideStore }

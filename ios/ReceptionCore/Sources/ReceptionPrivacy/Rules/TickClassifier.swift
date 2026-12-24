@@ -8,6 +8,18 @@ enum TickClass: Sendable, Equatable {
     case on(Fix, nearest: LineDistance)
 
     var isFix: Bool { self != .noFix }
+
+    var isOn: Bool {
+        if case .on = self { return true }
+        return false
+    }
+}
+
+/// The checked ticks with, per tick, the F2 class and whether F1 accepts its fix.
+struct ClassifiedTicks: Sendable {
+    let ticks: [Tick]
+    let classes: [TickClass]
+    let usable: [Bool]
 }
 
 /// F11 input checks, F1 usable fix and F2 corridor.
@@ -55,8 +67,8 @@ struct TickClassifier: Sendable {
     }
 
     /// F1 then F2, with whether F1 accepts each tick's fix (F7's stretch stops at any
-    /// usable fix, whatever its F2 class).
-    func classifyAll(_ ticks: [Tick]) -> (classes: [TickClass], usable: [Bool]) {
+    /// usable fix, whatever its F2 class, and F5's track stop looks at every usable fix).
+    func classifyAll(_ ticks: [Tick]) -> ClassifiedTicks {
         var lastUsedFixT: Double?
         var classes: [TickClass] = []
         var ok: [Bool] = []
@@ -72,7 +84,7 @@ struct TickClassifier: Sendable {
             classes.append(corridor(fix))
             ok.append(true)
         }
-        return (classes, ok)
+        return ClassifiedTicks(ticks: ticks, classes: classes, usable: ok)
     }
 
     /// F1: accuracy, age, mock, and a fix time after the last usable fix.

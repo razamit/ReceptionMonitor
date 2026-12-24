@@ -9,11 +9,13 @@ public struct PrivacyFilter: Sendable {
     /// `filter_version` makes every run fail closed.
     public static let builtFilterVersion = 1
 
+    /// The geometry with each `f6_same_place` group merged into one station: every rule and
+    /// every station id in the output uses it.
     public let geometry: TrackGeometry
     public let params: FilterParams
 
     public init(geometry: TrackGeometry, params: FilterParams) {
-        self.geometry = geometry
+        self.geometry = geometry.samePlace(params.f6SamePlace)
         self.params = params
     }
 
@@ -51,14 +53,14 @@ public struct PrivacyFilter: Sendable {
         case let .failure(error): return .failed(error)
         }
         let ticks = checked.ticks
-        let (classes, usable) = TickClassifier(params: params, geometry: geometry).classifyAll(ticks)
-        let runs = RunBuilder(params: params, geometry: geometry).runs(ticks: ticks, classes: classes)
+        let classified = TickClassifier(params: params, geometry: geometry).classifyAll(ticks)
+        let runs = try RunBuilder(params: params, geometry: geometry).runs(ticks: ticks, classes: classified.classes)
         let legBuilder = LegBuilder(params: params, geometry: geometry)
         var legs: [Leg] = []
         var groups: [[MovingGroup]] = []
         for (i, run) in runs.enumerated() {
             groups.append(legBuilder.groups(run))
-            legs += legBuilder.legs(run, index: i, groups: groups[i], ticks: ticks)
+            legs += legBuilder.legs(run, index: i, groups: groups[i], classified: classified)
         }
 
         // F7, legs in time order, arrival before departure. Where it applies, the leg's
@@ -70,11 +72,9 @@ public struct PrivacyFilter: Sendable {
         var floor: Int?
         for i in legs.indices where legs[i].outcome == .kept {
             let run = runs[legs[i].run]
-            ends[i] = extender.extend(legs[i], run: run, end: .arrival, ticks: ticks, classes: classes,
-                                      usable: usable, floor: nil)
+            ends[i] = extender.extend(legs[i], run: run, end: .arrival, classified: classified, floor: nil)
             if let e = ends[i] { absorb(e.chain, into: &legs[i], run: run, end: .arrival) }
-            starts[i] = extender.extend(legs[i], run: run, end: .departure, ticks: ticks, classes: classes,
-                                        usable: usable, floor: floor)
+            starts[i] = extender.extend(legs[i], run: run, end: .departure, classified: classified, floor: floor)
             if let s = starts[i] { absorb(s.chain, into: &legs[i], run: run, end: .departure) }
             if let e = ends[i] { floor = e.ticks[e.ticks.count - 1].tick }
         }

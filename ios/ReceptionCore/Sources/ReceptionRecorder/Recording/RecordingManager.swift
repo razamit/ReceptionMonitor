@@ -23,6 +23,8 @@ public actor RecordingManager {
     private let tickS: Double
     /// Grid slots inside the 5 hour limit (3,600 at the defaults).
     private let maxTicks: Int
+    /// The least time between the stored times of two ticks (ticket 0041).
+    private static let minTickGapMs: Double = 1000
 
     private var run: Task<RecordingSummary, Never>?
     private var status = RecorderStatus.idle
@@ -141,6 +143,7 @@ public actor RecordingManager {
         var index = 0
         var outcome = LoopOutcome(reason: .user, ticks: 0, missed: 0)
         var lastOnTrackS: Double?
+        var lastTickMs: Double?
         while true {
             do {
                 try await clock.sleep(untilMonotonic: meta.startedMono + Double(index) * tickS)
@@ -162,6 +165,16 @@ public actor RecordingManager {
             outcome.missed += due - index
             index = due
 
+            // A late tick can come just before this slot. Two ticks less than a second apart
+            // may get the same whole-second offset, and the server refuses such a ride, so
+            // this slot is missed. In whole milliseconds, as `RecordingAdapter` rounds them.
+            let nowMs = (now * 1000).rounded()
+            if let last = lastTickMs, nowMs - last < Self.minTickGapMs {
+                outcome.missed += 1
+                index += 1
+                continue
+            }
+
             let tick = await engine.makeTick(index: index, monoS: now, wallTime: clock.wallNow())
             do {
                 try await store.append(tick, to: meta.id)
@@ -170,6 +183,7 @@ public actor RecordingManager {
                 return outcome
             }
             outcome.ticks += 1
+            lastTickMs = nowMs
             let elapsed = now - meta.startedMono
             if let fix = tick.fix, judge.isOnTrack(fix) { lastOnTrackS = elapsed }
             var next = status

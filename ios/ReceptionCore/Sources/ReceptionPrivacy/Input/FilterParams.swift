@@ -16,10 +16,16 @@ public struct FilterParams: Sendable, Equatable {
     public var f4MaxFixGapS: Double = 15
     public var f4MinSpeedMps: Double = 8
     public var f4MinAdvanceM: Double = 60
-    public var f5StationStopSplitS: Double = 600
+    public var f5StationStopSplitS: Double = 180
     public var f5MinProgressM: Double = 2000
     public var f5MinPeakSpeedMps: Double = 15
+    public var f5TrackStopMaxS: Double = 480
+    public var f5TrackStopDM: Double = 20
+    public var f5TrackStopMaxDM: Double = 40
     public var f6MaxOvershootM: Double = 300
+    /// Groups of station ids that are one place (F6, "Same place"). Not a number, unlike
+    /// the other values.
+    public var f6SamePlace = [["hamifratz-central", "hamifratz-central-emek"]]
     public var f7MaxTrackM: Double = 20000
     public var f7MaxOpenM: Double = 3000
     public var f7MeanSpeedFixes = 12
@@ -56,7 +62,11 @@ public struct FilterParams: Sendable, Equatable {
         f5StationStopSplitS = f.f5_station_stop_split_s
         f5MinProgressM = f.f5_min_progress_m
         f5MinPeakSpeedMps = f.f5_min_peak_speed_mps
+        f5TrackStopMaxS = f.f5_track_stop_max_s
+        f5TrackStopDM = f.f5_track_stop_d_m
+        f5TrackStopMaxDM = f.f5_track_stop_max_d_m
         f6MaxOvershootM = f.f6_max_overshoot_m
+        f6SamePlace = f.f6_same_place
         f7MaxTrackM = f.f7_max_track_m
         f7MaxOpenM = f.f7_max_open_m
         f7MeanSpeedFixes = f.f7_mean_speed_fixes
@@ -89,7 +99,11 @@ public struct FilterParams: Sendable, Equatable {
             let f5_station_stop_split_s: Double
             let f5_min_progress_m: Double
             let f5_min_peak_speed_mps: Double
+            let f5_track_stop_max_s: Double
+            let f5_track_stop_d_m: Double
+            let f5_track_stop_max_d_m: Double
             let f6_max_overshoot_m: Double
+            let f6_same_place: [[String]]
             let f7_max_track_m: Double
             let f7_max_open_m: Double
             let f7_mean_speed_fixes: Int

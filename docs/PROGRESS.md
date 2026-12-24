@@ -15,9 +15,13 @@ Scope: the owner asked for a version for the train ride, Claude helpers only. No
 - Proof: 440 Android tests, 0 failed; 850 of 850 stored cases; 641 airport cases equal to the model; model
   1,486 tests; 5,974 generated recordings, 0 failures; upload, resend and delete end to end against a local
   stack (207 and 67 samples accepted).
-- Not on main yet: iOS (port-legs-ios, full review running), the server re-check (w0025-server-recheck, stage
-  S5b running, then S6 to S8 and its full review).
-- Not run: any phone, Xcode, a release build. New tickets 0042 to 0046.
+- After the APK, merged too: the iOS filter port with the station clip fix and ticket 0041
+  (docs/reviews/W19-leg-port-review.md, verdict merge, 281 Swift tests), stored case 851 (ticket 0046).
+- The CI checks run on that main by hand: Android 549 tests with the release builds, schema, ingest model,
+  migrations check, pgTAP 483, all green.
+- Not on main yet: the server re-check (w0025-server-recheck). S1 to S5 are done, the SQL of the ends equals
+  the model on 27,194 rides. S6 to S8 and its full review are left.
+- Not run: any phone, Xcode. New tickets 0042 to 0048.
 
 ## 2026-12-22: overnight build on the Linux server 🟡 PARTIAL
 

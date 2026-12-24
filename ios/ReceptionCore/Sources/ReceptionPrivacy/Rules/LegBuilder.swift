@@ -93,90 +93,85 @@ struct LegBuilder: Sendable {
 
     /// F5: split the run into split ranges, cut each into train stretches (step 3), and
     /// judge progress and peak speed per leg.
-    func legs(_ run: Run, index: Int, groups: [MovingGroup], ticks: [Tick]) -> [Leg] {
-        var splits: [Int] = []
-        for g in 0..<max(0, groups.count - 1) {
-            if let s = split(run, groups[g], groups[g + 1], ticks: ticks) { splits.append(s) }
+    func legs(_ run: Run, index: Int, groups: [MovingGroup], classified: ClassifiedTicks) -> [Leg] {
+        // F6 zone of every fix of the run: rule 2 and step 3 ask for it again and again.
+        let stations = run.fixes.map { geometry.station(at: $0.pos) }
+        let splits = zip(groups, groups.dropFirst()).compactMap { g, h in
+            split(run, g, h, stations: stations, ticks: classified.ticks)
         }
-        splits = Array(Set(splits)).sorted()
-        var ranges: [(Int, Int)] = []
+        // At most one split per pair, from the end of the pair's first group to before the
+        // last fix of its second, so the splits rise and lie before the run's last fix.
+        var ranges: [ClosedRange<Int>] = []
         var start = run.firstTick
         for s in splits where s >= start && s < run.lastTick {
-            ranges.append((start, s))
+            ranges.append(start...s)
             start = s + 1
         }
-        ranges.append((start, run.lastTick))
-        return ranges.flatMap { r in trainStretches(run, index: index, groups: groups, range: r) }
-    }
-
-    private func split(_ run: Run, _ g: MovingGroup, _ h: MovingGroup, ticks: [Tick]) -> Int? {
-        let gFirst = g.fixes[0], gLast = g.fixes[g.fixes.count - 1]
-        let hFirst = h.fixes[0], hLast = h.fixes[h.fixes.count - 1]
-        if g.dir != h.dir {
-            var best = gFirst
-            for k in gFirst...hLast where run.fixes[k].p * g.dir > run.fixes[best].p * g.dir { best = k }
-            return run.fixes[best].tick
-        }
-        let tG = run.fixes[gLast].tMs, tH = run.fixes[hFirst].tMs
-        guard Double(tH - tG) > params.f5StationStopSplitS * 1000 else { return nil }
-        let first = geometry.station(at: run.fixes[gLast].pos)
-        guard let first else { return nil }
-        for k in gLast...hFirst where geometry.station(at: run.fixes[k].pos) != first { return nil }
-        let mean = (Double(tG) + Double(tH)) / 2
-        var best = run.fixes[gLast].tick
-        for t in run.fixes[gLast].tick...run.fixes[hFirst].tick
-        where abs(Double(ticks[t].tMs) - mean) < abs(Double(ticks[best].tMs) - mean) {
-            best = t
-        }
-        return best
-    }
-
-    /// F5 step 3: two consecutive moving fixes of the split range that share no moving
-    /// group stay in one leg only when every step between consecutive on fixes from one
-    /// to the other is a train step. A split range without moving fixes is one leg.
-    private func trainStretches(_ run: Run, index: Int, groups: [MovingGroup], range: (Int, Int)) -> [Leg] {
-        let inRange = { (k: Int) in run.fixes[k].tick >= range.0 && run.fixes[k].tick <= range.1 }
-        let moving = Array(Set(groups.flatMap(\.fixes).filter(inRange))).sorted()
-        guard let firstMoving = moving.first else {
-            return [makeLeg(run, index: index, groups: groups, range: range, split: range,
-                            onFixes: run.fixes.indices.filter(inRange), moving: [], outer: (true, true))]
-        }
-        var member: [Int: Set<Int>] = [:]
-        for (gi, g) in groups.enumerated() {
-            for k in g.fixes { member[k, default: []].insert(gi) }
-        }
-        var pieces: [[Int]] = []
-        var cur = [firstMoving]
-        for (a, b) in zip(moving, moving.dropFirst()) {
-            // On fixes of a run are consecutive indices, so the steps from a to b are a..<b.
-            if member[a, default: []].isDisjoint(with: member[b, default: []]),
-               !(a..<b).allSatisfy({ trainStep(run, $0, $0 + 1) }) {
-                pieces.append(cur)
-                cur = []
+        ranges.append(start...run.lastTick)
+        let cutter = TrainStretchCutter(params: params, geometry: geometry, run: run, groups: groups,
+                                        stations: stations, classified: classified)
+        return ranges.flatMap { range -> [Leg] in
+            let pieces = cutter.pieces(in: range)
+            guard !pieces.isEmpty else {
+                // No moving fix: one leg over the whole split range.
+                return [makeLeg(run, index: index, groups: groups, range: range, split: range,
+                                onFixes: run.fixes.indices.filter { range.contains(run.fixes[$0].tick) },
+                                moving: [], outer: (true, true))]
             }
-            cur.append(b)
-        }
-        pieces.append(cur)
-        return pieces.enumerated().map { i, mv in
-            makeLeg(run, index: index, groups: groups, range: (run.fixes[mv[0]].tick, run.fixes[mv[mv.count - 1]].tick),
-                    split: range, onFixes: Array(mv[0]...mv[mv.count - 1]), moving: mv,
-                    outer: (i == 0, i == pieces.count - 1))
+            return pieces.enumerated().map { i, moving in
+                let first = moving[0], last = moving[moving.count - 1]
+                return makeLeg(run, index: index, groups: groups, range: run.fixes[first].tick...run.fixes[last].tick,
+                               split: range, onFixes: Array(first...last), moving: moving,
+                               outer: (i == 0, i == pieces.count - 1))
+            }
         }
     }
 
-    /// A step between consecutive on fixes that a train makes: at `f4_min_speed_mps` or
-    /// more on average, or standing in one station with at most `f4_max_fix_gap_s`
-    /// between the two fixes.
-    private func trainStep(_ run: Run, _ x: Int, _ y: Int) -> Bool {
-        let a = run.fixes[x], b = run.fixes[y]
-        let seconds = Double(b.tMs - a.tMs) / 1000
-        if abs(b.p - a.p) / seconds >= params.f4MinSpeedMps { return true }
-        if seconds > params.f4MaxFixGapS { return false }
-        guard let st = geometry.station(at: a.pos) else { return false }
-        return st == geometry.station(at: b.pos)
+    /// The split tick between two consecutive moving groups, if any.
+    private func split(_ run: Run, _ g: MovingGroup, _ h: MovingGroup, stations: [Int?], ticks: [Tick]) -> Int? {
+        g.dir != h.dir ? reversal(run, g, h) : stationStop(run, g, h, stations: stations, ticks: ticks)
     }
 
-    private func makeLeg(_ run: Run, index: Int, groups: [MovingGroup], range: (Int, Int), split: (Int, Int),
+    /// F5 rule 1: the on fix farthest along in G's direction, the earliest on a tie. When it
+    /// is one of H's and not of G's, the turn had no fix (an underground terminus) and the
+    /// fix belongs to the way back: the tick before it. Never before G's last fix: with a
+    /// tie inside G that fix would start the way back, and step 3 could join it to H over a
+    /// stay of any length.
+    private func reversal(_ run: Run, _ g: MovingGroup, _ h: MovingGroup) -> Int {
+        let gLast = g.fixes[g.fixes.count - 1]
+        var best = g.fixes[0]
+        for k in g.fixes[0]...h.fixes[h.fixes.count - 1] where run.fixes[k].p * g.dir > run.fixes[best].p * g.dir {
+            best = k
+        }
+        let turnHadNoFix = h.fixes.contains(best) && !g.fixes.contains(best)
+        return max(run.fixes[best].tick - (turnHadNoFix ? 1 : 0), run.fixes[gLast].tick)
+    }
+
+    /// F5 rule 2: among the on fixes from G's last to H's first, a station whose first and
+    /// last fix lie more than `f5_station_stop_split_s` apart splits at the tick nearest to
+    /// their middle. Where G's last and H's first lie and what lies between does not matter.
+    /// The station met first wins. Whole milliseconds, nothing rounded.
+    private func stationStop(_ run: Run, _ g: MovingGroup, _ h: MovingGroup, stations: [Int?], ticks: [Tick]) -> Int? {
+        var spans: [(station: Int, first: Int, last: Int)] = []
+        for k in g.fixes[g.fixes.count - 1]...h.fixes[0] {
+            guard let s = stations[k] else { continue }
+            if let i = spans.firstIndex(where: { $0.station == s }) {
+                spans[i].last = k
+            } else {
+                spans.append((s, k, k))
+            }
+        }
+        guard let stay = spans.first(where: {
+            Double(run.fixes[$0.last].tMs - run.fixes[$0.first].tMs) > params.f5StationStopSplitS * 1000
+        }) else { return nil }
+        let s1 = run.fixes[stay.first], s2 = run.fixes[stay.last]
+        // `min(by:)` keeps the earliest of equals.
+        return (s1.tick...s2.tick).min { x, y in
+            abs(2 * ticks[x].tMs - (s1.tMs + s2.tMs)) < abs(2 * ticks[y].tMs - (s1.tMs + s2.tMs))
+        }
+    }
+
+    private func makeLeg(_ run: Run, index: Int, groups: [MovingGroup], range: ClosedRange<Int>, split: ClosedRange<Int>,
                          onFixes: [Int], moving: [Int], outer: (first: Bool, last: Bool)) -> Leg {
         var outcome = LegOutcome.kept
         var firstDir: Double?, lastDir: Double?
@@ -192,8 +187,8 @@ struct LegBuilder: Sendable {
         } else {
             outcome = .noProgress
         }
-        return Leg(run: index, firstTick: range.0, lastTick: range.1, onFixes: onFixes, moving: moving,
-                   splitFirstTick: split.0, splitLastTick: split.1, outerFirst: outer.first, outerLast: outer.last,
+        return Leg(run: index, firstTick: range.lowerBound, lastTick: range.upperBound, onFixes: onFixes, moving: moving,
+                   splitFirstTick: split.lowerBound, splitLastTick: split.upperBound, outerFirst: outer.first, outerLast: outer.last,
                    arrivalGroupDir: lastDir, departureGroupDir: firstDir, outcome: outcome)
     }
 }
