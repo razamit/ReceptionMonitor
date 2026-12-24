@@ -6,10 +6,12 @@ Compared for every ride: each answer in full, with the name of the check, and th
 with the status, the trust and the two stations. Nothing is left out.
 
 The model places the samples on the phone's simplified track, the database on the full one. So a
-difference counts as rounding, and is printed, only when two things hold: the database's answer
-is one that the model gives with its limits moved by what the two tracks differ (`near` of the
-case), and the model on the full track gives the database's answer. Any other difference is a
-failure. The plan's ceiling: at most 2 percent of the rides may lie so close to a limit that the
+difference counts as rounding, and is printed, only when three things hold: the check and the
+stations of the database's answer are ones that the model gives with its limits moved by what the
+two tracks differ (`near` of the case); the model's re-check on the full track gives them; and the
+model run on the full track, with the same calls, gives every answer in full and the whole state
+after them (`differs_from_the_full_track`). Any other difference is a failure, so a wrong status,
+http code, trust, chunk, counter or stub is one on these rides too. The plan's ceiling: at most 2 percent of the rides may lie so close to a limit that the
 moved limits change the answer, whether the two sides agree on them or not. Rides with a tamper of
 `AT_A_LIMIT` are put there on purpose. They are counted on a line of their own, and the ceiling is held
 against the others; what counts as rounding is the same for all.
@@ -34,6 +36,7 @@ from __future__ import annotations
 
 import collections
 import functools
+from unittest import mock
 
 from geometry_checks import full_track
 from rpcdb import diff
@@ -43,6 +46,7 @@ from ingest_gen.recordings import world  # noqa: E402
 from ingest_gen.twin import twin_of  # noqa: E402
 from ingest_ref import checks  # noqa: E402
 from ingest_ref.config import load_config  # noqa: E402
+from ingest_ref.model import Model  # noqa: E402
 from ingest_ref.recheck_ends import EndLimits  # noqa: E402
 from ingest_ref.recheck_track import Limits, RideTrack  # noqa: E402
 
@@ -62,6 +66,16 @@ def _full(version):
 
 def uploaded(case) -> list:
     return [s for e in case["events"] if e["op"] == "chunk" for s in e["body"]["samples"]]
+
+
+def differs_from_the_full_track(cfg, case, answers, view) -> list:
+    """What the database gave for the calls of the case so far, its answers and its state, against
+    the model on the server's full track after the same calls."""
+    model, out = Model(cfg, case["start"]), []
+    with mock.patch.object(checks, "bundle", _full):
+        for i, (e, got) in enumerate(zip(case["events"], answers)):
+            out += diff(got, model.apply(e), f"event {i} {e['op']}")
+    return out + diff(view, model.snapshot("rpc"))
 
 
 def why_it_passes(samples, pair) -> tuple:
@@ -98,24 +112,29 @@ class RecheckReport:
 
     def run(self, db, case) -> list:
         """The problems of one case."""
-        problems, last = [], None
+        problems, answers = [], []
         for i, e in enumerate(case["events"]):
-            last = got = db.apply(e)
+            got = db.apply(e)
+            answers.append(got)
             if got != e["expect"]:
                 problems.append(f"event {i} {e['op']}: got {got} expected {e['expect']}")
                 break
         view = db.rpc_view()
         if not problems:
             problems += diff(view, case["final"])
-        body = last["body"]
+        body = answers[-1]["body"]
         ride = view["rides"].get(case["events"][0]["body"]["ride_id"], {})
         have = [body.get("check"), ride.get("from_station"), ride.get("to_station")]
         accepted = body.get("status") in ("accepted", "quarantined")
         self._count(case, body)
         if problems and self._rounding(case, have):
-            self.n["rounding"] += 1
-            print(f"rounding {case['case_id']} {case['tags']}: {problems[0][:300]}")
-            problems = []
+            others = differs_from_the_full_track(db.cfg, case, answers, view)
+            if others:
+                problems += [f"close to a limit, but not what the model on the full track gives: {x}" for x in others]
+            else:
+                self.n["rounding"] += 1
+                print(f"rounding {case['case_id']} {case['tags']}: {problems[0][:300]}")
+                problems = []
         if self.kind == "honest":
             problems += self._honest(case["facts"], have, accepted)
         if self.kind == "broken":
