@@ -1,9 +1,36 @@
 # 0025: Server re-check (C3 with F7) after the W04 second fix round
 
-Status: open. Owner: a W06 follow-up package, after the privacy spec settles.
+Status: done. Built, compared, fully reviewed and merged to main on 2026-12-24. Not deployed. Follow-ups: 0032, 0040, 0042, 0043, 0049, 0051 and 0052.
+Owner: package W0025.
 Source: docs/reviews/W06-review.md findings 3 and 4 (left out of the W06 fix round on
 purpose: the spec was still changing on branch `fix2-w04-legs`, merged to main as
 f7648b7 while the fix round ran).
+
+## State on 2026-12-24
+Plan: docs/plans/2026-12-23-server-recheck.md. Report: docs/reports/W0025.md. "Symptom" and "What the server must
+follow" below are the ticket as filed, before the third fix round of the leg rule; where they differ, the plan holds.
+
+Built, in the reference model and in SQL (migrations 20261223300000 to 20261223300400):
+- Items 1 to 4 are rules A, B, C and E. New beside them: D (a stay of more than 180 s in a station zone), F (interpolated
+  samples lie evenly between their neighbours) and G (C7, a slow stretch of more than 600 s), and track stops in C.
+- The slacks differ from the ticket. Limits on a time have none, since offsets are floored. A distance has 3 m for
+  each position (`position_tol_m`) instead of 10 m.
+- "Near" is a relation built from the geometry (`app.station_near`).
+- Item 5: the config has these keys and more, equal to params.json. Item 6: `prefix` runs three older filters. Item 7: the
+  model in tools/ingest_ref has the same rules.
+
+Compared:
+- With the model: 1,000 honest, 3,000 tampered and 1,000 rides of broken filters, no difference. No honest ride was
+  refused; 85 were quarantined by C4 (ticket 0049).
+- 511 of 511 stored expected rides accepted, 563 of 563 far traces refused.
+- Older filters: of 341 rides that break a rule 329 are refused, 12 pass under a stated limit.
+
+Accepted limits: decisions 35 and 36, and "Limit of any server check" in the plan.
+
+All done on 2026-12-24: the mutants (report, S8-1), the full review in two halves and its findings (ticket 0050, reviewed again,
+docs/reviews/W0025-fix-review.md), the merge to main, and the method page texts, read and approved by the owner. Nothing is deployed.
+
+Not part of it, in tickets of their own: 0032, 0040, 0042, 0043, 0049, 0051 and 0052.
 
 ## Symptom
 The server's F7 re-check (`app.filter_recheck_f7`, `app.filter_recheck_ends`,

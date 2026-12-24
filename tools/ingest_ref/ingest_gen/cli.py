@@ -2,7 +2,8 @@
 
   python -m ingest_gen.cli <kind> --count N --seed S [--offset K] [--resolve] [--no-header]
 
-kind: validation, sequences, limits, publication, client, concurrency.
+kind: validation, sequences, limits, publication, client, concurrency, honest, recheck, broken
+(the last three: recheck_cases.py).
 
 The first line is a header: {"header": true, "kind", "seed", "offset", "count",
 "geom_version", "config"}; config is the app.config the cases assume (limit and
@@ -23,12 +24,12 @@ from ingest_ref import checks
 from ingest_ref.paths import latest_geom_version
 from ingest_ref.scripts import run_script
 
-from . import cases, histories, limits, scripts, sequences
+from . import cases, histories, limits, recheck_cases, scripts, sequences
 from .make_fixtures import base_config
 from .mutations import MUTATIONS, NAMED
 
-KINDS = ("validation", "sequences", "limits", "publication", "client", "concurrency")
-EVENT_KINDS = ("validation", "sequences", "limits", "publication")
+KINDS = ("validation", "sequences", "limits", "publication", "client", "concurrency", *recheck_cases.KINDS)
+EVENT_KINDS = ("validation", "sequences", "limits", "publication", *recheck_cases.KINDS)
 
 
 def _client_case(rng, g, cfg):
@@ -56,6 +57,8 @@ def make_case(kind, index, rng, g, cfg):
         return _client_case(rng, g, cfg)
     if kind == "concurrency":
         return cases.make_concurrency_group(rng, g, cfg)
+    if kind in recheck_cases.KINDS:
+        return recheck_cases.make_recheck_case(kind, index, rng, g, cfg)
     raise ValueError(f"unknown kind {kind}")
 
 

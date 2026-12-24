@@ -92,7 +92,7 @@ A response is `{"http": code, "body": {...}}` with a body of
 `schema/v1/response.schema.json`: `stored`, `duplicate`, `accepted`, `quarantined`,
 `deleted` (200), `wrong_secret` (403), `unknown_ride` (404), `conflict` (409, with
 `conflict`: `seq_content` or `ride_finished`), `gone` (410), `too_large` (413), `invalid`
-(422, with `check`: `schema`, `limits`, `C1`, `C2` or `C3`), `upgrade_required` (426),
+(422, with `check`: `schema`, `limits`, `C1`, `C2`, `C3` or `C7`), `upgrade_required` (426),
 `rate_limited` (429) and `unavailable` (503), both with `retry_after_s`.
 
 ### Snapshot views
@@ -147,6 +147,11 @@ The fixtures and the CLI write the same case objects, described in
   (phone state per ride: `status`, `answer`, `reason`, `delete_pending`,
   `waiting_update`) and `server` (the `rpc` view). Status is one of `queued`,
   `uploading`, `uploaded`, `rejected`, `too_short`, `deleted`, `delete_failed`.
+- `honest`, `recheck` and `broken` cases (streamed only, no fixtures): one ride of the privacy
+  filter each, as it is, with zero to two tampers, or from the filter with one rule switched off.
+  Beside `events` and `final` they hold `refused_by` (the rules that refuse the ride), `near`
+  (the model's other answers when its position limits move by what the server's track can differ
+  from the phone's) and `facts`. `ingest_gen/recheck_cases.py` describes them.
 - `sequences`, `limits` and `client` cases carry `tags`, the situations the case reached.
 
 ## 3. Streaming generated cases
@@ -155,8 +160,8 @@ The fixtures and the CLI write the same case objects, described in
 .venv/bin/python -m ingest_gen.cli <kind> --count N --seed S [--offset K] [--resolve] [--no-header]
 ```
 
-`kind` is `validation`, `sequences`, `limits`, `publication`, `client` or
-`concurrency`. Output is JSON lines: first a header `{"header": true, "kind", "seed",
+`kind` is `validation`, `sequences`, `limits`, `publication`, `client`, `concurrency`,
+`honest`, `recheck` or `broken`. Output is JSON lines: first a header `{"header": true, "kind", "seed",
 "offset", "count", "geom_version", "config"}`, then one case per line with a `case_id`
 of `<kind>/<seed>/<index>`. Each case is seeded by its `case_id`, so case 7 of seed 3 is
 the same in a run of 10 and a run of 10,000, and `--offset` splits a run into shards.
@@ -165,7 +170,7 @@ A failing case is reproduced alone with `--offset <index> --count 1`.
 CI (plan section 5): 500 cases per kind on every run, with the run number as seed; 10,000
 nightly, in shards of 500 with `--offset`, seed from the date. A failure report names
 the `case_id`. Rough cost of generation: under 0.3 s a case for validation, sequences,
-client and concurrency, about 0.7 s for limits and 1.7 s for publication.
+client and concurrency, about 0.7 s for limits and 1.7 s for publication, 1 s for honest and recheck, 3 s for broken.
 
 ## 4. How each package drives the model
 
@@ -305,9 +310,11 @@ the changes of the W30 fix round (`docs/reports/W30.md`, "Fix round").
 W06 fix round (docs/reviews/W06-review.md, findings 2 and 6; docs/reports/W06.md, "Fix
 round"):
 
-- C3 leaves out every station whose zone holds a sample of the ride more than
-  `c1_max_track_distance_m` inside: F6 keeps no tick in the start or end station. A ride
-  that starts on a platform, or before the zone and then through it, fails C3.
+- C3 leaves out every station whose zone holds a sample of the ride `position_tol_m` [3] m or
+  more inside: F6 keeps no tick in the start or end station. A ride that starts on a platform, or
+  before the zone and then through it, fails C3. Since ticket 0025 this holds on every kept line,
+  and the 300 m have 6 m of slack, at chunk 0 too (item 15). Before ticket 0050 it was
+  `c1_max_track_distance_m` [10] m.
 - Chunk 0 backs its declared count: the header's `sample_count` may be at most
   `max_chunks` times the samples of chunk 0, or `max_samples_per_chunk`, whichever is
   larger; else 422 `limits`. A phone that fills chunk 0 first or splits evenly always
@@ -339,6 +346,21 @@ round"):
     unknown` is service: no `no_data` event, its seconds go to `data_unknown_s` and not to
     `no_data_s`, and `connected_share` leaves them out of its total. A `no_data` run looks
     past it; a dropout ends at it. Out of service, `data_state` changes nothing.
+15. The re-check at finish (tickets 0025 and 0032, `docs/plans/2026-12-23-server-recheck.md`, section 1).
+    After C2, `checks.recheck` asks rule A0, then the station pair with rules A, E and H, then B, C,
+    D and F: each failure is `C3`. Rule G, the longest slow stretch, is `C7`. The rules are in
+    `recheck_track.py`, `recheck_legs.py` and `recheck_ends.py`. The stations of a pair are those
+    of the filter: the ids of `f6_same_place` are one station, under the first id. **The SQL does
+    not do this before stage S6 of that plan**, so until then `run_model_cases.py` reports
+    differences, for example on the mutation `long_stop` (`C3` here, quarantined with `C4` there).
+    Ticket 0050 (`docs/plans/2026-12-24-server-recheck-zone-edge.md`) changed C, D and H for stands at
+    the edge of a station zone. C and D share one walk over the parts, `recheck_legs.legs`. It also names
+    the stations where the ride stood outside of any track stop (`stood`), and H takes none of these for an
+    end station. H asks for them although C and D run after it, since they only refuse and do not choose
+    stations. Its rule S1 also asks the inner sample of an F7 chain step for a speed of 8 or more, or none
+    (`chain_steps`), so a fix at rest ends the chain. Rule J: between two gps samples a step keeps its line. A
+    pair of kept positions on two lines counts only when the later sample does not keep the line of the
+    earlier one (`RideTrack.step`). **The database does not do this before stage Z2 of that plan.**
 
 `ingest_ref/summaries.py` is the reference for what `process_ride` and staging compute
 from the samples of a ride: `events`, `class_rows`, `all_rows`, `ride_values`,
@@ -349,7 +371,7 @@ from the samples of a ride: `events`, `class_rows`, `all_rows`, `ride_values`,
 About a third of the generated rides have stretches without a reading, one in 40 has none
 at all (`rides.radio_gaps`, drawn from the ride ID). As many have stretches in service with
 a data state that is unread or not connected (`rides.data_gaps`). `validation` streams add the named
-mutations `partial_radio`, `radio_stretches`, `no_radio` and `data_unread`; the committed ones are
+mutations `partial_radio`, `radio_stretches`, `no_radio`, `data_unread`, `edge_end` and `edge_way`; the committed ones are
 `validation/named-*.json`.
 
 ## 6. Stability

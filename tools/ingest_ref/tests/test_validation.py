@@ -10,6 +10,8 @@ from privacy_ref.synth import beside
 from conftest import NOW, R, status, upload
 from ingest_gen.mutations import MUTATIONS, NAMED, mutate, run_upload
 from ingest_ref import checks, clock, schema
+from ingest_ref.recheck_ends import EndLimits, end_stations, stations_within
+from ingest_ref.recheck_track import Limits, RideTrack
 from ingest_ref.server import Server
 
 EXPECT = {
@@ -20,10 +22,11 @@ EXPECT = {
     "bad_version": ("upgrade", None), "over_cap": ("hard", "schema"),
     "extra_samples": ("hard", "limits"), "duration_mismatch": ("hard", "C2"),
     "six_decimals": ("hard", "schema"), "late_android_field": ("hard", "schema"),
-    "speed_jump": ("soft", None), "long_stop": ("soft", None),
+    "long_stop": ("hard", "C3"),  # rule C of the re-check; a stop reaches C4 no more
     "foreign_operator": ("soft", None), "asn_mismatch": ("soft", None),
     "partial_radio": ("hard", "schema"), "radio_stretches": ("accept", None), "no_radio": ("accept", None),
     "data_unread": ("accept", None),
+    "edge_way": ("hard", "C3"), "edge_end": ("hard", "C3"),  # ticket 0050
 }
 
 
@@ -38,6 +41,14 @@ def test_mutation_outcomes(name, cfg, g, ride_pool, rng):
         seen.add((outcome, check))
     if name in EXPECT:
         assert seen == {EXPECT[name]}
+    if name == "speed_jump":  # C4, or rule F when the jump leaves an interpolated sample uneven
+        assert seen <= {("soft", None), ("hard", "C3")}
+
+
+def test_a_speed_jump_is_soft_beside_gps_samples(cfg, g, rng):
+    seen = {run_upload(Server(cfg, NOW), ride, sizes)[1:] for _ in range(12) for _, ride, sizes in [
+        mutate(rng, R.make_ride(rng, g, start_epoch=NOW - 7200, max_m=9000), g, NOW, "speed_jump")]}
+    assert seen == {("soft", None), ("hard", "C3")}
 
 
 def test_seeded_rides_have_stretches_without_a_radio_reading(g):
@@ -68,11 +79,10 @@ def test_trimmed_ends_fail_c3_unless_another_station_is_near(cfg, g, ride_pool, 
         for name, where in (("end_outside", "finish"), ("start_outside", "chunk0")):
             _, ride, sizes = mutate(rng, ride_pool["android"], g, NOW, name)
             _, outcome, check = run_upload(Server(cfg, NOW), ride, sizes)
-            near = checks.near_stations(g, ride["samples"][-1 if where == "finish" else 0], 300)
             # W06 fix round: a station whose zone the ride passes through cannot be its end
             # (F6 keeps no tick there), so a trimmed end before such a station is C3 too.
-            pos = [g.nearest(s["lat"], s["lon"])[1:] for s in ride["samples"]]
-            usable = [k for k in near if not checks.in_zone(g, pos, k, 10)]
+            track, ends = RideTrack.place(g, ride["samples"], Limits.load(cfg)), EndLimits.load(cfg)
+            usable = end_stations(track, ends, where == "finish")
             assert (outcome, check) in {("hard", "C3"), ("accept", None), ("soft", None)}
             assert (check == "C3") == (not usable)
             results.add(check)
@@ -130,25 +140,26 @@ def _station_end(g, ride):
 
 def test_c3_start_threshold(cfg, g, ride):
     line, end, sign = _station_end(g, ride)
-    for past, expect in [(295.0, None), (305.0, "C3")]:
+    ends = EndLimits.load(cfg)
+    for past, expect in [(300.0, None), (305.0, None), (307.0, "C3")]:  # 300 m and twice 3 m of slack
         r = copy.deepcopy(ride)
         _at(g, r, 0, line, end + sign * past)
         if expect:  # keep the next station out of reach: only valid if none is near
-            assert not checks.near_stations(g, r["samples"][0], 300)
+            assert not stations_within(RideTrack.place(g, r["samples"][:1], Limits.load(cfg)), ends, 0)
         assert run_upload(Server(cfg, NOW), r, [len(r["samples"])])[2] == expect
 
 
 def test_c4_thresholds(cfg, g, ride):
     smp = ride["samples"]
     i = len(smp) // 2
-    for dt_s, expect in [(1199, "accept"), (1201, "soft")]:
+    for dt_s, expect in [(1199, []), (1201, ["C4"])]:
         r = copy.deepcopy(ride)
         s = r["samples"]
         for x in s[i + 1:]:
             x["t_offset_s"] += dt_s
         s.insert(i + 1, dict(copy.deepcopy(s[i]), t_offset_s=s[i]["t_offset_s"] + dt_s))
-        r["header"].update(duration_s=s[-1]["t_offset_s"], sample_count=len(s))
-        assert run_upload(Server(cfg, NOW), r, [len(s)])[1] == expect
+        # the soft checks alone: rule C of the re-check refuses both rides before them
+        assert checks.soft_checks({"header": r["header"], "chunks": {0: {"samples": s}}}, cfg) == expect
     a, b = smp[i], smp[i + 1]
     d = checks.chord_m(a, b)
     for v, expect in [(59.0, "accept"), (61.0, "soft")]:

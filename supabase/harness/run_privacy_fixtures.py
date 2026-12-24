@@ -2,19 +2,24 @@
 "Server"), the database twin of tools/ingest_ref/tests/test_privacy_fixtures.py.
 
   tools/ingest_ref/.venv/bin/python supabase/harness/run_privacy_fixtures.py expected
-  ... raw | prefix [--rev 2205a57^] | config
+  ... raw | prefix [--rev f7648b7] | config | near [--count 5000 --seed 1] | ends [--count 3000 --seed 1] | legs [--count 300 --seed 1]
 
 - expected: every expected ride of every case on a real geometry version is accepted
   (processed or quarantined, never a hard check).
 - raw: each recording's fixes uploaded unfiltered as gps samples are refused with a hard
   check whenever one of them lies more than 15 m from the bundle track (the server's C1
   limit is 10 m on the full resolution track; the 5 m margin covers the difference).
-- prefix: the filter before the W04 fix round (tools/privacy_ref at --rev) run on the same
-  recordings. Its rides that the fix round removed or changed and that F7 extended past
-  a rider who had left the train (F with a speed under 8 m/s, or F7 through another
-  station's zone) must be refused with C3: an app that still ran the old filter cannot
-  upload them. The other changed rides are listed, not judged.
-- config: app.config filter_recheck equals schema/params.json.
+- prefix: three older filters, each with the params.json of its commit, on the same
+  recordings. Their rides that differ from today's are uploaded: one that SPEC.md condemns
+  must be refused, the others are listed by kind (older_filters.py).
+- config: app.config filter_recheck (its keys are listed here) and server_checks equal
+  schema/params.json.
+- near: the geometry relations of the re-check equal the reference model on every geometry
+  version (geometry_checks.py). Reads the database only.
+- ends: rules A, B, E and H on generated rides equal the reference model (ends_checks.py).
+  Reads the database only, on ten processes.
+- legs: rules C, D, F and G on generated rides equal the reference model (legs_checks.py).
+  Reads the database only, on ten processes.
 
 Each ride runs on emptied ride tables (budgets and per address limits are not under test
 here) with the clock 6 hours after its started_hour. Exit code 1 on any failure.
@@ -25,11 +30,13 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
+from ends_checks import run_ends
+from geometry_checks import run_near
+from legs_checks import run_legs
+from older_filters import FILTERS, run_prefix
 from rpcdb import REPO, RpcDb
 
 CASES = REPO / "schema" / "fixtures" / "privacy" / "cases"
@@ -150,104 +157,53 @@ def run_raw(db) -> int:
             refused += 1
         if far:
             must += 1
-            if outcome != "hard" or check not in ("C1", "C2", "C3", "limits"):
+            if outcome != "hard" or check not in ("C1", "C2", "C3", "C7", "limits"):
                 fails += 1
                 print(f"FAIL raw {name}: {outcome} {check}")
     print(f"raw: {must - fails}/{must} far traces refused ({refused} refused in all)")
     return fails + (must < 30)
 
 
-def old_model(rev: str):
-    tmp = Path(tempfile.mkdtemp(prefix="w06-prefix-"))
-    arch = subprocess.run(["git", "-C", str(REPO), "archive", rev, "tools/privacy_ref"],
-                          check=True, capture_output=True).stdout
-    subprocess.run(["tar", "-x", "-C", str(tmp)], input=arch, check=True)
-    return tmp / "tools" / "privacy_ref"
+def upload_old(db, k, geom, started_hour, samples):
+    return upload(db, rid_of(k, 0, 2), geom, started_hour, [as_sample(a) for a in samples])
 
 
-def prefix_rides(rev: str):
-    """Rides of the pre-fix filter that differ from the current expected rides."""
-    root = old_model(rev)
-    code = r"""
-import glob, json, sys
-sys.path.insert(0, sys.argv[1])
-from gen.codec import decode_case
-from privacy_ref.geo import Bundle
-from privacy_ref.model import filter_recording
-repo, out = sys.argv[2], []
-params = json.load(open(repo + '/schema/params.json'))
-keys = ['tick','t_offset_s','lat','lon','loc_source','line','m','accuracy_m','speed_mps']
-bundles = {}
-for f in sorted(glob.glob(repo + '/schema/fixtures/privacy/cases/*.json')):
-    text = open(f).read(); raw = json.loads(text); g = raw['case']['geometry']
-    try:
-        b = bundles.setdefault(g, Bundle.load(repo + '/schema/geometry/' + g + '/phone_bundle.json'))
-    except FileNotFoundError:
-        continue
-    c = decode_case(text)
-    new = [[x[:5] for x in r['samples']] for r in raw['expected']['rides']]
-    for r in filter_recording(c['recording'], b, params)['rides']:
-        arr = [[s.get(k) for k in keys] for s in r['samples']]
-        if [x[:5] for x in arr] not in new:
-            out.append({'case': f.split('/')[-1][:-5], 'geom': g, 'started_hour': r['started_hour'],
-                        'to_station': r['to_station'], 'from_station': r['from_station'], 'samples': arr})
-print(json.dumps(out))
-"""
-    res = subprocess.run([sys.executable, "-I", "-c", code, str(root), str(REPO)],
-                         check=True, capture_output=True, text=True)
-    return json.loads(res.stdout)
-
-
-def left_train(ride) -> bool:
-    """F7 ran on from an F slower than 8 m/s (reported speed): the rider had left."""
-    s = ride["samples"]
-    core = [k for k, a in enumerate(s) if a[4] != "extrapolated"]
-    if not core:
-        return False
-    vmin = PARAMS["filter"]["f4_min_speed_mps"]
-    for f_i, has_run in ((core[-1], core[-1] < len(s) - 1), (core[0], core[0] > 0)):
-        if has_run and s[f_i][8] is not None and s[f_i][8] < vmin:
-            return True
-    return False
-
-
-def run_prefix(db, rev: str) -> int:
-    rides = prefix_rides(rev)
-    fails = judged = 0
-    for k, r in enumerate(rides):
-        samples = [as_sample(a) for a in r["samples"]]
-        outcome, check = upload(db, rid_of(k, 0, 2), r["geom"], r["started_hour"], samples)
-        must = left_train(r) or r["case"].startswith("e-real-pm-")
-        tag = "must refuse" if must else "listed"
-        print(f"  {r['case']} {r['from_station']} > {r['to_station']}: {outcome} {check or ''} ({tag})")
-        if must:
-            judged += 1
-            if outcome != "hard" or check != "C3":
-                fails += 1
-                print(f"FAIL prefix {r['case']}: {outcome} {check}")
-    print(f"prefix: {judged - fails}/{judged} old rides past a rider who left refused with C3 "
-          f"({len(rides)} old rides differ)")
-    return fails + (judged < 7)
+RECHECK_KEYS = {
+    "filter_recheck": ("filter", ("f4_min_speed_mps", "f4_max_fix_gap_s", "f4_min_fixes", "f4_min_advance_m",
+                                  "f5_station_stop_split_s", "f5_track_stop_max_s", "f6_same_place",
+                                  "f7_max_extension_s", "f7_max_track_m", "f7_max_open_m")),
+    "server_checks": ("server_checks", tuple(PARAMS["server_checks"])),
+}
 
 
 def run_config(db) -> int:
-    got = db.conn.execute("select value from app.config where key = 'filter_recheck'").fetchone()[0]
-    want = {k: PARAMS["filter"][k] for k in got}
-    ok = got == want and set(got) == {"f4_min_speed_mps", "f7_max_extension_s"}
-    print(f"config: filter_recheck {'equals' if ok else 'DIFFERS from'} params.json {want}")
-    return 0 if ok else 1
+    fails = 0
+    for key, (group, names) in RECHECK_KEYS.items():
+        got = db.conn.execute("select value from app.config where key = %s", (key,)).fetchone()[0]
+        want = {k: PARAMS[group][k] for k in names}
+        diff = sorted(k for k in got.keys() | want.keys() if got.get(k) != want.get(k))
+        fails += bool(diff)
+        print(f"config: {key} {'DIFFERS from' if diff else 'equals'} params.json, {len(want)} values{f' {diff}' if diff else ''}")
+    return fails
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("kind", choices=["expected", "raw", "prefix", "config", "all"])
-    ap.add_argument("--rev", default="2205a57^", help="commit of the pre-fix privacy model")
+    ap.add_argument("kind", choices=["expected", "raw", "prefix", "config", "near", "ends", "legs", "all"])
+    ap.add_argument("--rev", action="append", help="prefix: only this older filter (all three)")
+    ap.add_argument("--count", type=int, default=None,
+                    help="near: random points and random pairs per version (5000); ends: built rides per version (3000); legs: made rides per version (300)")
+    ap.add_argument("--seed", type=int, default=1, help="near, ends, legs: seed of the random numbers")
+    ap.add_argument("--dump", type=Path, help="ends, legs: write the unexplained rides to this file; prefix: every ride")
     a = ap.parse_args()
     db = RpcDb()
     fails = 0
-    for kind in (["config", "expected", "raw", "prefix"] if a.kind == "all" else [a.kind]):
+    for kind in (["config", "near", "ends", "legs", "expected", "raw", "prefix"] if a.kind == "all" else [a.kind]):
         fails += {"expected": run_expected, "raw": run_raw, "config": run_config,
-                  "prefix": lambda d: run_prefix(d, a.rev)}[kind](db)
+                  "near": lambda d: run_near(d, a.seed, a.count or 5000),
+                  "ends": lambda d: run_ends(d, a.seed, a.count or 3000, a.dump),
+                  "legs": lambda d: run_legs(d, a.seed, a.count or 300, a.dump),
+                  "prefix": lambda d: run_prefix(d, upload_old, a.rev or tuple(FILTERS), a.dump)}[kind](db)
     return 1 if fails else 0
 
 

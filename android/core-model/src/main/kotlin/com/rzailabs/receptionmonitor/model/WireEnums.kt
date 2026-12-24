@@ -119,6 +119,7 @@ enum class FailedCheck {
     @SerialName("C1") C1,
     @SerialName("C2") C2,
     @SerialName("C3") C3,
+    @SerialName("C7") C7,
     @SerialName("schema") SCHEMA,
     @SerialName("limits") LIMITS,
 }

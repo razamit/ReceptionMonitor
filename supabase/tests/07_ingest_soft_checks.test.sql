@@ -4,7 +4,7 @@
 -- published. Rides and helpers as in 06_ingest_states.test.sql.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(13);
 
 -- Clock: one hour after the ride's started_hour (2027-01-05 07:00 Israel time).
 insert into app.test_clock values (true, extract(epoch from timestamptz '2027-01-05 08:00+02')::bigint);
@@ -69,14 +69,23 @@ select ok((select count(*) from app.ride_segments where ride_id = pg_temp.rid(1)
           and (select count(*) from app.ride_events where ride_id = pg_temp.rid(1)::uuid) > 0,
   'a processed ride has ride_segments and ride_events rows');
 
--- C4: the train stands 1,300 s at one place (a stop over 20 minutes).
-select is(pg_temp.st(pg_temp.ic(jsonb_set(pg_temp.body(2, 0, 0, 1, pg_temp.hdr('{"duration_s": 1627, "sample_count": 67}')),
+-- C4: 150 m in 1 s.
+select is(pg_temp.st(pg_temp.ic(jsonb_set(pg_temp.body(2, 0, 0, 1, pg_temp.hdr('{"duration_s": 323, "sample_count": 66}')),
+  '{samples}', pg_temp.smp(0, 31)
+    || (select jsonb_agg(s || jsonb_build_object('t_offset_s', (s->>'t_offset_s')::int - 4) order by o)
+        from jsonb_array_elements(pg_temp.smp(31, 66)) with ordinality x(s, o))))), '200 stored',
+  'a ride with a jump passes the hard checks');
+select is(pg_temp.st(pg_temp.fin(2, 1)), '200 quarantined', 'a jump of 150 m in 1 s quarantines the ride');
+-- C4: the train stands 1,300 s at one place (a stop over 20 minutes). C4 still sees it, but the
+-- finish refuses the ride before: no filter publishes such a stop (W0025, rule C).
+select is(pg_temp.st(pg_temp.ic(jsonb_set(pg_temp.body(5, 0, 0, 1, pg_temp.hdr('{"duration_s": 1627, "sample_count": 67}')),
   '{samples}', pg_temp.smp(0, 31)
     || jsonb_build_array(pg_temp.smp(30, 31)->0 || '{"t_offset_s": 1450}')
     || (select jsonb_agg(s || jsonb_build_object('t_offset_s', (s->>'t_offset_s')::int + 1300) order by o)
         from jsonb_array_elements(pg_temp.smp(31, 66)) with ordinality x(s, o))))), '200 stored',
-  'a ride with a long stop passes the hard checks');
-select is(pg_temp.st(pg_temp.fin(2, 1, 67)), '200 quarantined', 'a stop over 20 minutes quarantines the ride');
+  'a ride with a long stop is stored');
+select is(app.soft_checks(pg_temp.rid(5)::uuid), '{C4}', 'a stop over 20 minutes fails C4');
+select is(pg_temp.st(pg_temp.fin(5, 1, 67)), '422 invalid C3', 'and the finish refuses the ride with C3');
 -- C5: an operator outside MCC 425.
 select is(pg_temp.st(pg_temp.ic(pg_temp.body(3, 0, 0, 66, pg_temp.hdr('{"operator_mccmnc": "31026", "sim_mccmnc": "31026"}')))),
   '200 stored', 'a ride on a foreign operator is stored');

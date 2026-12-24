@@ -54,8 +54,9 @@ $$, array['geom_versions', 'lines', 'track', 'tunnels', 'segments', 'stations',
   'network_groups', 'operators', 'rides', 'ride_chunks', 'samples', 'ride_segments',
   'ride_events', 'ride_stubs', 'deletions', 'segment_stats', 'config',
   'rate_limits', 'ingest_counters', 'contract_schemas', 'size_measurements',
-  'test_clock', 'ride_summaries', 'ride_objects', 'releases', 'route_stats'],
-  'app holds exactly the W05, W06 and W24 tables (W07 dropped limiter_keys)');
+  'test_clock', 'ride_summaries', 'ride_objects', 'releases', 'route_stats',
+  'track_nodes', 'track_node_dist', 'station_near'],
+  'app holds exactly the W05, W06, W24 and W0025 tables (W07 dropped limiter_keys)');
 
 -- 8 no table privilege of any kind for the outsiders on any relation in app
 select is_empty($$

@@ -1,14 +1,17 @@
-"""Brute force versions of the server checks C1 to C5 (plan section 4, "Server re-check").
+"""Brute force versions of the server checks C1 to C5 and C7 (v1 plan section 4, "Server
+re-check"; the rules of C3 and C7 in docs/plans/2026-12-23-server-recheck.md, section 1).
 Each check returns None when it passes, else the check name. Geometry, distance formula
 and station zones are those of tools/privacy_ref, the same as the phones use.
 
 Model definitions where the plan is silent (see INTERFACE.md):
-- C3: the first sample lies within `c3_max_overshoot_m` of a station zone (track distance
-  to the nearer zone end, 0 inside), and the last sample within that distance of a zone
-  of another station. from_station and to_station are the pair with the least summed
-  distance, then bundle order. A station whose zone holds a sample of the ride, more than
-  `c1_max_track_distance_m` inside, is no candidate: the phone's F6 keeps no tick in the
-  start or end station (W06 fix round, review finding 2).
+- C3 at chunk 0: the first sample lies within `c3_max_overshoot_m` plus twice
+  `position_tol_m` of a station zone (track distance to the nearer zone end, 0 inside).
+- C3 at finish: the rules A to F and H of the re-check. from_station and to_station are the
+  pair with the least summed distance, then bundle order, of the stations that pass them
+  (recheck_ends.py); stations of one place (`f6_same_place`) are one station. The rules along
+  the ride are in recheck_legs.py. Stands at the edge of a zone:
+  docs/plans/2026-12-24-server-recheck-zone-edge.md.
+- C7: rule G, the longest slow stretch.
 - Chunk 0 backs its declared count: the header's sample_count may be at most
   `max_chunks` times the samples of chunk 0, or `max_samples_per_chunk`, whichever is
   larger; else `limits` (W06 fix round, review finding 6).
@@ -29,9 +32,11 @@ import json
 from .paths import SCHEMA, bundle_path  # first: puts tools/privacy_ref on sys.path
 
 from privacy_ref.geo import Bundle, project_on_segment  # noqa: E402
-from privacy_ref.legs import zone_distance  # noqa: E402
 
 from . import clock, schema  # noqa: E402
+from .recheck_ends import EndLimits, rule_a0, rule_b, stations_pair, stations_within  # noqa: E402
+from .recheck_legs import rule_c, rule_d, rule_f, rule_g  # noqa: E402
+from .recheck_track import Limits, RideTrack  # noqa: E402
 
 STOP_SPEED_MPS = 0.5
 
@@ -91,36 +96,10 @@ def chunk_checks(body, header, stored_samples: int, now: int, cfg) -> str | None
     g = bundle(header["geom_version"])
     if any(g.nearest(s["lat"], s["lon"])[0] > sc["c1_max_track_distance_m"] for s in samples):
         return "C1"
-    if body["seq"] == 0 and not near_stations(g, samples[0], sc["c3_max_overshoot_m"]):
+    if body["seq"] == 0 and not stations_within(RideTrack.place(g, samples[:1], Limits.load(cfg)),
+                                                EndLimits.load(cfg), 0):
         return "C3"
     return None
-
-
-def near_stations(g: Bundle, sample, limit_m) -> dict:
-    """{station_id: (track distance to its zone, bundle index)} within limit_m."""
-    _, line, m = g.nearest(sample["lat"], sample["lon"])
-    pos = (line, m)
-    out = {}
-    for st in g.stations:
-        if all(_too_far(g, sample, on, limit_m) for on in st.on):
-            continue
-        d = zone_distance(g, pos, st.id)
-        if d is not None and d <= limit_m:
-            out[st.id] = (d, st.index)
-    return out
-
-
-def _too_far(g, sample, on, limit_m):
-    """Shortcut only: a zone whose ends and platform are all further away by chord than
-    limit_m plus the zone length cannot be within limit_m by track."""
-    line = g.by_id[on["line"]]
-    lo, hi = on["zone_m"]
-    for end in (lo, hi, on["m"]):
-        lat, lon = line.point_at(end)
-        if project_on_segment(sample["lat"], sample["lon"], lat, lon, lat, lon)[0] <= \
-                limit_m + (hi - lo):
-            return False
-    return True
 
 
 # ---- whole ride, at finish ------------------------------------------------------------
@@ -128,40 +107,26 @@ def ride_samples(ride) -> list:
     return [s for seq in sorted(ride["chunks"]) for s in ride["chunks"][seq]["samples"]]
 
 
-def in_zone(g, positions, station_id, tol_m) -> bool:
-    """Any position (line, m) more than tol_m inside a zone of the station."""
-    st = next(s for s in g.stations if s.id == station_id)
-    return any(line == on["line"] and on["zone_m"][0] + tol_m <= m <= on["zone_m"][1] - tol_m
-               for line, m in positions for on in st.on)
-
-
-def stations_pair(g, samples, limit_m, tol_m=None):
-    first = near_stations(g, samples[0], limit_m)
-    last = near_stations(g, samples[-1], limit_m)
-    if tol_m is not None:
-        pos = [g.nearest(s["lat"], s["lon"])[1:] for s in samples]
-        first = {k: v for k, v in first.items() if not in_zone(g, pos, k, tol_m)}
-        last = {k: v for k, v in last.items() if not in_zone(g, pos, k, tol_m)}
-    pairs = [(d1 + d2, i1, i2, s1, s2) for s1, (d1, i1) in first.items()
-             for s2, (d2, i2) in last.items() if s1 != s2]
-    if not pairs:
-        return None
-    best = min(pairs)
-    return best[3], best[4]
-
-
 def finish_hard_checks(ride, cfg):
-    """C2 across chunks and C3 at both ends. Returns (check or None, (from, to))."""
+    """C2 across chunks, then C3 and C7 as docs/plans/2026-12-23-server-recheck.md has them.
+    Returns (check or None, (from, to))."""
     header = ride["header"]
     samples = ride_samples(ride)
     offs = [s["t_offset_s"] for s in samples]
     if any(b <= a for a, b in zip(offs, offs[1:])) or offs[-1] != header["duration_s"]:
         return "C2", None
-    g = bundle(header["geom_version"])
-    sc = cfg["server_checks"]
-    pair = stations_pair(g, samples, sc["c3_max_overshoot_m"], sc["c1_max_track_distance_m"])
-    if pair is None:
+    return recheck(RideTrack.place(bundle(header["geom_version"]), samples, Limits.load(cfg)), EndLimits.load(cfg))
+
+
+def recheck(track: RideTrack, ends: EndLimits):
+    """The rules of the re-check on a ride that passed C2. A0 comes first: the others trust it."""
+    if rule_a0(track):
         return "C3", None
+    pair = stations_pair(track, ends)  # H, with A and E
+    if pair is None or any(rule(track) for rule in (rule_b, rule_c, rule_d, rule_f)):
+        return "C3", None
+    if rule_g(track):
+        return "C7", None
     return None, pair
 
 

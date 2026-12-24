@@ -43,6 +43,12 @@ def station_pairs(g, min_m, max_m):
     return out
 
 
+def pairs_past_a_station(g, min_m, max_m):
+    """The station_pairs with a whole zone between the two."""
+    return [p for p in station_pairs(g, min_m, max_m)
+            if any(on["line"] == p[0] and p[1] < on["zone_m"][0] and on["zone_m"][1] < p[2] for st in g.stations for on in st.on)]
+
+
 def sample_fields(rng, platform, group, lean=False):
     s = {"rat": rng.choice(["LTE", "LTE", "NR", "3G"]), "in_service": True,
          "data_state": "connected", "transport": "cellular"}

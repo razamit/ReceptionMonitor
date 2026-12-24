@@ -1,6 +1,6 @@
 # Ingest reference model
 
-A plain Python model of plan section 5 (ride states, server checks C1 to C5, the ingest
+A plain Python model of plan section 5 (ride states, server checks C1 to C5 and C7, the ingest
 function's limits) and the publication and client queue rules of sections 2 and 4,
 written for clarity, not speed. W06, W07, W12, W21 and W24 are tested against it with
 the fixtures in `schema/fixtures/ingest/` and with cases generated from the same seeds.
@@ -14,7 +14,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
 - `ingest_ref/model.py`: the interface, `Model.apply(event)` and `Model.snapshot(view)`.
-- `ingest_ref/server.py`: ride states (RPC level). `checks.py`: C1 to C5. `schema.py`: v1
+- `ingest_ref/server.py`: ride states (RPC level). `checks.py`: C1 to C5 and C7,
+  with the rules of the re-check in `recheck_*.py`. `schema.py`: v1
   schemas. `admission.py` (inside ingest_chunk, W06): breaker, rides per address,
   budgets. `gate.py` (the function, W07): request limit, payload cap.
 - `ingest_ref/publication.py`: nightly staging and the weekly release.

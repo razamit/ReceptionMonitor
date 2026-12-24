@@ -51,7 +51,7 @@
         "status": {
           "enum": ["wrong_secret", "unknown_ride", "conflict", "gone", "too_large", "invalid", "upgrade_required", "rate_limited", "unavailable"]
         },
-        "check": { "enum": ["C1", "C2", "C3", "schema", "limits"] },
+        "check": { "enum": ["C1", "C2", "C3", "C7", "schema", "limits"] },
         "conflict": { "enum": ["seq_content", "ride_finished", "missing_chunk", "count_mismatch"] },
         "retry_after_s": { "type": "integer", "minimum": 1, "maximum": 604800 }
       },
