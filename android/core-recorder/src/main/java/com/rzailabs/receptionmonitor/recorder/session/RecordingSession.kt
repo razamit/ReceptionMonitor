@@ -107,6 +107,9 @@ class RecordingSession(
         val tests = sources.netTests.takeFinished()
         val device = sources.device.read()
         val nowElapsed = clock.elapsedMs()
+        // Asked again on the time that is stored: the readings above can block past 5 hours,
+        // and the filter refuses the whole recording for one tick after that.
+        if (stopPolicy.reachedMaxDuration(startElapsedMs, nowElapsed)) return EndReason.MAX_DURATION
         val fix = latestFix.get()
         val tick = RawTick(
             index = index,
