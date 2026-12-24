@@ -6,22 +6,22 @@ Fresh reviewer, Fable 5.2 high. Branch `review-w0025-model`, code at 0e1b9ea. Sc
 | Stopping point | State |
 |---|---|
 | First run, S1: Q1 (honest rides) | **done** (8666be5) |
-| Second run, S1: Q2 (faulty filters) | **done**, this commit. A second reviewer (Fable 5.2 high) took over from the handoff |
-| Second run, S2: the rest of Q3, the sentences for the plan, the verdict | **not done**. The two open checks of Q3 are done and one row was added. The sentences and the verdict are left, see "Left for S2" |
+| Second run, S1: Q2 (faulty filters) | **done** (3d3eb85). A second reviewer (Fable 5.2 high) took over from the handoff |
+| Second run, S2: the sentences for the plan, the verdict | **done**, this commit. A third session (Fable 5.2 high) took over from the handoff. It read the plan and the three rule files, and ran nothing |
 
-## Findings so far
+## Findings
 
 | # | Weight | Finding | Smallest fix |
 |---|---|---|---|
 | 1 | should-fix, outside A to H | Two kept ticks under a second apart get one offset and C2 refuses the whole ride (Q1) | On the phone: no tick less than 1,000 ms after the last one. Main's log shows ticket 0041 with this title (b4cbd00, af91bcb); I did not read it |
-| 2 | should-fix, a hole in the rules | A ride with gps samples deep inside a tunnel passes every rule. No honest ride has one. 20 of 20 built rides passed, with up to 380 s of such samples in a row (Q2, family T) | One new rule, or a ticket if it must wait: a gps sample more than `f2_tunnel_portal_m` + `e` inside a tunnel on every kept line fails with C3 |
-| 3 | should-fix, text only | A vehicle whose fastest speed is under 15 m/s passes. The right filter drops it (F5 `no_peak`). The plan lists the 15 m/s limit as not visible, but no decision or ticket accepts it (Q2, family V3) | One sentence in the plan's "Limit of any server check", and a ticket for a soft check (quarantine when no speed field and no step reaches 15 m/s) |
+| 2 | should-fix, a hole in the rules | A ride with gps samples deep inside a tunnel passes every rule. No honest ride has one. 20 of 20 built rides passed, with up to 380 s of such samples in a row (Q2, family T) | A ticket, decided by the conductor. Its text is T1 under "Sentences for the plan": a gps sample more than `f2_tunnel_portal_m` + `e` inside a tunnel on every kept line fails with C3. Not part of A to H |
+| 3 | should-fix, text only | A vehicle whose fastest speed is under 15 m/s passes. The right filter drops it (F5 `no_peak`). The plan lists the 15 m/s limit as not visible, but no decision or ticket accepts it (Q2, family V3) | A stated limit, decided by the conductor: sentence P8 for the plan's "Limit of any server check", and a ticket for a soft check (quarantine when no speed field and no step reaches 15 m/s) |
 | 4 | note | A faulty filter widens the vehicle the spec already publishes: farther than 100 m from the track, without any speed, with fixes F1 would drop, with a walk away from the track during a stop. None of it is visible after snapping (Q2, family V) | None. Accepted: SPEC.md F5 "What is still published, on purpose" (1) and (3), decisions 24 and 30, the plan's "Limit of any server check" |
 | 5 | note | No rule asks that the chain moves towards the station of the run. Not reachable today: no junction lies between a possible F and its station, so a run back needs a path through the start station's zone (A3) or names one station twice (H) | Let S4's scan per geometry version also assert that no junction lies between a qualifying F and its station |
 | 6 | note | Eight of the 34 broken filters gave no ride that differs from the right filter's, on 360 fresh recordings and 339 stored cases. They are named under Q2 | S7's `broken` kind needs recordings made for them |
-| 7 | should-fix before S6 | Q3 rows 1, 3 and 10: the plan's text leaves a choice where one reading refuses honest rides | Sentences in the plan. Writing them out is S2 |
+| 7 | should-fix before S6 | Q3 rows 1, 3 and 10: the plan's text leaves a choice where one reading refuses honest rides | P1, P2 and P3 under "Sentences for the plan" go into the plan before S5 and S6 |
 
-No blocker so far.
+No blocker. The verdict is at the end.
 
 ## Q1. Is there a ride that the filter publishes and the rules refuse?
 
@@ -108,11 +108,11 @@ This is the old C2, not a rule of this work, and the re-check never sees such a 
 The plan's exception for A5: a mean speed field above 60 m/s over the last 12 moving fixes with F under 3.6 km from
 the station. `hold` grows with v, so such a ride is refused. I built none.
 
-## Q3. Text against code: notes from the reading (not finished)
+## Q3. Text against code
 
 Read with the plan's section 1 beside the four files. **No place found where the code does what the text forbids.**
 Below are the places where the text leaves a choice that the code makes, so S6 can go either way. Each needs a sentence
-in the plan. The two places the first run left open are checked now:
+in the plan, and "Sentences for the plan" has them. The two places the first run left open are checked:
 - *The "Slacks" paragraph against the code.* Read line by line: `kept_lines` (the running nearest distance only widens
   the first pass, the last line filters by the final one), `step` (longest pair), `allowed_stations` (one kept line,
   zone grown by e), `certain_stations` (every kept line, zone shrunk by e) and where each is used: C stand and the reset
@@ -274,11 +274,262 @@ train rides that the broken filter cut at another place, with at most 180 s off 
   which cannot see a vehicle.
 - Finding 5 is an argument, not a run: I built no ride with a run against its chain.
 
-## Left for S2
+## Sentences for the plan
 
-1. Q3: turn rows 1, 3 and 10 of the table (and the others, shorter) into sentences ready to paste into the plan's
-   section 1. The reading is finished, see the two checked places above.
-2. Add to the plan's sentences: the tunnel rule of finding 2 if the owner wants it before S6, and the limit of
-   finding 3.
-3. The verdict. So far: nothing in Q1 or Q2 speaks against writing the rules in SQL once the plan has the sentences
-   for rows 1, 3 and 10. Finding 2 is a new rule that fits in S6 or a ticket, findings 1 and 3 are tickets.
+Text for section 1 of `docs/plans/2026-12-23-server-recheck.md`. Each block is plan text, ready to paste, with its
+place named above it and the code it was read against below it. The plan itself is not edited by this review.
+
+How they were checked: each sentence was read once more against the model at 0e1b9ea, line by line, in
+`tools/ingest_ref/ingest_ref/recheck_track.py`, `recheck_legs.py` and `recheck_ends.py`. Nothing was run for them.
+Not read in this session: `checks.py`, `privacy_ref` and SPEC.md. Where a sentence leans on one of those, the note
+under it says so.
+
+| Block | Q3 row or finding | Rule | Needed before |
+|---|---|---|---|
+| P1 | 10 | Notation, visible moving group | S5 and S6 |
+| P2 | 1, 2 | B | S5 |
+| P3 | 3, 9 | C, track stop | S6 |
+| P4 | 4 | Parts | S6 |
+| P5 | 5 | G, zones | S6 |
+| P6 | 6, 7 | A | S5 |
+| P7 | 8 | H | S5 |
+| P8 | finding 3 | Limit of any server check | no stage; it is a limit, not a rule |
+| T1 | finding 2 | text for a ticket, **not part of A to H** | no stage |
+
+### P1. "Gps samples in a row" (row 10)
+
+**Place 1.** "Notation", in place of its last sentence ("`gps` samples next to each other in the upload are on fixes
+next to each other in the leg, because the filter gives every tick between two of them a position.").
+
+```text
+Two gps samples are **next to each other** when no other gps sample lies between them in the upload. The interpolated
+samples between them do not count: the filter gives every tick between two fixes a position, so the two stand for
+fixes next to each other in the leg. "Gps samples in a row", "the next gps sample" and "a gps step" are all meant
+this way. A gps step goes from one gps sample to the next: `D` is the difference of their two offsets and `L` the
+track distance of their two positions, and the samples between them take no part in it. The visible moving groups,
+the parts and rules B, C, D and E look at gps samples only. A sample of another source enters only where a rule names
+it: the run in A, the ride's outer sample in B and in the gap rule of C, and rules F, G and H.
+```
+
+**Place 2.** "Visible moving group", after "because F6 may have cut the rest."
+
+```text
+A row ends at a gps sample with a speed under 8 or without one, which is in no row, and at a step of more than 15 s
+to the next gps sample, which starts a new row. An interpolated sample between two gps samples never ends a row, so a
+phone that gets a fix at every second tick has groups like any other. The `L` that is summed is that of the row's gps
+steps. "Any length" means both limits: a row that holds the first or last gps sample of the ride needs neither three
+samples nor the 60 m.
+```
+
+Read against: `RideTrack.gps` (`recheck_track.py` line 73), `moving_groups` and `_advances` (lines 161 to 181),
+`parts` (lines 200 to 213), `chain_steps`, `rule_c`, `rule_d` (`recheck_legs.py` lines 16 to 99) and
+`run_at`, `run_failures`, `_chain_to_a_group` (`recheck_ends.py`): each walks `ride.gps`, and every step they measure
+is `ride.step(i, j)` between two of its members.
+
+### P2. Rule B: when the group is reached (rows 1 and 2)
+
+**Place 1.** Rule B, in place of its first paragraph up to "On the way each sample". The list 1 to 3 and the sentence
+after it ("When the gps samples end before a group is reached ...") stay as they are.
+
+```text
+*(S3: rewritten.)* From F inward, one gps sample after the other, until a group is reached. **The group is reached**
+at the first sample with `speed_mps >= 8` where the samples with such a speed in a row up to it, counted from F or
+from the first such sample farther in than the last sample without a speed, are at least three (`f4_min_fixes`) and
+the `L` of all their steps, summed, is at least 60 m (`f4_min_advance_m`) less `2e` for each stretch. All of them
+are summed, however many: this is not a window of the last three. Rule B makes this test itself and does not take
+the visible moving groups of rule C, because there F's row counts with any length. The sample that completes the
+group is tested for nothing else: it needs no gps sample farther in, and 2 and 3 are not asked of it. Each sample
+before it, F included,
+```
+
+**Place 2.** Rule B, a new bullet after "*Why no output fails.*"
+
+```text
+- *Why all of them and not three.* A train at 9 m/s with a fix every 2 s covers 36 m in three samples, less than the
+  54 m that 60 m less `2e` asks on one stretch. A window of three never reaches a group, and the ride fails at the
+  first slow sample farther in. Summed over all, the group is reached at the fourth or fifth sample.
+```
+
+Read against `_chain_to_a_group` (`recheck_ends.py` lines 147 to 170). `fast` grows with every sample that has a fast
+speed field, is emptied only by a sample without a speed (line 162), and a slower sample fails the ride (line 164).
+The test of line 158 counts `len(fast)` and sums the steps of all of `fast` with `stretches`. It returns before the
+15 s test of line 166 and the row test of line 168, which is row 2. A gap of more than 15 s fails the ride and does
+not start a new row, so every step that is summed has `D <= 15`. `rule_b` never calls `moving_groups`.
+
+### P3. Rule C: which parts are stops, and the sum (rows 3 and 9)
+
+**Place.** Rule C, after item 2 ("Track stop") and before "And for every step, moving or not".
+
+```text
+**Which parts are stops, and the sum.** The parts are taken in upload order. A part that passes as train steps (1) is
+no stop and adds nothing to the sum, also on open track. Only a part that fails 1 is tested by 2. Without the other
+conditions of 2 the ride fails. With them the part is a **stop** of `D(a, b)` seconds, the difference of the offsets
+of its first and last sample. Let z be the last gps sample at or before b, the part's own samples included, that is
+in a station zone grown by `e` on at least one kept line. The earlier stops in the sum are the stops whose last
+sample comes after z, and all earlier stops when the ride has no such z. With n of them, the part passes when its own
+seconds plus theirs are at most `f5_track_stop_max_s` [480] + n.
+- *Why only a part that fails 1 counts.* A part can be minutes of fast travel, for example gps samples without a
+  speed between two groups. If every part on open track counted, two such parts would add up to more than 480 s and
+  an honest ride would fail.
+- *Why n.* Offsets are floored, so k stops with true times of 480 s together can show up to 480 + k - 1 whole seconds.
+```
+
+Read against `rule_c` (`recheck_legs.py` lines 39 to 58): line 48 skips a part that passes `_train_steps` before
+anything is added to `stops`; line 51 fails a part that is not between two moving samples or not on open track;
+line 53 takes z over `ride.gps` with `i <= b` and `allowed_stations`; line 54 keeps the stops with `last > z`; line 56
+compares with `track_stop_s + len(earlier)`. `_train_steps` is lines 61 to 71, `_on_open_track` lines 74 to 83.
+
+### P4. Parts (row 4)
+
+**Place.** "Parts", after "and the whole ride when it has none."
+
+```text
+A part holds both of its end samples: the part before the first moving sample ends with that sample, and the part
+after the last one starts with it. A part needs two gps samples or more; a single one is no part.
+```
+
+Read against `parts` (`recheck_track.py` lines 200 to 213): `i >= a` and `i <= b`, and `len(samples) > 1`.
+
+### P5. Rule G uses no `e` (row 5)
+
+**Place 1.** "Slacks", at the end of the bullet "*Zones.*"
+
+```text
+Rule G is the one exception: it takes the zones as they are.
+```
+
+**Place 2.** Rule G, after its first paragraph.
+
+```text
+Rule G uses no `e`. The zones are taken as they are, neither grown nor shrunk, and the step test is `L < 8 * D`
+without slack. The stretch is counted in offsets, from the first sample of its first slow step to the last sample of
+its last one.
+```
+
+Read against `slow_stretch_s` and `rule_g` (`recheck_legs.py` lines 133 to 151): `stations_at(p, 0)`, `any` over the
+kept lines for "in a zone", `step.metres` (the longest pair) below `min_speed_mps * step.seconds`, and
+`seconds > slow_stretch_s`.
+
+### P6. Rule A: a station passes by one pair (rows 6 and 7)
+
+**Place 1.** Rule A, after "The end station is chosen among the stations that pass, not nearest first."
+
+```text
+Condition 1 is asked of U once. Conditions 2 to 5 are asked of a pair: one kept position of F and one track point of
+U, of which a station has one for each line it is on. The path of 2 and 3 and the `d` of `hold` go from that position
+of F to that track point by the shortest path, not to the edge of the zone. The distances of 4 and 5 are track
+distances to the same track point. U passes when one pair passes all of 2 to 5. Two pairs that each pass a part of
+them do not add up.
+```
+
+**Place 2.** Rule A, at the end of condition 4.
+
+```text
+Where a sample keeps more than one line, every kept line of every sample of the run counts, F included: 4 fails only
+when the least distance of the outer sample is more than `2e` above the greatest distance of the inner one, and the
+metres of a step in 5 are the greatest distance of the inner sample less the least of the outer one.
+```
+
+Read against `run_failures` (`recheck_ends.py` lines 80 to 96, the pairs in lines 94 to 96) and `_path_failures`
+(lines 99 to 116: the path in line 101, A4 in lines 108 to 110, A5 in lines 112 to 115). The 1,200 + 1 s span check of
+H and rule E are asked of U once as well, as the plan already says.
+
+### P7. Rule H: which pair wins (row 8)
+
+**Place.** Rule H, a new bullet at the end.
+
+```text
+- *The pair.* Each station that passes at the start is paired with each that passes at the end, the two being
+  different after merging. The pair with the least sum of the two distances from the ride's outer samples to the
+  zones wins. On equal sums the pair whose `from` comes first in the bundle's order of stations wins, then the one
+  whose `to` does.
+```
+
+Read against `stations_pair`, `end_stations` and `stations_within` (`recheck_ends.py` lines 174 to 213). The distance
+is `zone_distance` of `privacy_ref`, which I did not read; the docstring of `stations_within` says it is 0 inside the
+zone. Two things follow for S5 and S7, neither checked here:
+- The SQL needs the bundle's order of stations. Whether the import stores it, I did not look.
+- Model and database measure on different geometry, so two pairs with nearly equal sums can come out the other way
+  round. The plan's rule for the comparison (within `2e` of a limit) does not name this case. My suggestion for
+  section 4: a ride where two passing pairs have sums within `4e` of each other is not compared. No ride of Q1 or Q2
+  showed such a pair.
+
+### P8. The slow vehicle, a stated limit (finding 3)
+
+**Place.** "Limit of any server check", at the end of the paragraph. NNNN is the ticket the conductor files.
+
+```text
+One more limit is stated here and not closed: a vehicle beside the track that never reaches 15 m/s. The filter drops
+a leg whose fastest moving fix is under 15 m/s (F5). The server cannot ask the same of a ride, because F6 can cut the
+fast fixes of an honest leg out of it. So a client without that limit gets a vehicle at 8 to 15 m/s published: a car
+at 14 m/s for 550 s from Akko to Nahariya passed rules A to H and C4 (`docs/reviews/W0025-model-review.md`, Q2,
+family V3). Ticket NNNN holds the question of a soft check.
+```
+
+Rests on Q2 (three stored cases `e-turntie-nahariya`, broken filter "F5 no progress or peak asked"). The model has no
+line for it, which is the point.
+
+### T1. The tunnel rule, text for its ticket (finding 2). Not part of rules A to H
+
+Not for section 1 of the plan now. The conductor decided that this is a ticket and that SQL for A to H does not wait
+for it.
+
+```text
+Title: A gps sample deep inside a tunnel passes every server rule
+
+Symptom. F2 takes a fix more than `f2_tunnel_portal_m` [150] inside a tunnel as no fix, so the filter never publishes
+a gps sample there. No rule A to H of the server re-check asks for it. A client without the tunnel rule gets a
+vehicle on the road above a tunnel, or a phone that reckons on without a signal, published as measured positions in
+the tunnel.
+
+Evidence. `docs/reviews/W0025-model-review.md`, Q2, family T. Honest rides: 0 such samples in 663 rides of 1,019
+recordings. Built: a phone with a fix all the way from HaHagana to Navon, 20 recordings. All 20 rides pass the finish
+and C4, with 93 to 122 such samples each and up to 380 s of them in a row (`q2_tunnel.py 20`).
+
+Why it matters. Less for privacy than for the data: tunnels are where the project measures, and these samples say
+"gps" where a train has none.
+
+Proposed rule (new, not one of rules A to H). A gps sample that lies more than `f2_tunnel_portal_m` + `e` inside a
+tunnel on every kept line fails with C3. Interpolated and extrapolated samples are not tested: an honest ride has
+them in every tunnel.
+
+To check before it is written.
+1. "Inside" must be measured the way F2 measures it. The review that proposed the rule did not read F2 against this
+   sentence.
+2. F8a may place a fix on the line before it when that line is under 15 m farther. Where one of two lines side by
+   side is in a tunnel, the uploaded position can lie on the tunnel line while F2 judged the other one, and 15 m is
+   more than `line_tol_m`, so the server may keep the tunnel line alone. A scan per geometry version, as for the line
+   tolerance, must show that no such place lets an honest sample fail.
+
+Scope to decide. Before the server takes real uploads, or after. The rule needs only the stored positions, the source
+of each sample and the tunnel ranges, so it can also be run later over rides that are already published.
+```
+
+## Verdict
+
+**Yes: rules A to H may be written in SQL now. No blocker.**
+
+- Q1: no rule A to H refused an honest ride in 3,065 rides of four families.
+- Q2: from 34 broken filters no walk, stay or stop longer than the spec allows got past the rules. What passed is the
+  vehicle beside the track that the spec accepts, the slow vehicle (finding 3) and the tunnel samples (finding 2).
+- Q3: the code does nothing that the plan's text forbids. The text leaves ten choices open, and the code makes each.
+
+Conditions and order:
+1. **P1, P2 and P3 go into the plan before S5 and S6 start** (finding 7). In each, one fair reading of today's text
+   refuses honest rides, and the SQL authors do not see the model. The comparison of S7 would show it, but only after
+   the SQL is written. P4 to P7 go in at the same time; they cost nothing and close the other five rows.
+2. S4 (geometry relations and config) touches none of them and can start at once.
+3. **Findings 2 and 3 as tickets: I agree that neither holds back A to H.** The tunnel rule is one more test on each
+   gps sample and changes no rule A to H, so nothing written now has to be undone for it. It should not go into S6 in
+   a hurry either: without the F8a scan of T1 it could refuse honest rides, which is the worse fault. Finding 3
+   cannot be a hard rule at all, so stating the limit (P8) is the whole fix on this side.
+4. Finding 1 is ticket 0041 on main. Finding 5 asks one more assertion of S4's scan. Finding 6 asks recordings of S7.
+
+What the verdict does not cover:
+- This session ran nothing. The numbers of Q1 and Q2 are those of the two sessions before it.
+- Eight of the 34 broken filters gave no ride that differs (finding 6), and rule B's last sentence was reached by no
+  honest ride (Q1). Both rest on reading and on the model's own tests.
+- The sentences were read against the three rule files only. `checks.py` (the order of the rules in the finish, the
+  answer when no pair of stations is left), `privacy_ref` and SPEC.md were not read for them.
+- The model raises in `stations_within` on a bundle with a line that cannot be reached (Q3). The SQL must not copy
+  that: on such a bundle it should refuse or pass by a stated rule. The real bundles are connected.
