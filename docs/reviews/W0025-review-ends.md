@@ -269,3 +269,12 @@ second line within 20 km of an underground station.
 - **S3, the limits**: A3 and the span of 1,201 s only as test 16 has them; rule H's tie between two pairs;
   a sample that keeps two lines at an end.
 - `supabase test db` and the stored fixtures were not run by me.
+
+## The two harness kinds of S2: not seen yet
+
+`run_model_cases.py sequences --count 60 --seed 9312` and `concurrency --count 40 --seed 9312` are the only
+part of this half that has no result. Another helper's run held the shared machine lock from before 11:40
+until after 12:15, and it had three of its four parts still to go. The two kinds wait behind it in one
+script, each under the lock, against the review's own database. Their answers go to two log files outside
+the repository. Until someone reads them, S2 rests on the 30 rides above: old against new, and three
+finishes at once. Whoever reads them adds the two result lines here.
