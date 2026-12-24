@@ -135,6 +135,23 @@ def edge_stand(rng, g, rows):
     return rows[:k + 1] + new + _later(rows[k + 1:], tick * len(new))
 
 
+def rest_at_an_end(rng, g, rows):
+    """Ticket 0050, rule S1: the ride ends or begins with a gps sample at rest, mostly up to 15 s from
+    the train, and often with 15 s of interpolated samples beside it."""
+    at_start = rng.random() < 0.5
+    k = 0 if at_start else len(rows) - 1
+    if rows[k]["src"] != GPS:
+        return None
+    pos, away = rows[k]["pos"], rng.choice([5, 10, 14, 15, 15, 15, 16])
+    speed = rng.choice([0.0, 0.0, 0.0, 7.9, 8.0, None])
+    times = [(away, GPS), *[(away + 5 * x, INTER) for x in range(1, rng.choice([0, 3, 3, 4]) + 1)]]
+    new = [_row(g, rows[k]["t"] + s, pos, src, speed) for s, src in times]
+    if not at_start:
+        return rows + new
+    last = times[-1][0]
+    return [_row(g, rows[0]["t"] + last - s, pos, src, speed) for s, src in reversed(times)] + _later(rows, last)
+
+
 def edge_stops(rng, g, rows):
     """Ticket 0050: two track stops with no station between them but the edge that one touches."""
     edges = [e for e in _edges(g, rows) if e[0] + 30 < len(rows)]
@@ -331,9 +348,9 @@ def in_the_run(rng, g, rows):
     return rows[:f + 1] + new + _later(rows[f + 1:], len(new) * tick)
 
 
-TAMPERS = {f.__name__: f for f in (stay, at_a_limit, edge_stand, edge_stops, slow_way, gap, slow_outer, no_speeds, slow_fields, no_fix, moved, cut_end, turn_back,
+TAMPERS = {f.__name__: f for f in (stay, at_a_limit, edge_stand, edge_stops, rest_at_an_end, slow_way, gap, slow_outer, no_speeds, slow_fields, no_fix, moved, cut_end, turn_back,
                                    false_run, run_on, in_the_run)}
-WEIGHTS = {"stay": 3, "at_a_limit": 3, "edge_stand": 3, "edge_stops": 2, "slow_way": 3, "run_on": 2, "in_the_run": 3}
+WEIGHTS = {"stay": 3, "at_a_limit": 3, "edge_stand": 3, "edge_stops": 2, "rest_at_an_end": 2, "slow_way": 3, "run_on": 2, "in_the_run": 3}
 
 
 def tamper(rng, g, rows, max_samples=3600, max_s=18000):

@@ -22,15 +22,19 @@ from .recheck_track import RideTrack, Row, parts
 # ---- F7 chain -------------------------------------------------------------------------
 def chain_steps(ride: RideTrack, end: bool) -> list:
     """Per gps step, whether it is F7 chain towards the end (else the start) of the ride: it
-    and every gps step farther out has at most max_fix_gap_s and an outer sample with a fast
-    speed field or none, and no row of these steps without a speed is slow for certain."""
+    and every gps step farther out has at most max_fix_gap_s and two samples with a fast speed
+    field or none, and no row of these steps without a speed at the outer sample is slow for
+    certain."""
     steps = list(zip(ride.gps, ride.gps[1:]))
     chain = [False] * len(steps)
     row = Row(ride.limits)
     for k in reversed(range(len(steps))) if end else range(len(steps)):
-        step, outer = ride.step(*steps[k]), steps[k][1 if end else 0]
+        step = ride.step(*steps[k])
+        inner, outer = steps[k] if end else reversed(steps[k])
         if step.seconds > ride.limits.max_fix_gap_s:
             break
+        if ride.speed[inner] is not None and not ride.fast_field(inner):
+            break  # the chain would start from a fix at rest
         if ride.speed[outer] is None:
             if not row.add(step):
                 break

@@ -226,7 +226,7 @@ def test_f7_chain_goes_by_the_speed_up_to_15_s_and_8_mps(lim):
     # the sample without a speed is slow neither in its own step nor in a row
     assert refused_by(ride()) == "" and chain_steps(ride(), True)[-3:] == [True] * 3
     assert chain_steps(ride(step=16), True)[-3:] == [False, False, True]
-    assert chain_steps(ride(speed=7.9), True)[-3:] == [False, False, True]
+    assert not any(chain_steps(ride(speed=7.9), True))  # rule S1: the last step starts from a slow fix
     assert refused_by(ride(step=16)) == "C" and chain_steps(ride(last_none=True), True)[-3:] == [True] * 3
     rows = along(0, 5000, FAST, (1, 5, 150, None), (1, 15, 0, 8), (1, 5, 40, 30))
     mirror = placed(lim, [(rows[-1][0] - t, m, v, s) for t, m, v, s in reversed(rows)])

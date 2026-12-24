@@ -96,13 +96,16 @@ class Slow:
 
     # ---- F7 chain
     def chain(self, k, end):
-        """gps step k is chain towards the end (start): so are all farther out."""
+        """gps step k is chain towards the end (start): so are all farther out. The inner sample
+        of each may not be at rest either (rule S1)."""
         steps = list(zip(self.gps, self.gps[1:]))
         own = steps[k:] if end else steps[:k + 1]
         outer = [s[1] if end else s[0] for s in own]
+        inner = [s[0] if end else s[1] for s in own]
         none = [self.r.speed[i] is None for i in outer]
         return (all(self.d(*s) <= self.lim.max_fix_gap_s for s in own)
                 and all(x or self.fast(i) for x, i in zip(none, outer))
+                and all(self.r.speed[i] is None or self.fast(i) for i in inner)
                 and not any(all(none[a:b]) and self.slow(own[a:b])
                             for a in range(len(own)) for b in range(a + 1, len(own) + 1)))
 
