@@ -57,6 +57,16 @@ class Way:
         (line, m1, m2), (lo, hi) = self.sides[end][0][0], on["zone_m"]
         return hi - m1 if m2 > m1 else m1 - lo
 
+    def other_zones(self, end: bool, inside_m):
+        """How far from the station the zones of the other stations on the path begin and end,
+        inside_m within them."""
+        out, before, own = [], 0.0, (self.end if end else self.start)[0].id
+        for line, m1, m2 in self.sides[end][0]:
+            for lo, hi in (on["zone_m"] for s in self.g.stations if s.id != own for on in s.on if on["line"] == line):
+                out += [before + abs(m - m1) for m in (lo + inside_m, hi - inside_m) if min(m1, m2) <= m <= max(m1, m2)]
+            before += abs(m2 - m1)
+        return out
+
     def open_from(self, end: bool, open_m):
         """How far from the station the open track sums up to open_m, None when it never does."""
         pieces, lo, hi = self.sides[end][0], 0.0, min(self.length, 21000.0)
@@ -118,6 +128,9 @@ class Maker:
         rnd, open_limit = self.rnd, way.open_from(end, 3000 + SLACK_M)
         if not self.edgy():
             return rnd.uniform(way.zone_edge(end) + 320, min(open_limit or 19900, 19900) - 20)
+        zones = way.other_zones(end, SLACK_M / 2)
+        if zones and rnd.random() < 0.25:  # rule A3
+            return self.around(rnd.choice(zones[:4]), 4)
         return rnd.choice((rnd.uniform(420, 6000), rnd.uniform(400, 1500), rnd.uniform(5000, 19900), self.around(20000 + SLACK_M, 8),
                            self.around(3600 + SLACK_M, 60), rnd.uniform(390, 520),
                            *([self.around(open_limit, 8)] * 2 if open_limit else [])))
@@ -263,6 +276,44 @@ class Maker:
         self.sources(rows)
         return rows
 
+    def small(self):
+        """Rows for rule B alone: a run of two samples and a few gps samples with and without a
+        speed, to and fro on a line or from line to line at a junction, mostly about slow for
+        certain, or a group of about f4_min_advance_m."""
+        rnd, n = self.rnd, self.rnd.randint(2, 12)
+        a, am, b, bm = rnd.choice(self.g.junctions)
+        spots = [(a, am, 1 if am + 900 < self.g.by_id[a].length_m else -1), (b, bm, 1 if bm + 900 < self.g.by_id[b].length_m else -1)]
+        across, turns, silent, dt = rnd.random() < 0.3, rnd.random() < 0.3, rnd.choice((0.2, 0.5, 0.8)), rnd.choice((1, 1, 2, 3))
+        step = rnd.choice((self.around(60 / n, 6), self.around(VMIN * dt, 6), self.around(VMIN * dt - SLACK_M, 4), 0.0, 60.0))
+        rows, d, t, way = [[0, 0.0, None, EXTRA], [5, 0.0, None, EXTRA]], 0.0, 10, 1
+        for k in range(n):
+            speed = None if rnd.random() < silent else rnd.choice((VMIN, 9.0, 20.0, 20.0, 20.0, 7.9 if k > 2 else 8.0))
+            rows.append([t, d, speed, GPS])
+            way = -way if turns and rnd.random() < 0.3 else way
+            d = abs(d + way * max(0.0, step + rnd.choice((0, 0, rnd.uniform(-2, 2)))))
+            t += dt if rnd.random() < 0.95 else rnd.choice((14, 15, 16))
+        for k, r in enumerate(rows):
+            line, m, up = spots[k % 2 if across else 0]
+            r[1] = line, m + up * (r[1] / 2 if across else r[1])
+        rows.append([t, rows[-1][1], None, INTER])
+        if rnd.random() < 0.5:
+            rows = [[t - r[0], *r[1:]] for r in reversed(rows)]
+        return rows
+
+    def ties(self):
+        """[rows]: a ride from exactly halfway between the zones of two stations to every other
+        station of the line, and back: both stations pass with the same distance."""
+        out, zones = [], {}
+        for station, on in self.ends:
+            zones.setdefault(on["line"], []).append(tuple(on["zone_m"]))
+        exact = lambda m: m / 1000 * 1000 == m  # the server's kilometres give the same metres
+        for line, there in zones.items():
+            for hi, lo in ((a[1], b[0]) for a in there for b in there if 0 < b[0] - a[1] < 2 * REACH_M):
+                for end in (z[0] - 100 if z[0] > lo else z[1] + 100 for z in there if exact(hi) and exact(lo)):
+                    rows = [[0, (line, (hi + lo) / 2), 20.0, GPS], [3000, (line, min(max(end, 0.0), self.g.by_id[line].length_m)), 20.0, GPS]]
+                    out += [rows, [[3000 - t, *r] for t, *r in reversed(rows)]]
+        return out
+
     def station_before(self, way, rows):
         """Rule E: a sample at the edge of the station before Modiin Center, or inside it."""
         for end, (station, on) in ((False, way.start), (True, way.end)):
@@ -270,8 +321,8 @@ class Maker:
                 continue
             m = self.rnd.choice((self.around(2515 - 3, 2), self.around(1443 + 3, 2), self.rnd.uniform(1450, 2500)))
             d = on["m"] - m
-            inner = [k for k, r in enumerate(rows) if r[1][0] == "modiin" and r[1][1] <= m]
-            k = (min(inner) if end is False else max(inner) + 1) if inner else None
+            nearer = [k for k, r in enumerate(rows) if r[1][0] == "modiin" and r[1][1] > m]
+            k = (min(nearer) if end else max(nearer) + 1) if nearer else None
             if k and k < len(rows) and EXTRA not in (rows[k][3], rows[k - 1][3]) and rows[k][0] - rows[k - 1][0] > 2:
                 rows.insert(k, [(rows[k][0] + rows[k - 1][0]) // 2, way.at(end, d), 25.0, self.rnd.choice((GPS, GPS, GPS, INTER))])
 
@@ -284,6 +335,10 @@ class Maker:
         elif rnd.random() < 0.01:
             for r in rows:
                 r[3] = EXTRA
+        elif rnd.random() < 0.03:  # a run beside a sample that is not gps
+            for r, other in [*zip(rows, rows[1:]), *zip(rows[1:], rows)]:
+                if r[3] == GPS and other[3] == EXTRA:
+                    r[2:] = [None, INTER]
 
     def kept(self, rows):
         """The positions of every sample for the comparison without a projection. In one ride of

@@ -306,9 +306,16 @@ def _part(args):
     version, seed, part, of, count = args
     w, phone = Worker(version), Bundle.load(bundle_path(version))
     maker = Maker(phone, random.Random(f"{seed} {version} {part}"))
+    given_of = lambda rows: [{"t_offset_s": t, "loc_source": source, **({} if speed is None else {"speed_mps": speed})}
+                             for t, _, speed, source in rows]
+    for k, rows in enumerate(maker.ties()[part::of]):
+        w.compare("equal distances, positions given", f"{version} part {part} tie {k}", given_of(rows), [[r[1]] for r in rows])
+    for k in range(part, count, of):
+        rows = maker.small()
+        w.compare("small, positions given", f"{version} part {part} small ride {k}", given_of(rows), [[r[1]] for r in rows])
     for k in range(part, count, of):
         rows = maker.built()
-        given = [{"t_offset_s": t, "loc_source": source, **({} if speed is None else {"speed_mps": speed})} for t, _, speed, source in rows]
+        given = given_of(rows)
         w.compare("built, positions given", f"{version} part {part} ride {k}", given, maker.kept(rows))
         if k % 2 == 0:
             w.compare("built", f"{version} part {part} ride {k} placed", maker.samples(rows))

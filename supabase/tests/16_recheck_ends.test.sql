@@ -6,7 +6,7 @@
 -- point is at 53899 m. Tunnel 3 starts at 32783 m.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(105);
+select plan(107);
 
 -- ---- making rides --------------------------------------------------------------------------
 -- Rows {line, m, v, src, dt}: dt is the time to the next row. go: from m0 up to, not at, m1.
@@ -313,6 +313,15 @@ create function pg_temp.island(l text, last_l text) returns text language sql as
 select is(pg_temp.island('a', 'a'), '', 'a ride on the reached line passes');
 select is(pg_temp.island('a', 'b'), 'H', 'a last sample on the other line is near no station');
 select ok(pg_temp.island('b', 'a') ~ 'A2 A3 A4 A5 B', 'F and the run on the other line fail every rule that asks for a path');
+
+-- ---- two pairs with the same sum ---------------------------------------------------------------
+-- Halfway between the zones of Kiryat Motzkin and Kiryat Haim, 103.5 m to each: the lower id wins.
+create function pg_temp.halfway() returns jsonb language sql as $$
+  select pg_temp.at(20911.5, 1900, 'gps', 30, 'coast') || pg_temp.go('coast', 76000, 81150, 30, 30) $$;
+select is((select f.from_station from app.filter_recheck_ends('2026-12-20.3', pg_temp.exact(pg_temp.halfway())) f),
+  'kiryat-haim', 'H: equal sums, the lower id at the start');
+select is((select f.to_station from app.filter_recheck_ends('2026-12-20.3', pg_temp.exact(pg_temp.back(pg_temp.halfway()))) f),
+  'kiryat-haim', 'H: equal sums, the lower id at the end');
 
 select * from finish();
 rollback;
