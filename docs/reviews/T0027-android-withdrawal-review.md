@@ -5,7 +5,8 @@ code was changed. Test scripts are in `docs/reviews/T0027-android-withdrawal-tes
 
 Status: part 1 done (first reviewer). Re-check of the fix round `cc6675c..ccb01ff` done (second
 reviewer, also Fable 5.2, fresh): see "Re-check of the fix round" below. Part 2 (5a7e462,
-264de6a) is not written and there is no overall verdict yet.
+264de6a) done (third reviewer): see "Part 2" at the end. The overall verdict is not written
+yet.
 
 # Part 1: a withdrawal or a switch that does not reach the disk
 
@@ -336,7 +337,212 @@ The product code was restored with `git checkout` after each break and after the
   part 1 that had to be caught now.
 - `:app` only. The full suite of the author (422 tests on 57027dd) was not run again.
 
-# Part 2: Android 10 and the small items
+# Part 2: Android 10 and the small items (`5a7e462`, `264de6a`)
 
-Not started. Next: read 5a7e462 and 264de6a against `docs/reports/T0027.md` and finding 1 of
-`git show main:docs/reviews/T0027-apps-review.md`, then the overall verdict.
+Third reviewer, Fable 5.2, fresh. I read the two commits against the rules in
+`docs/reports/T0027.md` and the Android 10 table in `docs/reports/T0027-android.md` (S3 A),
+and against the Android source, before the notes the second reviewer left in the handoff.
+Those notes hold. What I add to them is finding 12.
+
+Verdict for part 2: merge. No blocker and no should-fix. The change does what finding 1 of
+`docs/reviews/T0027-apps-review.md` asked for and nothing else. Findings 12 to 14 are notes;
+12 is not from this change and needs a ticket of its own.
+
+## The question
+
+Is there a radio state on Android 10 to 16 where a real loss of service is now recorded as
+"not read" or as in service, or a phone with working data as "no service"?
+
+- **From this change: no state where a real loss is hidden.** On Android 10 the new term
+  needs data `connected` with a mobile network type, and Android 10 takes both away when
+  the mobile network is lost (source below).
+- **From this change, the other way round: one state, known and accepted.** An Android 10
+  phone whose voice is never registered is "no service" whenever its data is not connected.
+  The table says so. Finding 13 says what it costs.
+- **Not from this change: one state, on every version, that no report names.** While the
+  phone is registered for calls over data (VoLTE, Wi-Fi calling), Android can go on saying
+  "in service" after the mobile network is gone. The reading is then in service for a
+  moment and "not read" after that, never a dropout. Finding 12.
+
+## What the change does
+
+- `PlatformTelephonyMapper.service`: `voiceOnly` is true below Android 11 and false from
+  there on. Nothing else in the mapper changed.
+- `RadioReadingBuilder.build`: one new term. A snapshot that says out of service and is
+  voice only counts as in service when the data listener says `CONNECTED` and its network
+  type maps to 2G, 3G, LTE or NR. The type of the reading is then that of the data
+  connection, so "in service without a type" cannot come from this path.
+- Android 11 to 16: no reading changes. `voiceOnly` is false there, so the new term is
+  false and the line gives what it gave before. By reading, and by break p5.
+- No other code reads `ServiceSnapshot.inService` or `voiceOnly`. The status screen and the
+  export read the finished reading.
+
+## Android 10, state by state
+
+| What the phone has | What Android 10 tells the app | Reading | Right |
+|---|---|---|---|
+| Voice registered | In service | As before the change | Yes |
+| No voice, mobile data up (data-only SIM, or a phone with no voice on what is left of the network) | Out of service, data `connected` on LTE | The group, in service, LTE | Yes. This was a dropout for the whole ride before |
+| The same, with Wi-Fi as the default network | The same. The recording keeps mobile data up next to Wi-Fi for its tests (`CellularNetworkBinding`) | In service, `transport: wifi` | Yes |
+| The mobile network is lost | Out of service, data `disconnected`, no type | `NONE`, `false` | Yes |
+| The mobile network is lost, Wi-Fi calling data is up | Out of service (unless calls are registered over Wi-Fi, see finding 12). Data can stay `connected`, and its type is then IWLAN | `NONE`, `false` | Yes. This is why the type has to be a mobile one. Break p3 |
+| Limited to emergency calls, a cell is listed | Out of service, data not connected | `NONE`, `false` | Yes. A cell alone does not count. Break p4 |
+| No voice, mobile network there, data not connected: mobile data off, connecting, a reconnect, roaming data off | Out of service, data in another state | `NONE`, `false` | No, for a phone without voice. Accepted in the table. Finding 13 |
+| No voice, the data listener has not answered yet, or was refused | Out of service, no data state | `NONE`, `false` | The same case. Finding 13 |
+| A tablet without calls | Android 10 copies the data registration into the voice state on such devices | In service when data is registered | Yes, with or without the new term |
+
+What Android 10 does comes from its source, tag `android-10.0.0_r47`, read for this review:
+
+- `ServiceState.getState()` returns the voice registration. The same line is in the tags of
+  Android 11, 13 and 14 that I read.
+- `GsmCdmaPhone.getDataConnectionState`: when the data registration is not in service the
+  answer is `DISCONNECTED`, whatever the data call itself says ("open TCP sockets may still
+  work but no data will flow").
+- `DcTracker.onDataConnectionDetached` calls `Phone.notifyDataConnection()`, so listeners
+  hear of it when the registration goes, not only when the data call ends.
+- `TelephonyRegistry.notifyDataConnectionForSubscriber` calls the listener only for the
+  default data connection. A connection for calls or for messages does not count as data.
+- `ServiceStateTracker.combinePsRegistrationStates` and `ServiceState.getDataNetworkType`:
+  with Wi-Fi calling data in use the data registration counts as in service without a mobile
+  network, and the network type is then IWLAN. The mapper gives IWLAN no type.
+- `ServiceStateTracker.useDataRegStateForDataOnlyDevices`: the tablet row.
+
+So the second reviewer's note from memory (connected implies a data registration) is right
+for the open source code. A phone maker's build can differ. The author's open item stays:
+on an Android 10 phone, check that data stops being `connected` soon after a real loss.
+
+One order of events is left, by reading: the service callback and the data callback arrive
+one after the other on the listener thread. A tick that falls between them at the start of a
+loss reads "voice lost, data still connected" and is one sample in service too many. The
+two callbacks are milliseconds apart and the tick is a second. I would not change anything.
+
+## Findings
+
+### 12. note, not from this change: registered for calls over data, Android says "in service" after the mobile network is gone
+
+`recorder/radio/PlatformTelephonyMapper.kt`, `service`: `state.state == STATE_IN_SERVICE`, on
+every version. Older than this ticket. No report, ticket or review names it; the author's
+list for the device has "a VoWiFi call" only as a case of a missing type.
+
+What the app gets from `getState()` is not the modem's voice registration alone.
+`GsmCdmaPhone.getServiceState()` puts the registration for calls over data (IMS) on top:
+
+| Android | When the modem's voice is out and IMS is registered | Read at tag |
+|---|---|---|
+| 10, 11, 12 | Voice counts as in service, whatever the radio says | `android-10.0.0_r47`, `android-11.0.0_r48`, `android-12.0.0_r34` |
+| 13, 14 | Voice takes the data registration state. Over Wi-Fi calling that is in service without a mobile network | `android-13.0.0_r1`, `android-14.0.0_r1` |
+| 15, 16 | Not read | |
+
+The comment in the Android 13 code gives the reason for its change: the IMS service
+"reports IN_SERVICE for its voice registration state even if the device has lost the
+physical link to the tower".
+
+So after a real loss of the mobile network:
+
+- Android 10 to 12, a phone registered for VoLTE: the service state stays in service for as
+  long as the IMS registration is reported. How long that is depends on the phone and the
+  network. I have no number and no device.
+- Every version, a phone registered for Wi-Fi calling (train Wi-Fi): in service for as long
+  as the Wi-Fi holds.
+
+The mapper then says in service, from Android 11 as well, since it takes voice or data. The
+builder finds no type: data is not connected or is IWLAN, there is no data registration, and
+a serving cell counts only while its cell set is under 30 seconds old. The reading is in
+service with the last cell for a moment and then null. On the server that is an unknown
+stretch: no dropout, and a dropout that had started ends there. Before this ticket the same
+ticks went out as `NONE` with `in_service: true`, also no dropout, so the ticket did not make
+it worse. It is the answer to the question of this part all the same: a real loss recorded
+as "not read".
+
+Nothing to change in this branch. Smallest step: a ticket, and two lines for the device list
+in `T0027-android.md`: a tunnel with a VoLTE phone on Android 10 to 12, and a tunnel on
+train Wi-Fi with Wi-Fi calling on. If it shows, a possible fix from Android 11 is to take
+service from the mobile registrations in `networkRegistrationInfoList` (transport WWAN) and
+not from `getState()`. Not tried. Android 10 has no such list for apps; there the case could
+only be left unknown, as it is now. Settle it before dropout numbers are used, like ticket
+0013.
+
+### 13. note: on Android 10 a phone without voice is "no service" whenever its data is not connected
+
+`recorder/radio/RadioReadingBuilder.kt:61-62`. The rows "data not connected or not known" of
+the table in `T0027.md`, asserted in `aVoiceOnlyLossIsServiceOnlyWithConnectedMobileData`.
+
+For such a phone each of these is a dropout that did not happen: a data connection that is
+set up again (a change of network type can do that), mobile data switched off for the ride
+(the whole ride, and its tests all say `no_network`), roaming with roaming data off, and a
+tick between the first service callback and the first data callback after the listeners are
+registered. Each one counts in dropouts per 100 km.
+
+I agree with the choice. The other way, leaving the group out when data is not connected,
+would turn every real loss on an ordinary Android 10 phone into an unknown stretch, and
+ordinary phones are the many. The phones it hits are few: a data-only SIM, or a phone with
+no voice registration at all, on Android 10. A phone with VoLTE is not among them, since its
+IMS registration counts as voice (finding 12). Nothing to change. Worth one sentence in the
+method notes when Android 10 rides are published, and a look at the first Android 10 rides
+from a data-only SIM if one ever comes in.
+
+### 14. note: two sentences of `264de6a` are a little short
+
+- `ExportZipWriter.kt`, README: "In recordings made before ticket 0027, false may also mean
+  that the service state was missing." For a recording from Android 10 made before 5a7e462
+  false may also mean that only voice was lost. The raw tick stores the finished reading,
+  not the voice-only mark, so the file cannot tell. Smallest fix: half a sentence more.
+- `docs/tickets/0013-w10-tick-time-budget.md`: "an unknown stretch ends a dropout" holds when
+  service follows the stretch. When the phone is still out of service after it, the rules
+  keep one dropout and leave the unknown seconds out. The conclusion of the paragraph (the
+  dropout shrinks or disappears) is right as it stands.
+
+## What I ran in part 2
+
+In `android/`, under `flock /tmp/rm-heavy.lock`, `--no-daemon --max-workers=2`.
+
+| Run | Result |
+|---|---|
+| `:core-recorder:testDebugUnitTest --tests '*.PlatformServiceStateTest' --tests '*.RadioReadingBuilderTest' --tests '*.SampleSchemaTest'`, once, on 5760018 | BUILD SUCCESSFUL. 35 tests (4, 26 and 5), 0 failed, 0 skipped |
+| The same three classes on a copy of HEAD under `/tmp` (`git archive`), one break at a time | 6 of 6 caught, see below. The copy without a break: 35 tests, 0 failed |
+
+| Break | Caught by |
+|---|---|
+| p1, Android 11 marked voice only (`<=` for `<`) | `PlatformServiceStateTest.fromAndroid11TheDataRegistrationIsPartOfTheAnswer` on SDK 30 |
+| p2, Android 10 not marked voice only | Both Android 10 tests of `PlatformServiceStateTest` |
+| p3, connected data of any type counts (IWLAN, unknown) | `PlatformServiceStateTest` on SDK 29, `RadioReadingBuilderTest.aVoiceOnlyLossIsServiceOnlyWithConnectedMobileData`, `SampleSchemaTest.randomReadingsAlwaysPassTheSchema` |
+| p4, a serving cell counts too | The builder test and the random test |
+| p5, the new term on every version | 5 tests: `PlatformServiceStateTest` on SDK 30 and 36, `aReadingExistsOnlyWhenServiceAndTypeAreKnown`, the builder test, the random test |
+| p6, suspended data counts too | The builder test and the random test |
+
+The breaks ran from a script kept outside the repo and were not added to
+`docs/reviews/T0027-android-withdrawal-tests/`; each is one changed line, named above. The
+worktree was not touched by them.
+
+## Checked and found right in part 2
+
+- The rule table in `T0027.md` (the two Android 10 rows) and the table in S3 A say what the
+  code does, row by row. The comment at the head of `RadioReadingBuilder` does too.
+- In service through the new term the reading is a full one: type from the connected data,
+  the step from LTE to NR as before, cell and signal values as for any reading in service.
+- Out of service through a voice-only loss the reading carries no cell and no signal value,
+  as any reading out of service.
+- "A loss reported by the platform always goes out" still holds in the random test, with
+  the new term in its expectation. The test's expectation repeats the rule of the code, so
+  by itself it would follow a wrong rule; the platform test on SDK 29 pins the rule from
+  the other side (data-only LTE, a full loss, IWLAN).
+- The mapper knows every network type Android 10 can give for data (1 to 20). Only unknown
+  and IWLAN have no type.
+- The data listener needs no permission on Android 10 for its state or its type, and the app
+  holds none for the phone state. By reading `TelephonyRegistry` of Android 10.
+- `264de6a`: the README line is in the debug build only and has a test. The paragraph in
+  ticket 0013 is the consequence finding 5 of the apps review asked for. Finding 14 has the
+  two small things.
+
+## Not checked in part 2
+
+- No device and no phone maker's build. Everything about Android itself is from the open
+  source code of the tags named above. Android 15 and 16 were not read; for the change they
+  do not matter, since nothing changes from Android 11 on.
+- How long a phone stays registered for VoLTE after it lost the network (finding 12).
+- The path from the Android 10 listener (`PhoneStateListener`) to the mapper is run by no
+  test; the tests call the mapper. By reading.
+- That real Android 10 phones fill the service state the way Robolectric's SDK 29 does.
+- `DebugExportTest` (the README line), `:app`, and the full suite were not run in part 2.
+  The author ran them in S3.
+- That CI downloads the two extra platform files for Robolectric (SDK 29 and 30).
