@@ -14,11 +14,13 @@ which of these a rule condemns, looking at the recording, the true times and the
   samples) falls under the plan's limit of that name. It is printed, and passes (SLOW_ENDS_PASS).
 - The other rides are listed, sorted by what today's filter does with the same ticks.
 
-Not guarded here: rule C on the open track. "slow into a zone" asks for a fix in a station zone, so a
-ride with a long slow stretch away from the stations is not condemned. When the database takes one, it
-only moves from "C3" to "taken" in the list (docs/reviews/W0025-fix-review.md, G2-4). Rule C on the open
-track rests on pgTAP 17 and on the comparison with the model, the kinds `broken` and `recheck` of
-run_model_cases.py and the mode `legs` of run_privacy_fixtures.py."""
+Guarded in part only: rule C on the open track. "slow into a zone" asks the recording for a fix in a
+station zone, so a ride with a long slow stretch away from the stations is not condemned. When the
+database takes one, it only moves from "C3" to "taken" in the list (docs/reviews/W0025-fix-review.md,
+G2-4: 20 rides in each of the two older filters). Not guarded: rule H. With either half of it taken out
+the rides of 2205a57^ gave no failure. Rule C on the open track rests on pgTAP 17, on the kinds `broken`
+and `recheck` of run_model_cases.py and on the mode `legs` of run_privacy_fixtures.py; rule H on pgTAP 16
+and 20 and on the mode `ends`."""
 
 from __future__ import annotations
 
