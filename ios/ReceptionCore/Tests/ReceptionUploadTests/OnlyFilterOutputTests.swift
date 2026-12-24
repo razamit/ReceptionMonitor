@@ -56,8 +56,8 @@ import Testing
     }
 
     @Test func fixtureSetIsLoaded() {
-        #expect(Self.cases.count == 300)
-        #expect(Self.cases.filter { $0.expectedRides > 0 }.count == 118)
+        #expect(Self.cases.count == 320)
+        #expect(Self.cases.filter { $0.expectedRides > 0 }.count == 140)
     }
 
     /// Every sample sent is one of the filter's kept samples, in order, and every header

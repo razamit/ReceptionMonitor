@@ -43,9 +43,13 @@ extension TrackGeometry {
         }
     }
 
-    /// F7 reach: at most `maxTrackM` long and at most `maxOpenM` of it open.
+    /// F7 reach: at most `maxTrackM` long and at most `maxOpenM` of it open. The tunnel lengths
+    /// go into one running sum, the stretches in travel order and each line's ranges in bundle
+    /// order: a sum per stretch first can differ in the last bit.
     func withinReach(_ step: Step, maxTrackM: Double, maxOpenM: Double) -> Bool {
-        let tunnel = step.stretches.reduce(0) { $0 + tunnelLength(line: $1.line, from: $1.from, to: $1.to) }
+        let tunnel = step.stretches
+            .flatMap { tunnelLengths(line: $0.line, from: $0.from, to: $0.to) }
+            .reduce(0, +)
         return step.length <= maxTrackM && step.length - tunnel <= maxOpenM
     }
 }

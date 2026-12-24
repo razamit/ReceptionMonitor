@@ -7,7 +7,7 @@ import Testing
     @Test func everySharedFixtureMatches() throws {
         let dir = PrivacyCases.fixtureDir
         let ids = try PrivacyCases.caseIDs(in: dir)
-        #expect(ids.count == 607)
+        #expect(ids.count == 851)
         let params = try PrivacyCases.params()
         let geometries = PrivacyCases.GeometryCache(dir: dir)
         var failures: [String] = []

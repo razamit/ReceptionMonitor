@@ -128,7 +128,7 @@ import Testing
                 guard !c.geometry.hasPrefix("synthetic.eq") else { continue }
                 let violations = ContractValidator.validate(ChunkRequest(
                     rideId: "6f1c0c1e-8f0a-4b7e-9d53-2a4c1e7b9f10", rideSecret: String(repeating: "A", count: 43), seq: 0,
-                    ride: { var h = packaged.header(from: UploadHarness.template); h.geomVersion = "2026-12-20.2"; return h }(),
+                    ride: { var h = packaged.header(from: UploadHarness.template); h.geomVersion = "2026-12-20.3"; return h }(),
                     samples: Array(contract.prefix(500))))
                 if !violations.isEmpty { failures.append("\(c.id): contract \(violations.prefix(2))") }
             }
