@@ -18,14 +18,23 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestCoroutineScheduler
 
-/** Clock driven by the test scheduler's virtual time. */
+/**
+ * Clock driven by the test scheduler's virtual time. [freeze] moves it ahead of the
+ * scheduler, as when the process is frozen: a running delay then ends that much late.
+ */
 class FakeClock(
     private val scheduler: TestCoroutineScheduler,
     private val elapsedBase: Long = 1_000_000L,
     private val wallBase: Long = 1_800_000_000_000L,
 ) : RecorderClock {
-    override fun elapsedMs(): Long = elapsedBase + scheduler.currentTime
-    override fun wallMs(): Long = wallBase + scheduler.currentTime
+    private var frozenMs = 0L
+
+    fun freeze(ms: Long) {
+        frozenMs += ms
+    }
+
+    override fun elapsedMs(): Long = elapsedBase + scheduler.currentTime + frozenMs
+    override fun wallMs(): Long = wallBase + scheduler.currentTime + frozenMs
 }
 
 /** Clock the test moves by hand, for runs on real threads. */
