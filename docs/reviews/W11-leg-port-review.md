@@ -4,7 +4,7 @@ Reviewer: fresh helper (Fable 5.2, high), 2026-12-24. Branch `port-legs-android`
 diff `git diff main...HEAD` (android/core-privacy, android/core-upload). Sources: `schema/privacy/SPEC.md`,
 decisions 30 and 34, the port list in `docs/reports/W04.md`, the author's report `docs/reports/W11-leg-port.md`.
 
-Status: **S1 and S2a done. S2b and S3 not reached yet.** S1 was written by the first reviewer, S2a and later
+Status: **S1 and S2a done. S2b: reading done, mutants not run yet. S3 not reached.** S1 was written by the first reviewer, S2a and later
 by a second fresh helper (Fable 5.2) from the handoff.
 
 No product code was changed. Scripts are in `docs/reviews/W11-leg-port-tests/`. All runs of the port were made in
@@ -185,11 +185,7 @@ three the report names:
 - `RunBuilder.kt` (F3, F8a), `GeometryBundle.samePlace`, `FilterParams` (the three track stop values, the list).
 - `StationClipper.kt`: see S1.
 
-Left for S2: `TickClassifier` (that `nearest != null` is exactly "F1 accepts"), `KeptRides`, `PhonePrivacy`, the
-test changes (`Invariants`, `RideMotion`, `CaseFiles`, the core-upload tests), fault injection (candidates: the
-inward loop after F7 named S1; the order of stations in `stationStopSplit`; the usable fix test of `trackStop`;
-the early stop of Dijkstra at the target), a recording longer than `max_recording_s` (what the app does and tells
-the user), and on which thread and with what memory the filter runs.
+The rest of S2 is in S2a and S2b below.
 
 ## S2a. What a rider would feel first
 
@@ -312,6 +308,31 @@ Where the filter runs (every caller of `PrivacyFilter.filter`, `filterTraced` an
   phone; if it shows, read `container.privacy` first from `container.scope`.
 - **S2a-4, note (app).** Filter summaries and the tick loop share `Dispatchers.Default`. A limit of one summary at
   a time (or `Dispatchers.Default.limitedParallelism(1)` for them) would keep ticks on time.
+
+## S2b. The rest of the diff, the test changes, mutants
+
+### Read
+
+- `TickClassifier` (not in the diff): `nearest` is set exactly when F1 accepts the fix (`classify`), also for an
+  off fix and for a fix above a deep tunnel. So `nearest != null` in `TrainStretches.trackStop`, `nearest == null`
+  in F7's stretch and `FilterTrace.usable` all mean "F1 accepts". No difference from SPEC.md found.
+- `KeptRides`, `PhonePrivacy` (not in the diff): a sample gets the readings of `ticks[s.tick]`; the adapter maps
+  the raw ticks one to one, so the number is right. An error gives no rides. The versions come from the merged
+  bundle, and `samePlace` keeps `geomVersion`.
+- `PrivacyFilter` (11 lines): the merge and the junction table are made once per filter. F10 now says `too_long`
+  before `too_short`; no stored case and no unit test has a leg with both, and the leg is dropped either way.
+- `GeometryBundle.samePlace`: applied to its own result it returns the same object, so the invariant test, which
+  hands the merged bundle to a fresh filter, merges twice without harm.
+
+### Did a test get weaker? No.
+
+| Test | Change | Weaker? |
+|---|---|---|
+| `FixtureTest`, `PropertyTest` | 607 to 836 cases | no, more |
+| `Invariants` | zones from the merged bundle; invariants 7 and 8 added | no: a merged station has the zones of all its members, so 3 is at least as strict; 6 now also runs a fresh filter on the merged bundle |
+| `RideMotion` (new) | invariant 7 ends a slow stretch at a fast gps sample | this is SPEC.md's own invariant 7 ("do not test plain C7 on random traces") |
+| `CaseFiles` | reads `c7_max_slow_stretch_s` | no |
+| `ChunkBuilderTest`, `LocalStackE2eTest`, `TestRides` | the geometry version comes from the case, not the text "2026-12-20.2" | no: the same assertions, also the count of 2 rides |
 
 ## How to run the S1 checks again
 
