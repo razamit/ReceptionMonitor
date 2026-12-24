@@ -124,7 +124,7 @@ def every_second(m0, m1, mps, field=None, source=GPS):
 
 
 ATTACKS = {  # name: (refused by these and maybe more, stretches on the coast line, Binyamina to Hadera West)
-    "a walk of 43 min, every second, no speeds": ("CDG", [every_second(71300, 74900, 1.4), go(74900, 81100)]),
+    "a walk of 43 min, every second, no speeds": ("CG", [every_second(71300, 74900, 1.4), go(74900, 81100)]),
     "the same marked interpolated": ("CG", [every_second(71300, 74900, 1.4, source=INTER), go(74900, 81100)]),
     "one even walk marked interpolated": ("CG", [every_second(71300, 74800, 1, source=INTER)]),
     "a home beside the track, every second, 3 m of noise": ("CG", [
@@ -190,7 +190,7 @@ def test_a1_and_h_300_m_and_the_slack(lim, ends):
 def test_h_leaves_out_a_station_with_a_sample_inside(lim, ends):
     def ride(inside):
         return placed(lim, [(0, 1450, 30, GPS), (5, 1400 - inside, 30, GPS), (10, 1700, 30, GPS)], NET)
-    assert "p" in end_stations(ride(9.9), ends, False) and "p" not in end_stations(ride(10), ends, False)
+    assert "p" in end_stations(ride(2.9), ends, False) and "p" not in end_stations(ride(3), ends, False)
     both = placed(lim, [(0, 1450, 30, GPS), (5, [("a", 1000), ("a", 3000)], 30, GPS)], NET)
     assert "p" in end_stations(both, ends, False)  # one kept position outside is enough
 

@@ -1,7 +1,8 @@
 """Rules C, D, F and G of the re-check once more, straight from the text of the plan and as
 simple as possible: every part of a row, every range of samples, no running values. Only for
 short rides. Shares nothing with recheck_track.py and recheck_legs.py but the ride itself
-(offsets, sources, speeds, kept lines) and the track distance."""
+(offsets, sources, speeds, kept lines) and the track distance. `stood` is what rule H takes from
+the legs."""
 
 import functools
 from itertools import product
@@ -111,29 +112,67 @@ class Slow:
         fixes = sorted(self.gps + ends)
         if any(self.d(i, j) > self.lim.max_fix_gap_s and self.slow([(i, j)]) for i, j in zip(fixes, fixes[1:])):
             return True
-        stops = []
+        return any(answer == "C" for answer, _ in self.answers)
+
+    @functools.cached_property
+    def answers(self):
+        """Per part (answer, held): the answer is "" for train steps, "stop" for a track stop, or
+        the rule that refuses the part. held: {station: held time}."""
+        out = []
         for samples, between in self.parts:
-            if self._train(samples):
-                continue
             a, b = samples[0], samples[-1]
-            if not between or not self._open(samples):
-                return True
-            stops.append((a, b))
-            own = [s for s in stops if s == (a, b)
-                   or not any(self.may_be_in(i) for i in self.gps if s[1] <= i <= b)]
-            if sum(self.d(*s) for s in own) > self.lim.track_stop_s + len(own) - 1:
-                return True
-        return False
+            train, held = self._train(samples), self._held(samples)
+            if train and all(seconds <= self.lim.station_stop_s for seconds in held.values()):
+                out.append(("", held))
+                continue
+            stops = [(s[0], s[-1]) for (s, _), (answer, _) in zip(self.parts, out) if answer == "stop"]
+            restarts = [i for i in self.gps if i < a and self.may_be_in(i) and not any(i in range(x, y + 1) for x, y in stops)]
+            own = [(a, b)] + [s for s in stops if not any(s[1] < i for i in restarts)]
+            if (between and self._open(samples)
+                    and sum(self.d(*s) for s in own) <= self.lim.track_stop_s + len(own) - 1):
+                out.append(("stop", held))
+            else:
+                out.append(("D" if train else "C", held))
+        return out
+
+    # ---- stands in a station
+    def _with_speed(self, s):
+        """The gps step is chain and its outer sample has a speed."""
+        k = self.gps.index(s[0])
+        return (self.r.speed[s[1]] is not None and self.chain(k, True)
+                or self.r.speed[s[0]] is not None and self.chain(k, False))
+
+    def _stand(self, s):
+        """The station of a stand step that is slow for certain by itself, else None."""
+        both = self.may_be_in(s[0]) & self.may_be_in(s[1])
+        if self.d(*s) > self.lim.max_fix_gap_s or len(both) != 1 or self._with_speed(s) or not self.slow([s]):
+            return None
+        return min(both)
+
+    def _held(self, samples):
+        steps, ks = list(zip(samples, samples[1:])), [self.gps.index(i) for i in samples[:-1]]
+        no_chain = not all(self.chain(k, True) for k in ks) and not all(self.chain(k, False) for k in ks)
+        out = {}
+        for st in {st.id for st in self.r.g.stations}:
+            at = [i for i in samples if no_chain and st in self.surely_in(i)
+                  or any(i in s and self._stand(s) == st for s in steps)]
+            if at:
+                out[st] = max(self.d(i, j) for i in at for j in at)
+        return out
+
+    @functools.cached_property
+    def stood(self):
+        """Rule H: a stand in a part that is no track stop by its own seconds."""
+        return {self._stand(s) for samples, between in self.parts for s in zip(samples, samples[1:])
+                if not (between and self._open(samples)
+                        and self.d(samples[0], samples[-1]) <= self.lim.track_stop_s)} - {None}
 
     def _train(self, samples):
         steps = list(zip(samples, samples[1:]))
 
         def exempt(s):
-            if self.d(*s) <= self.lim.max_fix_gap_s and self.may_be_in(s[0]) & self.may_be_in(s[1]):
-                return True
-            k = self.gps.index(s[0])
-            return (self.r.speed[s[1]] is not None and self.chain(k, True)
-                    or self.r.speed[s[0]] is not None and self.chain(k, False))
+            return (self.d(*s) <= self.lim.max_fix_gap_s and bool(self.may_be_in(s[0]) & self.may_be_in(s[1]))
+                    or self._with_speed(s))
         free = [not exempt(s) for s in steps]
         return not any(all(free[a:b]) and self.slow(steps[a:b])
                        for a in range(len(steps)) for b in range(a + 1, len(steps) + 1))
@@ -151,14 +190,7 @@ class Slow:
         return False
 
     def d_(self):
-        for samples, _ in self.parts:
-            ks = [self.gps.index(i) for i in samples[:-1]]
-            if all(self.chain(k, True) for k in ks) or all(self.chain(k, False) for k in ks):
-                continue
-            if any(self.d(i, j) > self.lim.station_stop_s and self.surely_in(i) & self.surely_in(j)
-                   for i in samples for j in samples):
-                return True
-        return False
+        return any(answer == "D" for answer, _ in self.answers)
 
     def f(self):
         ends = [i for i in {0, self.n - 1} if self.r.source[i] == "interpolated"]

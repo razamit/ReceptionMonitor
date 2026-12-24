@@ -91,6 +91,75 @@ def at_a_limit(rng, g, rows):
     return rows[:i + 1] + new + _later(rows[i + 1:], rows[i]["t"] + whole - rows[i + 1]["t"])
 
 
+def _next_to(rows, line, m, way):
+    """The index of the last row before the ride passes m on this line, or None."""
+    for k, (a, b) in enumerate(zip(rows, rows[1:])):
+        if a["pos"][0] == b["pos"][0] == line and (m - a["pos"][1]) * way >= 0 and (b["pos"][1] - m) * way > 0:
+            return k
+    return None
+
+
+def _edges(g, rows):
+    """[(index of the row before it, line, metres, way of the train)] of the zone edges it passes."""
+    out = []
+    for line in {r["pos"][0] for r in rows}:
+        for m in {float(m) for st in g.stations for on in st.on if on["line"] == line for m in on["zone_m"]}:
+            out += [(k, line, m, way) for way in (1, -1) if (k := _next_to(rows, line, m, way)) is not None]
+    return sorted(out)
+
+
+def edge_stand(rng, g, rows):
+    """Ticket 0050: a stand within 5 m of a zone's edge, on the way, or as the first or last samples
+    of the ride, which then ends there."""
+    edges = _edges(g, rows)
+    where = rng.choice(["way", "way", "start", "end"])
+    if where != "way":  # an edge the ride has not reached yet: a little past the first or last sample
+        k = 0 if where == "start" else len(rows) - 1
+        line, m = rows[k]["pos"]
+        ends = [float(e) for st in g.stations for on in st.on if on["line"] == line for e in on["zone_m"] if abs(e - m) < 400]
+        edges = [(k, line, e, 1) for e in ends]
+    if not edges:
+        return None
+    k, line, edge, _ = rng.choice(edges)
+    tick, seconds = rng.choice([5, 5, 5, 3, 2, 14]), rng.choice([rng.randint(5, 60), _seconds(rng), _seconds(rng)])
+    field, by = rng.choice([0.0, 0.0, None]), rng.choice([0, 0, 1, 3.4])
+    base = edge + rng.uniform(-5, 5)
+    at = [min(max(base + by * (x % 2), 0.0), g.by_id[line].length_m) for x in range(max(1, seconds // tick) + 1)]
+    speeds = [field] * len(at)
+    if rng.random() < 0.5:  # fast samples on both sides of it, as at a signal
+        speeds[0] = speeds[-1] = 12.0
+    if where == "start":
+        new = [_row(g, rows[0]["t"] + tick * x, (line, m), GPS, v) for x, (m, v) in enumerate(zip(at, speeds))]
+        return new + _later(rows, tick * len(new))
+    new = [_row(g, rows[k]["t"] + tick * (x + 1), (line, m), GPS, v) for x, (m, v) in enumerate(zip(at, speeds))]
+    return rows[:k + 1] + new + _later(rows[k + 1:], tick * len(new))
+
+
+def edge_stops(rng, g, rows):
+    """Ticket 0050: two track stops with no station between them but the edge that one touches."""
+    edges = [e for e in _edges(g, rows) if e[0] + 30 < len(rows)]
+    if not edges:
+        return None
+    k, line, edge, _ = rng.choice(edges)
+    outside = rng.uniform(-2.5, 6)
+    zone_below = any(on["line"] == line and on["zone_m"][1] == edge for st in g.stations for on in st.on)
+    first = (line, min(max(edge + outside * (1 if zone_below else -1), 0.0), g.by_id[line].length_m))
+
+    def stop(t, pos, seconds):
+        return [_row(g, t + 5 * x, pos, GPS, 12.0 if x in (0, seconds // 5) else 0.0) for x in range(seconds // 5 + 1)]
+    seconds = [rng.randint(200, 300), rng.randint(200, 300)]
+    out = rows[:k + 1] + stop(rows[k]["t"] + 5, first, seconds[0])
+    later = [i for i in range(k + 3, len(rows)) if rows[i]["src"] == GPS and not _zones(g, rows[i]["pos"], 20)]
+    if not later:
+        return None
+    second = rng.choice(later[:40])
+    rest = rows[k + 1:] if rng.random() < 0.5 else [r for r in rows[k + 1:] if not _zones(g, r["pos"], 5)]
+    rest = _later(rest, seconds[0] + 5)
+    i = next(i for i, r in enumerate(rest) if r["pos"] == rows[second]["pos"])
+    new = stop(rest[i]["t"] + 5, rest[i]["pos"], seconds[1])
+    return out + rest[:i + 1] + new + _later(rest[i + 1:], seconds[1] + 5)
+
+
 def slow_way(rng, g, rows):
     """A stretch of the ride made slowly: a walk, a bike, a crawl."""
     mps, seconds = rng.choice([1.0, 3.0, 5.0, 6.9, 7.5, 7.9, 8.2]), _seconds(rng)
@@ -262,9 +331,9 @@ def in_the_run(rng, g, rows):
     return rows[:f + 1] + new + _later(rows[f + 1:], len(new) * tick)
 
 
-TAMPERS = {f.__name__: f for f in (stay, at_a_limit, slow_way, gap, slow_outer, no_speeds, slow_fields, no_fix, moved, cut_end, turn_back,
+TAMPERS = {f.__name__: f for f in (stay, at_a_limit, edge_stand, edge_stops, slow_way, gap, slow_outer, no_speeds, slow_fields, no_fix, moved, cut_end, turn_back,
                                    false_run, run_on, in_the_run)}
-WEIGHTS = {"stay": 3, "at_a_limit": 3, "slow_way": 3, "run_on": 2, "in_the_run": 3}
+WEIGHTS = {"stay": 3, "at_a_limit": 3, "edge_stand": 3, "edge_stops": 2, "slow_way": 3, "run_on": 2, "in_the_run": 3}
 
 
 def tamper(rng, g, rows, max_samples=3600, max_s=18000):
