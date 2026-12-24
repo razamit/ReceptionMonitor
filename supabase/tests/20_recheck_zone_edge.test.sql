@@ -80,7 +80,9 @@ create function pg_temp.edge_and_deeper(fixes int) returns jsonb language sql as
 select pg_temp.limits('D: 100 s at the edge and 100 s deeper in one part', 'D', pg_temp.edge_and_deeper(0));
 select pg_temp.limits('D: with two fast fixes between them', 'D', pg_temp.edge_and_deeper(2));
 select pg_temp.limits('D: with a moving group between them', '', pg_temp.edge_and_deeper(3));
--- Fast steps at the edge add nothing: 44 m in 5 s, from 2 m inside to 42 m before it, for 600 s.
+-- Train steps over the edge have no limit in time: 44 m in 5 s, from 2 m inside to 42 m before it, for 600 s. One fix
+-- of every step lies 39 m before the grown zone, so none is a stand step by its place. That a step which is not slow
+-- for certain by itself adds nothing is asked by the row of steps below and by 'stood: 26.1 m'.
 select pg_temp.limits('D: 600 s to and fro over the edge without speeds at 8.8 m/s', '', pg_temp.train(71300, 73400)
   || (select jsonb_agg(pg_temp.at(case when k % 2 = 0 then 73490 else 73534 end, 5, null)->0 order by k) from generate_series(0, 120) k)
   || pg_temp.train(74500, 81200));

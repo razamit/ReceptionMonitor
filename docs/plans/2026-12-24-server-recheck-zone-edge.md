@@ -96,6 +96,10 @@ reviewer's direction) refuses such a ride of 980 s, which the filter publishes.
 3. **Kiryat Motzkin and Kiryat Haim.** Where the next station's zone is less than 306 m away (today only these two, 207 m) a ride may end or
    begin with a stand of up to 180 s in the nearer one: H rules that one out and takes the other. The unchanged filter publishes the same.
 4. At an end, a step of 1 or 2 s, and the 15 s of interpolated samples the owner accepted (decision 36).
+5. **Steps inside a visible moving group.** A row of samples whose speed field reads 8 or more is a group of any length, and its
+   steps lie in no part. So D1, D2 and H.2 do not ask them, and S does not either, since it is about a slow speed field. A stand
+   there needs a phone that reports 8 m/s or more at rest. This is the limit of ticket 0032 and it was there before this fix;
+   outside the zones G (600 s) still counts, for it does not read the speed field.
 
 For the owner: *After the fix a stay at the edge of a station is limited like any other: 3 minutes in a station on the way, and
 8 minutes only when it looks like a train waiting at a signal, at most 3 m inside the edge; at the first and last station

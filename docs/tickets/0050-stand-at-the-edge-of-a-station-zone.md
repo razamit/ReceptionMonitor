@@ -1,6 +1,6 @@
 # 0050: the server puts no limit on a stand at the edge of a station zone
 
-Status: open, plan written. Owner: the server re-check (ticket 0025).
+Status: open. Built and compared on branch `fix-w0025-zone-edge-sql`, waits for its review and the merge. Owner: the server re-check (ticket 0025).
 Source: the two halves of the full review of W0025, finding 1 in both, finding 6 of the ends and finding 3 of the legs (branches review-w0025-ends and review-w0025-legs).
 
 ## Symptom
@@ -27,4 +27,14 @@ apps today never publishes such a ride. It is rare: about 450 m of track in all,
 ## Scope to decide
 Nothing for the owner. The rule, its proof, the measurements and the work are in
 `docs/plans/2026-12-24-server-recheck-zone-edge.md`. A fresh helper checks the plan before any code.
-What stays open after it is in section 3 there; the part with a sample every second belongs to ticket 0040.
+What stays open after it is in section 2 there; the part with a sample every second belongs to ticket 0040.
+
+## State on 2026-12-24
+Built in the reference model and in SQL (migrations 20261223300150, 300200 and 300300, changed in place), as three rules:
+- *The zone edge*: rule D counts single steps that are surely slow and lie in reach of one station, 180 s; a track stop of 480 s is the
+  only other way; rule H rules a station out by a sample 3 m inside it (it was 10 m) or by such a step.
+- *S*: a step at the end of the ride is F7 chain only when its inner sample is fast too, or has no speed.
+- *J*: the step between two gps samples keeps the line of the earlier one while the later one is near it.
+
+The rides under "Evidence" are refused now, and stored as fixtures `named-edge-way` and `named-edge-end`. With the model: no difference in
+a rule. 1,000 honest rides: none refused. Numbers: docs/reports/W0025.md, section Z3.
